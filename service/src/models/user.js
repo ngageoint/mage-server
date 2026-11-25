@@ -354,30 +354,6 @@ exports.validLogin = async function (user) {
   await user.authentication.save();
 };
 
-exports.setStatusForUser = function (user, status, callback) {
-  const update = { status: status };
-  User.findByIdAndUpdate(user._id, update, { new: true }).then(
-    user => callback(null, user),
-    err => callback(err)
-  );
-};
-
-exports.setRoleForUser = function (user, role, callback) {
-  const update = { role: role };
-  User.findByIdAndUpdate(user._id, update, { new: true }).then(
-    user => callback(null, user),
-    err => callback(err)
-  );
-};
-
-exports.removeRolesForUser = function (user, callback) {
-  const update = { roles: [] };
-  User.findByIdAndUpdate(user._id, update, { new: true }).then(
-    user => callback(null, user),
-    err => callback(err)
-  );
-};
-
 exports.removeRoleFromUsers = function (role, callback) {
   const roleId = role.id || role._id;
   User.updateMany({ roleId }, { $unset: { roleId: 1 } }).then(
