@@ -5,11 +5,8 @@ import { Team, TeamFindParameters, TeamId, TeamRepository } from '../../entities
 import * as legacy from '../../models/team'
 import { BaseMongooseRepository, pageQuery } from '../base/adapters.base.db.mongoose'
 
-export const TeamModelName = 'Team'
-
 export type TeamDocument = legacy.TeamDocument
-export type TeamModel = mongoose.Model<TeamDocument>
-export const TeamSchema = legacy.Model.schema
+export type TeamModel = legacy.TeamModel
 
 const idString = (x: { _id: mongoose.Types.ObjectId } | mongoose.Types.ObjectId): string => {
   const id: mongoose.Types.ObjectId = x instanceof mongoose.Types.ObjectId ? x : x._id
