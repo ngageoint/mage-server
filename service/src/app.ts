@@ -1,9 +1,9 @@
 import environment from './environment/env';
 import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository } from './ingress/ingress.adapters.db.mongoose'
 import { EnrollmentAppLayer } from './ingress/ingress.enrollment.adapters.controllers.web'
-import { EnrollLocalUserByProxy, EnrollLocalUserByProxyRequest } from './ingress/ingress.enrollment.app.api'
 import { createEnrollLocalUserByProxyOperation } from './ingress/ingress.enrollment.app.impl'
 import { IdentityProviderRepository, AuthenticationBindingRepository } from './ingress/ingress.entities'
+import { AssignTeamMember, createEnrollmentService, AssignEventParticipant } from './ingress/ingress.services.impl'
 import {
   createLocalIdpModels,
   LocalIdpAccountModel,
@@ -63,7 +63,7 @@ import {
   MageEventModel,
   MongooseMageEventRepository
 } from './adapters/events/adapters.events.db.mongoose';
-import { MageEventRepository } from './entities/events/entities.events';
+import { MageEventId, MageEventRepository } from './entities/events/entities.events'
 import { EventFeedsRoutes } from './adapters/events/adapters.events.controllers.web';
 import { EventAclRoutes } from './adapters/events/adapters.events.acl.controllers.web';
 import { MongooseEventAclRepository } from './adapters/events/adapters.events.acl.db.mongoose';
@@ -105,7 +105,7 @@ import {
   UserModel,
   MongooseUserRepository
 } from './adapters/users/adapters.users.db.mongoose';
-import { UserRepository, UserExpanded } from './entities/users/entities.users';
+import { UserRepository, UserExpanded, UserId } from './entities/users/entities.users'
 import { EnvironmentService } from './entities/systemInfo/entities.systemInfo';
 import {
   WebRoutesHooks,
@@ -169,7 +169,7 @@ import { RoleBasedMapPermissionService } from './permissions/permissions.setting
 import { SettingRepository } from './entities/settings/entities.settings';
 import { MongooseTeamRepository, TeamModel } from './adapters/teams/adapters.teams.db.mongoose'
 import { TeamsAppLayer, TeamsRoutes } from './adapters/teams/adapters.teams.controllers.web'
-import { TeamRepository } from './entities/teams/entities.teams'
+import { TeamId, TeamRepository } from './entities/teams/entities.teams'
 import { RoleBasedTeamsPermissionService } from './permissions/permissions.teams'
 import { SearchTeams } from './app.impl/teams/app.impl.teams'
 import * as exportsImpl from './app.impl/exports/app.impl.exports';
@@ -298,7 +298,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
   const repos = await initRepositories(dbLayer, config);
   const tasks = await initTasks(repos, log.child({ component: 'export-archive' }));
   const attachmentHooks: AttachmentHook[] = [];
-  const appLayer = await initAppLayer(repos, attachmentHooks);
+  const appLayer = await initAppLayer(dbLayer, repos, attachmentHooks);
   const { webController, addPluginRoutes } = await initWebLayer(
     repos,
     appLayer,
@@ -440,6 +440,7 @@ type DatabaseLayer = {
     feed: FeedModel
   }
   teams: {
+    teamModelLib: typeof import('./models/team')
     team: TeamModel
   }
   events: {
@@ -626,6 +627,7 @@ async function initDatabase(): Promise<DatabaseLayer> {
       setting: settingModel
     },
     teams: {
+      teamModelLib: TeamDBModule,
       team: TeamDBModule.Model
     },
   };
@@ -813,8 +815,8 @@ async function initRepositories(
   };
 }
 
-async function initAppLayer(repos: Repositories, attachmentHooks: AttachmentHook[]): Promise<AppLayer> {
-  const enrollment = await initEnrollmentAppLayer(repos)
+async function initAppLayer(db: DatabaseLayer, repos: Repositories, attachmentHooks: AttachmentHook[]): Promise<AppLayer> {
+  const enrollment = await initEnrollmentAppLayer(db, repos)
   const events = await initEventsAppLayer(repos)
   const exports = await initExportsAppLayer(repos, log.child({ component: 'export' }))
   const locations = await initLocationsAppLayer(repos)
@@ -1011,15 +1013,38 @@ async function initUsersAppLayer(repos: Repositories): Promise<AppLayer['users']
   }
 }
 
-async function initEnrollmentAppLayer(repos: Repositories): Promise<AppLayer['enrollment']> {
+async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories): Promise<AppLayer['enrollment']> {
+  const assignTeamMember: AssignTeamMember = (teamId: TeamId, userId: UserId) =>
+    db.teams.teamModelLib.addUser({ _id: teamId }, { id: userId }).then((team) => {
+      if (team) {
+        return true
+      }
+      console.warn(`failed to assign user ${userId} to team ${teamId} - team not found`)
+      return false
+    })
+  const assignEventParticipant: AssignEventParticipant = (userId: UserId, eventId: MageEventId) =>
+    db.teams.teamModelLib.getTeamForEvent({ _id: eventId })
+      .then(team => {
+        if (team) {
+          return assignTeamMember(team.id, userId)
+        }
+        console.warn(`failed to assign user ${userId} to event ${eventId} - event team not found`)
+        return false
+      })
   const userPermissions = new RoleBasedUsersPermissionService()
   const localIdpService = createLocalIdentityProviderService(repos.localIdpRepo)
-  const enrollLocalUserByProxy = createEnrollLocalUserByProxyOperation(
+  const enrollmentService = createEnrollmentService(
     repos.users.userRepo,
     repos.roles.roleRepo,
     repos.ingress.idpRepo,
     repos.ingress.authBindingRepo,
+    // TODO: users-next: implement these
+    assignEventParticipant,
+    assignTeamMember,
+  )
+  const enrollLocalUserByProxy = createEnrollLocalUserByProxyOperation(
     localIdpService,
+    enrollmentService,
     userPermissions,
   )
   return { enrollLocalUserByProxy }
