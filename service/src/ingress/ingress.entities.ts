@@ -86,7 +86,7 @@ export type AuthenticationBinding = {
 }
 
 /**
- * An identity provider account is the result of mapping a specific IDP account fields
+ * An identity provider account is the result of mapping a specific IDP's account fields
  * to a subset of Mage user account fields.  This includes the basic user profile
  * attributes most identity providers track, most importantly a unique `username`.
  * Different identity providers and authentication protocols define their own user
