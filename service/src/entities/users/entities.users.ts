@@ -109,16 +109,6 @@ export class DuplicateUsernameError extends Error {
   }
 }
 
-export class InvalidUserSeedError extends Error {
-
-  readonly seed: any
-
-  constructor(seed: any) {
-    super('user seed must be a valid instance of ' + UserAccountSeed.name)
-    this.seed = seed
-  }
-}
-
 export type UserAccountSeedSpec = Omit<User, 'id' | 'createdAt' | 'lastUpdated' | 'status'>
 
 const UserAccountSeedConstructorToken = Symbol()
@@ -200,7 +190,7 @@ export type UserCreateResult =
   }
   | {
     user?: undefined
-    error: DuplicateUsernameError | InvalidUserSeedError
+    error: DuplicateUsernameError
   }
 
 export interface UserRepository {

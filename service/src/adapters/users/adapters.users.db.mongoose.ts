@@ -1,9 +1,10 @@
 import _ from 'lodash'
 import mongoose from 'mongoose'
 import { MongoServerError } from 'mongodb'
+import assert from 'node:assert'
 import { PageOf, pageOf } from '../../entities/entities.global'
 import {
-  Avatar, DuplicateUsernameError, InvalidUserSeedError, Phone,
+  Avatar, DuplicateUsernameError, Phone,
   User,
   UserAccountSeed,
   UserCreateResult,
@@ -82,9 +83,7 @@ export class MongooseUserRepository implements UserRepository {
   }
 
   async createUser(seed: UserAccountSeed): Promise<UserCreateResult> {
-    if (!(seed instanceof UserAccountSeed)) {
-      return { error: new InvalidUserSeedError(seed) }
-    }
+    assert(seed instanceof UserAccountSeed, 'user seed must be instance of ' + UserAccountSeed.name)
     const seedPojo = seed.toJSON()
     try {
       const created = await this.#model.create(seedPojo)
