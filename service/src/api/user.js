@@ -113,7 +113,7 @@ User.prototype.create = async function (user, options = {}) {
   }
 
   const newUser = await util.promisify(UserModel.createUser)(user);
-  
+
   // silently log warning because user already exists and error could be misleading
   if (options.avatar) {
     const outcome = await runPipeline(getAttachmentHooks(), { name: options.avatar.originalname }, options.avatar.path);
@@ -161,22 +161,19 @@ User.prototype.create = async function (user, options = {}) {
   }
 
   if (defaultTeams && Array.isArray(defaultTeams)) {
-    const addUserToTeam = util.promisify(TeamModel.addUser);
     for (let i = 0; i < defaultTeams.length; i++) {
       try {
-        await addUserToTeam({ _id: defaultTeams[i] }, newUser);
+        await TeamModel.addUser({ _id: defaultTeams[i] }, newUser);
       } catch { }
     }
   }
 
   if (defaultEvents && Array.isArray(defaultEvents)) {
-    const addUserToTeam = util.promisify(TeamModel.addUser);
-
     for (let i = 0; i < defaultEvents.length; i++) {
       const team = await TeamModel.getTeamForEvent({ _id: defaultEvents[i] });
       if (team) {
         try {
-          await addUserToTeam(team, newUser);
+          await TeamModel.addUser(team, newUser);
         } catch { }
       }
     }
