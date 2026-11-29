@@ -5,7 +5,6 @@ import { User } from '../../../lib/entities/users/entities.users'
 import * as legacy from '../../../lib/models/user'
 import { MongooseUserRepository, UserDocument } from '../../../lib/adapters/users/adapters.users.db.mongoose'
 import { userEntityForDocument } from '../../../lib/adapters/users/adapters.users.db.mongoose'
-import { InvalidUserSeedError } from '../../../lib/entities/users/entities.users'
 import { UserAccountSeed } from '../../../lib/entities/users/entities.users'
 
 
@@ -94,10 +93,10 @@ describe('users mongoose repository', function () {
 
     it('fails when the seed is not a user seed instance', async function () {
 
-      const created = await repo.createUser({ username: 'fail' } as any)
+      await expect(repo.createUser({ username: 'fail' } as any)).to.eventually.rejectWith(Error)
+
       const found = await repo.find({ pageSize: 1, pageIndex: 0 })
 
-      expect(created.error).to.be.instanceOf(InvalidUserSeedError)
       expect(found.totalCount).to.equal(0)
       expect(found.items.length).to.equal(0)
     })

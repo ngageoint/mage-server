@@ -5,25 +5,28 @@ import assert from 'node:assert'
 import { ErrPermissionDenied } from '../../lib/app.api/app.api.errors'
 import { AppRequestContext } from '../../lib/app.api/app.api.global'
 import { UsersPermissionService } from '../../lib/app.api/users/app.api.users'
-import { UserRepository } from '../../lib/entities/users/entities.users'
 import { permissionDenied } from '../../lib/app.api/app.api.errors'
 import { UsersPermission } from '../../lib/entities/authorization/entities.permissions'
 import { ErrEntityNotUnique } from '../../lib/app.api/app.api.errors'
-import { DuplicateUsernameError } from '../../lib/entities/users/entities.users'
 import { User } from '../../lib/entities/users/entities.users'
-import { AuthenticationBindingRepository, IdentityProviderRepository } from '../../lib/ingress/ingress.entities'
 import { MageLocalIdentityProviderService } from '../../lib/local-idp/local-idp.services.api'
-import { AuthenticationBinding, IdentityProviderId, UserIdentity } from '../../lib/ingress/ingress.entities'
-import { UserAccountSeed } from '../../lib/entities/users/entities.users'
-import { RoleRepository } from '../../lib/entities/authorization/entities.authorization'
+import { IdentityProviderId, UserIdentity } from '../../lib/ingress/ingress.entities'
 import { AuthenticationProtocolId } from '../../lib/ingress/ingress.entities'
 import { EnrollLocalUserByProxy, ExoUserEnrollmentResult } from '../../lib/ingress/ingress.enrollment.app.api'
 import { createEnrollLocalUserByProxyOperation } from '../../lib/ingress/ingress.enrollment.app.impl'
 import { Role } from '../../lib/entities/authorization/entities.authorization'
 import { IdentityProvider } from '../../lib/ingress/ingress.entities'
 import { LocalIdpAccount } from '../../lib/local-idp/local-idp.entities'
+import { entityNotUnique } from '../../lib/app.api/app.api.errors'
+import { EnrollmentService } from '../../lib/ingress/ingress.services.api'
+import { duplicateUsernameError } from '../../lib/local-idp/local-idp.entities'
+import { IdentityProviderAccount } from '../../src/ingress/ingress.entities'
 
-describe.only('user account administration', function() {
+type EnrollmentServiceHandle = {
+  enroll: EnrollmentService
+}
+
+describe.only('user enrollment', function() {
 
   describe('enrolling a new local user account by proxy', function() {
 
@@ -32,22 +35,17 @@ describe.only('user account administration', function() {
       requestingPrincipal() { 'skinner' },
       requestToken: 'test'
     }
-    let userRepo: SubstituteOf<UserRepository>
-    let roleRepo: SubstituteOf<RoleRepository>
-    let idpRepo: SubstituteOf<IdentityProviderRepository>
-    let authBindingRepo: SubstituteOf<AuthenticationBindingRepository>
     let localIdpService: SubstituteOf<MageLocalIdentityProviderService>
+    let enrollmentService: SubstituteOf<EnrollmentServiceHandle>
     let permissions: SubstituteOf<UsersPermissionService>
     let enrollLocalUser: EnrollLocalUserByProxy
 
     beforeEach(function() {
-      userRepo = Sub.for<UserRepository>()
-      roleRepo = Sub.for<RoleRepository>()
-      idpRepo = Sub.for<IdentityProviderRepository>()
-      authBindingRepo = Sub.for<AuthenticationBindingRepository>()
       localIdpService = Sub.for<MageLocalIdentityProviderService>()
+      enrollmentService = Sub.for<EnrollmentServiceHandle>()
       permissions = Sub.for<UsersPermissionService>()
-      enrollLocalUser = createEnrollLocalUserByProxyOperation(userRepo, roleRepo, idpRepo, authBindingRepo, localIdpService, permissions)
+
+      enrollLocalUser = createEnrollLocalUserByProxyOperation(localIdpService, enrollmentService.enroll, permissions)
     })
 
     it('requires CREATE_USER permission', async function() {
@@ -61,18 +59,43 @@ describe.only('user account administration', function() {
       permissions.received(1).ensureCreateUserPermission(context)
     })
 
-    it('fails if the user name already exists', async function() {
+    it('fails if a local idp account with the username already exists', async function() {
       permissions.ensureCreateUserPermission(context).resolves(null)
-      userRepo.createUser(Arg.all()).resolves({ error: new DuplicateUsernameError('anyone') })
+      localIdpService.createAccount(Arg.all()).resolves(duplicateUsernameError('squidward'))
       const enrollResult = await enrollLocalUser({
-        account: { roleId: 'agent', username: 'squidward', displayName: 'Squidward', password: 'crabbypatty' },
+        account: { roleId: 'cashier', username: 'squidward', displayName: 'Squidward', password: 'crabbypatty' },
         context
       })
       assert(enrollResult.success === null)
       expect(enrollResult.error.code).to.equal(ErrEntityNotUnique)
     })
 
-    it('creates a local idp account and binding', async function() {
+    it('fails if a mage account with the username already exists', async function() {
+      permissions.ensureCreateUserPermission(context).resolves(null)
+      localIdpService.createAccount(Arg.all()).resolves({
+        id: 'local:1',
+        username: 'squidward',
+        hashedPassword: 'zxcvbnm',
+        previousHashedPasswords: [],
+        createdAt: new Date(),
+        lastUpdated: new Date(),
+        security: {
+          invalidLoginAttempts: 0,
+          locked: false,
+          lockedUntil: null,
+          numberOfTimesLocked: 0,
+        }
+      })
+      enrollmentService.enroll(Arg.all()).resolves({ enrolled: false, error: entityNotUnique('User') })
+      const enrollResult = await enrollLocalUser({
+        account: { roleId: 'cashier', username: 'squidward', displayName: 'Squidward', password: 'crabbypatty' },
+        context
+      })
+      assert(enrollResult.success === null)
+      expect(enrollResult.error.code).to.equal(ErrEntityNotUnique)
+    })
+
+    it('creates and enrolls a local idp account', async function() {
       permissions.ensureCreateUserPermission(context).resolves(null)
       const now = Date.now()
       const user: User = Object.freeze({
@@ -89,10 +112,8 @@ describe.only('user account administration', function() {
         createdAt: new Date(now),
         lastUpdated: new Date(now),
       })
-      const userSeed = UserAccountSeed.prepare(user)
-      userRepo.createUser(Arg.all()).resolves({ user })
       const localIdp: IdentityProvider = Object.freeze({
-        id: 'local1',
+        id: 'idp:local',
         name: 'local',
         title: 'Mage Username/Password',
         protocol: AuthenticationProtocolId.Local,
@@ -103,11 +124,10 @@ describe.only('user account administration', function() {
           assignToTeams: [],
         }
       })
-      idpRepo.findIdpByName('local').resolves(localIdp)
       const localIdpAccount: LocalIdpAccount = Object.freeze<LocalIdpAccount>({
         id: 'local:1',
         username: 'smith',
-        hashedPassword: 'libertybiberty',
+        hashedPassword: 'mranderson',
         previousHashedPasswords: [],
         security: {
           invalidLoginAttempts: 0,
@@ -118,19 +138,25 @@ describe.only('user account administration', function() {
         createdAt: new Date(now),
         lastUpdated: new Date(now),
       })
-      localIdpService.createAccount(Arg.all()).resolves(localIdpAccount)
-      const savedBinding: AuthenticationBinding = Object.freeze({
-        userId: 'user1',
-        identities: new Map<IdentityProviderId, UserIdentity>([
-          ['local1', { idpId: 'local1', idpAccountId: 'user1', created: new Date(), updated: new Date() }]
-        ])
-      })
-      authBindingRepo.saveBindingIdentity(Arg.all()).resolves(savedBinding)
       const role: Role = Object.freeze({ id: 'guest', name: 'Guest', permissions: ['read'] })
-      roleRepo.findById('guest').resolves(role)
+      localIdpService.createAccount(Arg.all()).resolves(localIdpAccount)
+      enrollmentService.enroll(Arg.all()).resolves({
+        error: false,
+        enrolled: {
+          mageAccount: user,
+          role,
+          idp: localIdp,
+          authBinding: {
+            userId: 'user1',
+            identities: new Map<IdentityProviderId, UserIdentity>([
+              [localIdp.id, { idpId: localIdp.id, idpAccountId: 'local:1', created: new Date(), updated: new Date() }]
+            ])
+          }
+        }
+      })
 
       const enrollResult = await enrollLocalUser({
-        account: { roleId: 'guest', username: 'smith', displayName: 'Agent Smith', password: 'morpheus' },
+        account: { roleId: 'guest', username: 'smith', displayName: 'Agent Smith', password: 'mranderson', email: 'smith@matrix.net' },
         context
       })
 
@@ -141,19 +167,23 @@ describe.only('user account administration', function() {
           identityProvider: localIdp,
           local: omit(localIdpAccount, 'hashedPassword', 'previousHashedPasswords')
         },
-        authorization: {
-          role: {
-            id: 'guest',
-            name: 'Guest',
-            permissions: ['read']
-          }
-        }
+        authorization: { role }
       }
       expect(enrollResult.success).to.deep.equal(expectedResult)
-      userRepo.received(1).createUser(Arg.is(actual => {
-        expect(actual.toJSON()).to.deep.equal(userSeed.toJSON())
-        return true
+      localIdpService.received(1).createAccount(Arg.deepEquals({
+        username: 'smith',
+        password: 'mranderson'
       }))
+      enrollmentService.received(1).enroll(
+        localIdp.name,
+        Arg.deepEquals<IdentityProviderAccount>({
+          idpAccountId: localIdpAccount.id,
+          username: 'smith',
+          displayName: 'Agent Smith',
+          email: 'smith@matrix.net',
+          phones: [],
+        })
+      )
     })
 
     it('does not create a mage account if creating a local idp account fails', async function() {

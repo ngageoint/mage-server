@@ -35,7 +35,7 @@ export function createEnrollLocalUserByProxyOperation(
       return AppResponse.error(denied)
     }
     const { account: reqAccount } = req
-    const localIdpAccount = await localIdpService.createAccount(reqAccount)
+    const localIdpAccount = await localIdpService.createAccount({ username: reqAccount.username, password: reqAccount.password })
     if (localIdpAccount instanceof Error) {
       return AppResponse.error(appErrorForLocalIdpError(localIdpAccount))
     }
