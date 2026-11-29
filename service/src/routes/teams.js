@@ -222,18 +222,18 @@ module.exports = function(app, security) {
   app.post(
     '/api/teams/:teamId/users',
     authorizeAccess('UPDATE_TEAM', 'update'),
-    function(req, res, next) {
-      Team.addUser(req.team, req.body, function(err, team) {
-        if (err)
-          return next(err);
-
+    async function(req, res, next) {
+      try {
+        const team = await Team.addUser(req.team, req.body)
         const wasMember = team.userIds.some(id => id.toString() === String(req.body.id));
         if (!wasMember) {
           logMembershipChange(req, req.body.id, 'added');
         }
-
         res.json(team);
-      });
+      }
+      catch (err) {
+        next(err)
+      }
     }
   );
 

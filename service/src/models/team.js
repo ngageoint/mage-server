@@ -473,17 +473,13 @@ exports.deleteTeam = function (team, callback) {
   team.deleteOne().then(() => callback(null, team), err => callback(err));
 };
 
-exports.addUser = function (team, user, callback) {
+exports.addUser = function (team, user) {
   const update = {
     $addToSet: {
       userIds: new mongoose.Types.ObjectId(user.id)
     }
   };
-
-  Team.findByIdAndUpdate(team._id, update).then(
-    team => callback(null, team),
-    err => callback(err)
-  );
+  return Team.findByIdAndUpdate(team._id, update)
 };
 
 exports.removeUser = function (team, user, callback) {
