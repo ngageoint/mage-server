@@ -4,10 +4,11 @@ const log = require('../logger').child({ component: 'authentication' })
   , TokenAssertion = require('./verification').TokenAssertion
   , User = require('../models/user')
   , userTransformer = require('../transformers/user')
-  , { app, passport, tokenService } = require('./index')
+  , AuthInit = require('./index')
   , Authentication = require('../models/authentication');
 
 function configure() {
+  const { passport } = AuthInit;
   log.info('Configuring local authentication');
   passport.use(new LocalStrategy(
     { passReqToCallback: true },
@@ -75,7 +76,7 @@ function configure() {
 
 function initialize() {
   configure();
-
+  const { app, passport, tokenService } = AuthInit;
   app.post('/auth/local/signin',
     function authenticate(req, res, next) {
       passport.authenticate('local', function (err, user, info = {}) {

@@ -72,7 +72,7 @@ async function captcha(username = 'test') {
   return jwt;
 }
 
-describe.only('user create tests', function () {
+describe('user create tests', function () {
   beforeEach(function () {
     const config = {
       name: 'local',
