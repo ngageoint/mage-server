@@ -2,9 +2,9 @@ import { describe, it, before, after } from 'mocha'
 import { expect } from 'chai'
 import { Db, Document, ObjectId, WithId } from 'mongodb'
 import * as mongoTest from '../mongo.test'
-import * as migration from '../../lib/migrations/033-user-enrollment-policy'
+import * as migration from '../../lib/migrations/034-user-enrollment-policy'
 
-const collectionName = 'authenticationconfigurations'
+const collectionName = 'identity_providers'
 
 describe('user enrollment policy migration', function() {
 

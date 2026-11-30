@@ -27,13 +27,15 @@ const AuthenticationConfigurationSchema = new Schema(
       updatedAt: 'lastUpdated'
     },
     versionKey: false,
+    // migration 033-identity-providers renamed the collection from authenticationconfigurations
+    collection: 'identity_providers',
     toObject: {
       transform: DbAuthenticationConfigurationToObject
     }
   }
 );
 
-AuthenticationConfigurationSchema.index({ name: 1, type: 1 }, { unique: true });
+AuthenticationConfigurationSchema.index({ name: 1 }, { unique: true });
 
 const whitelist = ['name', 'type', 'title', 'textColor', 'buttonColor', 'buttonText', 'icon'];
 const blacklist = ['clientsecret', 'bindcredentials', 'privatecert', 'decryptionpvk'];

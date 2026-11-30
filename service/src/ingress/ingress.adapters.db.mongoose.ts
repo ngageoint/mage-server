@@ -12,8 +12,9 @@ import {
 } from './ingress.entities'
 
 /**
- * Identity providers persist in the legacy `authenticationconfigurations` collection, so this repository uses the legacy
- * authentication configuration model from `models/authenticationconfiguration.js`.
+ * Identity providers persist in the `identity_providers` collection, formerly `authenticationconfigurations`, which
+ * the legacy authentication configuration model from `models/authenticationconfiguration.js` also manages, so this
+ * repository uses the legacy model.
  * TODO: users-next: replace with a dedicated identity provider schema and model
  */
 export type LegacyAuthenticationConfigurationModel = typeof LegacyAuthenticationConfiguration.Model
@@ -65,17 +66,9 @@ export class MongooseIdentityProviderRepository implements IdentityProviderRepos
     return doc ? this.#entityForDoc(doc) : null
   }
 
-  /**
-   * Return `null` if no identity provider, or more than one, has the given name.  The legacy unique index only
-   * requires names to be unique per authentication type, but this repository assumes names are globally unique.
-   */
   async findIdpByName(name: string): Promise<IdentityProvider | null> {
-    const docs = await this.#model.find({ name }).limit(2).lean<LegacyAuthenticationConfigurationDocument[]>()
-    if (docs.length > 1) {
-      console.error(`multiple identity providers have the name ${name}`)
-      return null
-    }
-    return docs.length ? this.#entityForDoc(docs[0]) : null
+    const doc = await this.#model.findOne({ name }).lean<LegacyAuthenticationConfigurationDocument>()
+    return doc ? this.#entityForDoc(doc) : null
   }
 
   #entityForDoc(doc: LegacyAuthenticationConfigurationDocument): IdentityProvider | null {

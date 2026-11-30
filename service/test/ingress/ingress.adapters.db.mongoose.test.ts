@@ -120,16 +120,6 @@ describe.only('mongoose identity provider repository', function() {
       expect(idp).to.be.null
     })
 
-    it('returns null when multiple identity providers have the name', async function() {
-
-      await insertLegacyIdp({ name: 'corporate', type: 'ldap', title: 'Corporate LDAP', settings: {} })
-      await insertLegacyIdp({ name: 'corporate', type: 'saml', title: 'Corporate SAML', settings: {} })
-
-      const idp = await repo.findIdpByName('corporate')
-
-      expect(idp).to.be.null
-    })
-
     it('uses the name as the title when the title is absent', async function() {
 
       await insertLegacyIdp({ name: 'untitled', type: 'oauth', settings: {} })

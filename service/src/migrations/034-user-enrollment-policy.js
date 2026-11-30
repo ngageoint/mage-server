@@ -4,7 +4,7 @@ const { ObjectId } = require('mongodb');
 
 module.exports.id = "user-enrollment-policy";
 
-const collectionName = 'authenticationconfigurations';
+const collectionName = 'identity_providers';
 const defaultRoleName = 'USER_ROLE';
 
 /**
