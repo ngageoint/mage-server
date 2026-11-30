@@ -1,13 +1,64 @@
 'use strict';
 
-const log = require('../logger')
+const util = require('util')
+  , mongoose = require('mongoose')
+  , log = require('../logger')
   , AsyncLock = require('async-lock')
   , access = require('../access')
   , Authentication = require('../models/authentication')
   , AuthenticationConfiguration = require('../models/authenticationconfiguration')
+  , Role = require('../models/role')
   , AuthenticationConfigurationTransformer = require('../transformers/authenticationconfiguration')
   , SecretStoreService = require('../security/secret-store-service')
   , SecurePropertyAppender = require('../security/utilities/secure-property-appender');
+
+/**
+ * The legacy API represents the user enrollment policy as these entries of the protocol-specific `settings`.
+ */
+const legacyEnrollmentSettingKeys = [ 'usersReqAdmin', 'newUserTeams', 'newUserEvents' ];
+const defaultEnrollmentRoleName = 'USER_ROLE';
+
+/**
+ * Map the legacy enrollment entries of the given request settings to user enrollment policy fields.  Legacy updates
+ * replace all settings, so absent entries get the legacy defaults.  Omit invalid team and event IDs.
+ */
+function enrollmentPolicyForLegacySettings(settings) {
+  // match the legacy behavior that requires approval when the setting is absent
+  const usersReqAdmin = settings.usersReqAdmin || { enabled: true };
+  const teamIds = Array.isArray(settings.newUserTeams) ? settings.newUserTeams : [];
+  const eventIds = Array.isArray(settings.newUserEvents) ? settings.newUserEvents : [];
+  return {
+    accountApprovalRequired: !!usersReqAdmin.enabled,
+    assignToTeams: teamIds.filter(x => mongoose.isObjectIdOrHexString(x)).map(String),
+    assignToEvents: eventIds
+      .map(x => typeof x === 'number' ? x : typeof x === 'string' && x.trim() ? Number(x) : NaN)
+      .filter(Number.isSafeInteger),
+  };
+}
+
+/**
+ * Map the user enrollment policy of the given transformed authentication configuration JSON to the legacy enrollment
+ * entries of `settings`, and remove the policy, so the response matches the legacy API.
+ */
+function legacyJsonForConfig(configJson) {
+  if (!configJson) {
+    return configJson;
+  }
+  const { userEnrollmentPolicy, ...legacyJson } = configJson;
+  const policy = userEnrollmentPolicy || {};
+  legacyJson.settings = {
+    ...(configJson.settings || {}),
+    usersReqAdmin: { enabled: policy.accountApprovalRequired !== false },
+    newUserTeams: (policy.assignToTeams || []).map(String),
+    newUserEvents: [ ...(policy.assignToEvents || []) ],
+  };
+  return legacyJson;
+}
+
+function transformToLegacyJson(configs) {
+  const transformed = AuthenticationConfigurationTransformer.transform(configs, { blacklist: true });
+  return Array.isArray(transformed) ? transformed.map(legacyJsonForConfig) : legacyJsonForConfig(transformed);
+}
 
 module.exports = function (app, security) {
 
@@ -59,8 +110,7 @@ module.exports = function (app, security) {
 
         return Promise.all(promises);
       }).then(configs => {
-        const transformedConfigs = AuthenticationConfigurationTransformer.transform(configs, { blacklist: true });
-        res.json(transformedConfigs);
+        res.json(transformToLegacyJson(configs));
       }).catch(err => {
         next(err);
       });
@@ -104,6 +154,9 @@ module.exports = function (app, security) {
       const { settings } = req.body;
 
       Object.keys(settings).forEach(key => {
+        if (legacyEnrollmentSettingKeys.includes(key)) {
+          return;
+        }
         if (blacklist && blacklist.indexOf(key.toLowerCase()) != -1) {
           if (AuthenticationConfiguration.secureMask !== settings[key]) {
             securityData[key] = settings[key];
@@ -111,6 +164,12 @@ module.exports = function (app, security) {
         } else {
           updatedConfig.settings[key] = settings[key];
         }
+      });
+
+      // update individual policy fields to retain the assigned role, which the legacy api does not represent
+      const enrollmentPolicy = enrollmentPolicyForLegacySettings(settings);
+      Object.keys(enrollmentPolicy).forEach(key => {
+        updatedConfig[`userEnrollmentPolicy.${key}`] = enrollmentPolicy[key];
       });
 
       lock.acquire(enabledKey, async function (done) {
@@ -156,8 +215,7 @@ module.exports = function (app, security) {
           const strategy = require('../authentication/' + config.type);
           strategy.initialize(config);
 
-          const transformedConfig = AuthenticationConfigurationTransformer.transform(config, { blacklist: true });
-          res.json(transformedConfig);
+          res.json(transformToLegacyJson(config));
           done();
         }).catch(err => {
           done();
@@ -188,6 +246,9 @@ module.exports = function (app, security) {
       const { settings } = req.body;
 
       Object.keys(settings).forEach(key => {
+        if (legacyEnrollmentSettingKeys.includes(key)) {
+          return;
+        }
         if (blacklist && blacklist.indexOf(key.toLowerCase()) != -1) {
           if (AuthenticationConfiguration.secureMask !== settings[key]) {
             securityData[key] = settings[key];
@@ -197,7 +258,22 @@ module.exports = function (app, security) {
         }
       });
 
-      AuthenticationConfiguration.create(newConfig).then(config => {
+      const userEnrollmentPolicy = enrollmentPolicyForLegacySettings(settings);
+      /*
+       TODO: the legacy api does not represent the role to assign, so assign the role legacy authentication assigned.
+       this should be obsolete once the legacy AuthenticationConfiguration model is fully migrated to the
+       typescript layered architecture
+       */
+      util.promisify(Role.getRole)(defaultEnrollmentRoleName).then(role => {
+        if (role) {
+          newConfig.userEnrollmentPolicy = { ...userEnrollmentPolicy, assignRole: role.id };
+        }
+        else {
+          log.error(`role ${defaultEnrollmentRoleName} does not exist to assign to users enrolling from identity provider ${newConfig.name}`);
+          return res.status(500).json({ message: 'internal server error: failed to locate default role for identity provider enrollment policy' })
+        }
+        return AuthenticationConfiguration.create(newConfig);
+      }).then(config => {
         //Create secure data, if any
         const response = [];
         response.push(Promise.resolve(config));
@@ -241,8 +317,7 @@ module.exports = function (app, security) {
         const strategy = require('../authentication/' + config.type);
         strategy.initialize(config);
 
-        const transformedConfig = AuthenticationConfigurationTransformer.transform(config, { blacklist: true });
-        res.json(transformedConfig);
+        res.json(transformToLegacyJson(config));
       }).catch(err => next(err));
     });
 
@@ -289,8 +364,7 @@ module.exports = function (app, security) {
 
             log.info("Successfully removed strategy with id " + req.params.id);
             //TODO not sure how to disable passport strategy, but this will effectively disable it
-            const transformedConfig = AuthenticationConfigurationTransformer.transform(config, { blacklist: true });
-            res.json(transformedConfig);
+            res.json(transformToLegacyJson(config));
             done();
           }).catch(err => {
             done();
