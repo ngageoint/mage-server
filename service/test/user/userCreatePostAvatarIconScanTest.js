@@ -111,8 +111,9 @@ describe('user create tests - POST /api/users avatar/icon content-scan', functio
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            usersReqAdmin: true
+          settings: {},
+          userEnrollmentPolicy: {
+            accountApprovalRequired: false
           }
         }),
         security: {}

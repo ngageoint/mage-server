@@ -6,7 +6,7 @@ import { UserAccountSeed, UserId, UserRepository } from '../entities/users/entit
 import {
   AuthenticationBindingRepository,
   createEnrollmentCandidateUser,
-  IdentityProviderAccount, IdentityProviderRepository, UserEnrollmentPolicy
+  IdentityProviderAccount, IdentityProviderRepository, mergeEnrollmentPolicies, UserEnrollmentPolicy
 } from './ingress.entities'
 import { EnrollmentResult, EnrollmentService } from './ingress.services.api'
 
@@ -19,29 +19,20 @@ export interface AssignEventParticipant {
   (participant: UserId, mageEvent: MageEventId): Promise<boolean>
 }
 
-function mergeEnrollmentPolicies(idpPolicy: UserEnrollmentPolicy, policyOverride: Partial<UserEnrollmentPolicy>): UserEnrollmentPolicy {
-  return {
-    accountApprovalRequired: typeof policyOverride.accountApprovalRequired === 'boolean' ? policyOverride.accountApprovalRequired : idpPolicy.accountApprovalRequired,
-    assignRole: typeof policyOverride.assignRole === 'string' ? policyOverride.assignRole : idpPolicy.assignRole,
-    assignToTeams: Array.isArray(policyOverride.assignToTeams) ? [...policyOverride.assignToTeams] : [...idpPolicy.assignToTeams],
-    assignToEvents: Array.isArray(policyOverride.assignToEvents) ? [...policyOverride.assignToEvents] : [...idpPolicy.assignToEvents],
-  }
-}
-
 export function createEnrollmentService(userRepo: UserRepository, roleRepo: RoleRepository, idpRepo: IdentityProviderRepository, authBindingRepo: AuthenticationBindingRepository, assignEventParticipant: AssignEventParticipant, assignTeamMember: AssignTeamMember): EnrollmentService {
   return async function processNewUserEnrollment(idpName: string, idpAccount: IdentityProviderAccount, policyOverride?: Partial<UserEnrollmentPolicy>): Promise<EnrollmentResult> {
     const idp = await idpRepo.findIdpByName(idpName)
     if (!idp) {
       return { enrolled: false, error: entityNotFound(idpName, 'IdentityProvider') }
     }
-    const policy = mergeEnrollmentPolicies(idp.userEnrollmentPolicy, policyOverride || {})
-    const role = await roleRepo.findById(policy.assignRole)
+    const enrollmentPolicy = mergeEnrollmentPolicies(idp.userEnrollmentPolicy, policyOverride || {})
+    const role = await roleRepo.findById(enrollmentPolicy.assignRole)
     if (!role) {
-      return { enrolled: false, error: entityNotFound(policy.assignRole, 'Role') }
+      return { enrolled: false, error: entityNotFound(enrollmentPolicy.assignRole, 'Role') }
     }
     // TODO: users-next: proper audit log with winston logger
     console.info(`enrolling new user account ${idpAccount.username} from identity provider ${idp.name}`)
-    const candidate = createEnrollmentCandidateUser(idpAccount, idp)
+    const candidate = createEnrollmentCandidateUser(idpAccount, enrollmentPolicy)
     const seed = UserAccountSeed.prepare(candidate)
     const created = await userRepo.createUser(seed)
     if (created.error) {
@@ -62,7 +53,7 @@ export function createEnrollmentService(userRepo: UserRepository, roleRepo: Role
     if (authBinding instanceof Error) {
       return { enrolled: false, error: infrastructureError('error creating authentication binding') }
     }
-    const { assignToTeams, assignToEvents } = idp.userEnrollmentPolicy
+    const { assignToTeams, assignToEvents } = enrollmentPolicy
     const assignEnrolledToTeam = (teamId: TeamId): Promise<{ teamId: TeamId, assigned: boolean }> => {
       return assignTeamMember(mageAccount.id, teamId)
         .then(assigned => ({ teamId, assigned }))

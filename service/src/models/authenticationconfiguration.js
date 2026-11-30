@@ -14,7 +14,13 @@ const AuthenticationConfigurationSchema = new Schema(
     buttonText: { type: String, required: false },
     icon: { type: Buffer, required: false },
     enabled: { type: Boolean, default: true },
-    settings: Schema.Types.Mixed
+    settings: Schema.Types.Mixed,
+    userEnrollmentPolicy: {
+      accountApprovalRequired: { type: Boolean, default: true },
+      assignRole: { type: Schema.Types.ObjectId, ref: 'Role' },
+      assignToTeams: { type: [ Schema.Types.ObjectId ], ref: 'Team', default: [] },
+      assignToEvents: { type: [ Number ], ref: 'Event', default: [] },
+    }
   },
   {
     timestamps: {
@@ -62,6 +68,7 @@ function DbAuthenticationConfigurationToObject(config, ret, options) {
   ret.icon = ret.icon ? ret.icon.toString('base64') : null;
 }
 
+exports.Schema = AuthenticationConfigurationSchema;
 exports.transform = DbAuthenticationConfigurationToObject;
 exports.secureMask = secureMask;
 exports.blacklist = blacklist;

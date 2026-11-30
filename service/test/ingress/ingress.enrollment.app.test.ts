@@ -10,7 +10,7 @@ import { UsersPermission } from '../../lib/entities/authorization/entities.permi
 import { ErrEntityNotUnique } from '../../lib/app.api/app.api.errors'
 import { User } from '../../lib/entities/users/entities.users'
 import { MageLocalIdentityProviderService } from '../../lib/local-idp/local-idp.services.api'
-import { IdentityProviderId, UserIdentity } from '../../lib/ingress/ingress.entities'
+import { IdentityProviderId, UserEnrollmentPolicy, UserIdentity } from '../../lib/ingress/ingress.entities'
 import { AuthenticationProtocolId } from '../../lib/ingress/ingress.entities'
 import { EnrollLocalUserByProxy, ExoUserEnrollmentResult } from '../../lib/ingress/ingress.enrollment.app.api'
 import { createEnrollLocalUserByProxyOperation } from '../../lib/ingress/ingress.enrollment.app.impl'
@@ -110,7 +110,7 @@ describe.only('user enrollment', function() {
       expect(enrollResult.error.code).to.equal(ErrEntityNotUnique)
     })
 
-    it('creates and enrolls a local idp account', async function() {
+    it('creates and enrolls a local idp account with the requested role', async function() {
       permissions.ensureCreateUserPermission(context).resolves(null)
       const now = Date.now()
       const user: User = Object.freeze({
@@ -185,7 +185,8 @@ describe.only('user enrollment', function() {
           displayName: 'Agent Smith',
           email: 'smith@matrix.net',
           phones: [],
-        })
+        }),
+        Arg.deepEquals<Partial<UserEnrollmentPolicy>>({ assignRole: role.id })
       )
     })
 

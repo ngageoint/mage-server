@@ -101,13 +101,20 @@ export type IdentityProviderAccount = Pick<User, 'username' | 'displayName' | 'e
   idpAccountAttrs?: Record<string, any>
 }
 
+export function mergeEnrollmentPolicies(basePolicy: UserEnrollmentPolicy, policyOverride: Partial<UserEnrollmentPolicy>): UserEnrollmentPolicy {
+  return {
+    accountApprovalRequired: typeof policyOverride.accountApprovalRequired === 'boolean' ? policyOverride.accountApprovalRequired : basePolicy.accountApprovalRequired,
+    assignRole: typeof policyOverride.assignRole === 'string' ? policyOverride.assignRole : basePolicy.assignRole,
+    assignToTeams: Array.isArray(policyOverride.assignToTeams) ? [...policyOverride.assignToTeams] : [...basePolicy.assignToTeams],
+    assignToEvents: Array.isArray(policyOverride.assignToEvents) ? [...policyOverride.assignToEvents] : [...basePolicy.assignToEvents],
+  }
+}
+
 /**
  * Return a new user object from the given identity provider account information suitable to persist as a newly
- * enrolled user.  The enrollment policy for the identity provider determines the `active` flag and assigned role for
- * the new user.
+ * enrolled user whose role and active flag comes from the given enrollment policy.
  */
-export function createEnrollmentCandidateUser(idpAccount: IdentityProviderAccount, idp: IdentityProvider): UserAccountSeedSpec {
-  const policy = idp.userEnrollmentPolicy
+export function createEnrollmentCandidateUser(idpAccount: IdentityProviderAccount, policy: UserEnrollmentPolicy): UserAccountSeedSpec {
   return {
     ...idpAccount,
     active: !policy.accountApprovalRequired,

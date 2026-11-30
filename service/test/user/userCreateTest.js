@@ -164,8 +164,9 @@ describe.only('user create tests', function () {
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            usersReqAdmin: true
+          settings: {},
+          userEnrollmentPolicy: {
+            accountApprovalRequired: false
           }
         }),
         security: {}
@@ -319,8 +320,9 @@ describe.only('user create tests', function () {
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            usersReqAdmin: true
+          settings: {},
+          userEnrollmentPolicy: {
+            accountApprovalRequired: false
           }
         }),
         security: {}
@@ -433,8 +435,9 @@ describe.only('user create tests', function () {
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            newUserEvents: [1]
+          settings: {},
+          userEnrollmentPolicy: {
+            assignToEvents: [1]
           }
         }),
         security: {}

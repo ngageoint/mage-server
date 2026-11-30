@@ -101,13 +101,12 @@ User.prototype.create = async function (user, options = {}) {
   let defaultEvents
   if (authenticationConfig) {
     user.authentication.authenticationConfigurationId = authenticationConfig._id;
-    const requireAdminActivation = authenticationConfig.settings.usersReqAdmin || { enabled: true };
-    if (requireAdminActivation) {
-      user.active = user.active || !requireAdminActivation.enabled;
-    }
+    const enrollmentPolicy = authenticationConfig.userEnrollmentPolicy || {};
+    // require approval unless the policy explicitly does not
+    user.active = user.active || enrollmentPolicy.accountApprovalRequired === false;
 
-    defaultTeams = authenticationConfig.settings.newUserTeams;
-    defaultEvents = authenticationConfig.settings.newUserEvents;
+    defaultTeams = enrollmentPolicy.assignToTeams;
+    defaultEvents = enrollmentPolicy.assignToEvents;
   } else {
     throw new Error('No configuration defined for ' + user.authentication.type);
   }

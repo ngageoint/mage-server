@@ -47,7 +47,7 @@ export function createEnrollLocalUserByProxyOperation(
       phones: reqAccount.phone ? [{ type: 'Main', number: reqAccount.phone }] : [],
       idpAccountId: localIdpAccount.id,
     }
-    const enrollmentResult = await enrollmentService('local', accountSpec)
+    const enrollmentResult = await enrollmentService('local', accountSpec, { assignRole: reqAccount.roleId })
     if (enrollmentResult.error) {
       return AppResponse.error(entityNotUnique('User', 'A user with that username already exists'))
     }

@@ -1,5 +1,5 @@
 import environment from './environment/env';
-import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository } from './ingress/ingress.adapters.db.mongoose'
+import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository, LegacyAuthenticationConfigurationModel } from './ingress/ingress.adapters.db.mongoose'
 import { EnrollmentAppLayer } from './ingress/ingress.enrollment.adapters.controllers.web'
 import { createEnrollLocalUserByProxyOperation } from './ingress/ingress.enrollment.app.impl'
 import { IdentityProviderRepository, AuthenticationBindingRepository } from './ingress/ingress.entities'
@@ -427,6 +427,9 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
 type DatabaseLayer = {
   conn: mongoose.Connection
   connectionFactoryForPlugin: (pluginId: string) => GetDbConnection
+  ingress: {
+    identityProvider: LegacyAuthenticationConfigurationModel
+  }
   localIdp: {
     securityPolicy: LocalIdpSecurityPolicyModel
     account: LocalIdpAccountModel
@@ -590,6 +593,9 @@ async function initDatabase(): Promise<DatabaseLayer> {
   return {
     conn,
     connectionFactoryForPlugin: PluginConnectionFactory,
+    ingress: {
+      identityProvider: AuthenticationConfiguration.Model
+    },
     localIdp: createLocalIdpModels(conn),
     devices: {
       device: DeviceModel(conn)
@@ -789,7 +795,7 @@ async function initRepositories(
       staticIconRepo
     },
     ingress: {
-      idpRepo: new MongooseIdentityProviderRepository(),
+      idpRepo: new MongooseIdentityProviderRepository(models.ingress.identityProvider),
       authBindingRepo: new MongooseAuthenticationBindingRepository()
     },
     localIdpRepo: new MongooseLocalIdpRepository(models.localIdp.securityPolicy, models.localIdp.account),
@@ -1038,7 +1044,6 @@ async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories): P
     repos.roles.roleRepo,
     repos.ingress.idpRepo,
     repos.ingress.authBindingRepo,
-    // TODO: users-next: implement these
     assignEventParticipant,
     assignTeamMember,
   )
