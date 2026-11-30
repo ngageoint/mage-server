@@ -39,7 +39,7 @@ const localIdp: IdentityProvider = Object.freeze({
   }
 })
 
-describe.only('user enrollment', function() {
+describe('user enrollment', function() {
 
   describe('enrolling a new local user account by proxy', function() {
 

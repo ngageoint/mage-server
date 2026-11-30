@@ -7,7 +7,7 @@ import * as LegacyAuthenticationConfiguration from '../../lib/models/authenticat
 import { AuthenticationProtocolId, IdentityProvider } from '../../lib/ingress/ingress.entities'
 import { mongoTestAfterAllHook, mongoTestBeforeAllHook, MongoTestContext } from '../mongo.test'
 
-describe.only('mongoose identity provider repository', function() {
+describe('mongoose identity provider repository', function() {
 
   let conn: mongoose.Connection
   let idpModel: LegacyAuthenticationConfigurationModel

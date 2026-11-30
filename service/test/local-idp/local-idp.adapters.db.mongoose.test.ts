@@ -24,7 +24,7 @@ async function newAccountSeed(username: string, password = 'just for testing'): 
   return seed
 }
 
-describe.only('local idp mongoose repository', function() {
+describe('local idp mongoose repository', function() {
 
   let policyModel: LocalIdpSecurityPolicyModel
   let accountModel: LocalIdpAccountModel

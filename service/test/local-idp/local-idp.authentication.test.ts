@@ -20,7 +20,7 @@ const policy: LocalIdpSecurityPolicy = Object.freeze({
   accountLock: accountLock
 })
 
-describe.only('local idp authentication', function() {
+describe('local idp authentication', function() {
 
   it('passes with a matching password', async function() {
 
