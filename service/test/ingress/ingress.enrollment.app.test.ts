@@ -26,6 +26,19 @@ type EnrollmentServiceHandle = {
   enroll: EnrollmentService
 }
 
+const localIdp: IdentityProvider = Object.freeze({
+  id: 'idp:local',
+  name: 'local',
+  title: 'Mage Username/Password',
+  protocol: AuthenticationProtocolId.Local,
+  userEnrollmentPolicy: {
+    accountApprovalRequired: false,
+    assignRole: 'guest',
+    assignToEvents: [],
+    assignToTeams: [],
+  }
+})
+
 describe.only('user enrollment', function() {
 
   describe('enrolling a new local user account by proxy', function() {
@@ -62,12 +75,14 @@ describe.only('user enrollment', function() {
     it('fails if a local idp account with the username already exists', async function() {
       permissions.ensureCreateUserPermission(context).resolves(null)
       localIdpService.createAccount(Arg.all()).resolves(duplicateUsernameError('squidward'))
+      enrollmentService.enroll(Arg.all()).throws('unexpected enrollment service call')
       const enrollResult = await enrollLocalUser({
         account: { roleId: 'cashier', username: 'squidward', displayName: 'Squidward', password: 'crabbypatty' },
         context
       })
       assert(enrollResult.success === null)
       expect(enrollResult.error.code).to.equal(ErrEntityNotUnique)
+      localIdpService.received(1).createAccount(Arg.all())
     })
 
     it('fails if a mage account with the username already exists', async function() {
@@ -111,18 +126,6 @@ describe.only('user enrollment', function() {
         authenticationId: null,
         createdAt: new Date(now),
         lastUpdated: new Date(now),
-      })
-      const localIdp: IdentityProvider = Object.freeze({
-        id: 'idp:local',
-        name: 'local',
-        title: 'Mage Username/Password',
-        protocol: AuthenticationProtocolId.Local,
-        userEnrollmentPolicy: {
-          accountApprovalRequired: false,
-          assignRole: 'guest',
-          assignToEvents: [],
-          assignToTeams: [],
-        }
       })
       const localIdpAccount: LocalIdpAccount = Object.freeze<LocalIdpAccount>({
         id: 'local:1',
@@ -186,16 +189,24 @@ describe.only('user enrollment', function() {
       )
     })
 
-    it('does not create a mage account if creating a local idp account fails', async function() {
-      expect.fail('todo')
-    })
+    it('does not enroll a mage account if creating a local idp account fails', async function() {
+      permissions.ensureCreateUserPermission(context).resolves(null)
+      const expectedError = new Error('expected')
+      localIdpService.createAccount(Arg.all()).rejects(expectedError)
+      enrollmentService.enroll(Arg.all()).throws(new Error('unexpected'))
 
-    it('adds the user to the configured teams', async function() {
-      expect.fail('todo')
-    })
-
-    it('adds the user to the configured events', async function() {
-      expect.fail('todo')
+      try {
+        await enrollLocalUser({
+          account: { roleId: 'guest', username: 'smith', displayName: 'Agent Smith', password: 'mranderson', email: 'smith@matrix.net' },
+          context
+        })
+      }
+      catch (err) {
+        assert(err === expectedError)
+        localIdpService.received(1).createAccount(Arg.all())
+        return
+      }
+      expect.fail('expected thrown error')
     })
   })
 
