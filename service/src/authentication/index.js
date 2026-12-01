@@ -17,7 +17,7 @@ const apiInfo = {
   nodeVersion: process.versions.node,
   description: packageJson.description,
   version: { major: apiVersionMajor, minor: apiVersionMinor, patch: apiVersionPatch },
-  serverVerion: packageJson.version
+  serverVersion: packageJson.version
 };
 
 class AuthenticationInitializer {
