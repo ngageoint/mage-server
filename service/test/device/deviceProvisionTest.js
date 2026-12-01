@@ -6,7 +6,8 @@ const request = require('supertest')
   , mongoose = require('mongoose')
   , Authentication = require('../../lib/models/authentication')
   , AuthenticationConfiguration = require('../../lib/models/authenticationconfiguration')
-  , SecurePropertyAppender = require('../../lib/security/utilities/secure-property-appender');
+  , SecurePropertyAppender = require('../../lib/security/utilities/secure-property-appender')
+  , { installLocalIdpService } = require('../local-idp/local-idp.mock.test');
 
 const expect = chai.expect;
 
@@ -49,17 +50,15 @@ describe("device provision tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new Authentication.Local({
+      authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        password: 'password',
         authenticationConfigurationId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
           settings: {}
-        }),
-        security: {}
+        })
       })
     });
 
@@ -71,13 +70,8 @@ describe("device provision tests", function () {
       .expects('getUserByUsername')
       .yields(null, mockUser);
 
-    sinon.mock(Authentication.Local.prototype)
-      .expects('validatePassword')
-      .yields(null, true);
-
-    sinon.mock(mockUser.authentication)
-      .expects('save')
-      .resolves(mockUser.authentication);
+    const { service: localIdpService } = installLocalIdpService();
+    await localIdpService.createAccount({ username: 'test', password: 'test' });
 
     await request(app)
       .post('/auth/local/signin')

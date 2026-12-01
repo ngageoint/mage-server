@@ -9,7 +9,8 @@ module.exports = function(app, security) {
     log = require('../logger').child({ component: 'users' }),
     fs = require('fs-extra'),
     Role = require('../models/role'),
-    Authentication = require('../models/authentication'),
+    Token = require('../models/token'),
+    { createLocalAccountForUser } = require('../authentication/local'),
     api = require('../api'),
     access = require('../access'),
     verification = require('../authentication/verification'),
@@ -21,6 +22,29 @@ module.exports = function(app, security) {
       defaultEventPermissionsService: eventPermissions
     } = require('../permissions/permissions.events'),
     passport = security.authentication.passport;
+
+  /**
+   * Change the password of the local account of the given user, then remove the user's tokens to end all the user's
+   * sessions.
+   */
+  async function changeLocalPassword(user, password, res) {
+    const changed = await security.authentication.localIdpService.changePassword({ username: user.username, password });
+    if (!changed) {
+      return res.status(404).send('Local account not found');
+    }
+    if (changed instanceof Error) {
+      return res.status(400).send(changed.message);
+    }
+    await new Promise((resolve, reject) => {
+      Token.removeTokensForUser(user, err => err ? reject(err) : resolve());
+    });
+    log.info('user password changed', {
+      user: user.username,
+      userId: user._id.toString(),
+      changedTime: new Date().toISOString()
+    });
+    res.sendStatus(200);
+  }
 
   // separate multer instance since defaultHandler's limits can't be set after construction
   const userContentUpload = Upload({ fileSize: environment.userContentMaxSize });
@@ -260,13 +284,6 @@ module.exports = function(app, security) {
           displayName: req.account.displayName,
           email: req.account.email,
           phones: req.account.phones,
-          authentication: {
-            type: 'local',
-            password: req.account.password,
-            authenticationConfiguration: {
-              name: 'local'
-            }
-          }
         };
 
         log.info('account signup requested', {
@@ -276,8 +293,19 @@ module.exports = function(app, security) {
           phones: user.phones
         });
 
-        new api.User()
-          .create(user)
+        const credentials = { username: user.username, password: req.account.password };
+        createLocalAccountForUser(credentials, localAccount => {
+          return new api.User().create({
+            ...user,
+            authentication: {
+              type: 'local',
+              idpAccountId: localAccount.id,
+              authenticationConfiguration: {
+                name: 'local'
+              }
+            }
+          });
+        })
           .then(newUser => {
             newUser = userTransformer.transform(newUser, {
               path: req.getRoot()
@@ -419,13 +447,7 @@ module.exports = function(app, security) {
         return res.status(400).send('Passwords do not match');
       }
 
-      req.user.authentication.password = password;
-
-      Authentication.updateAuthentication(req.user.authentication)
-        .then(() => {
-          res.sendStatus(200);
-        })
-        .catch(err => next(err));
+      changeLocalPassword(req.user, password, res).catch(next);
     }
   );
 
@@ -599,13 +621,7 @@ module.exports = function(app, security) {
         return res.status(400).send('Passwords do not match');
       }
 
-      user.authentication.password = password;
-
-      Authentication.updateAuthentication(user.authentication)
-        .then(() => {
-          res.sendStatus(200);
-        })
-        .catch(err => next(err));
+      changeLocalPassword(user, password, res).catch(next);
     }
   );
 
@@ -626,7 +642,13 @@ module.exports = function(app, security) {
           deletedTime: new Date().toISOString()
         });
 
-        res.sendStatus(204);
+        const isLocal = user.authentication && user.authentication.type === 'local';
+        const deleteLocalAccount = isLocal ?
+          security.authentication.localIdpService.deleteAccount(user.username) :
+          Promise.resolve();
+        deleteLocalAccount
+          .then(() => res.sendStatus(204))
+          .catch(next);
       });
     }
   );

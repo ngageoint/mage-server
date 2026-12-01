@@ -13,40 +13,39 @@ describe("authentication model", function () {
 
   describe('local auth model', function () {
 
-    it('validates local auth model', async function () {
+    it('validates local auth model without credentials', async function () {
 
-      const authentication = new Authentication.Local({
+      const authentication = new Authentication.Model({
         type: 'local',
-        password: 'password',
+        id: new mongoose.Types.ObjectId().toHexString(),
         authenticationConfigurationId: new mongoose.Types.ObjectId()
       });
 
       await authentication.validate();
-      authentication.password = null;
+      authentication.type = null;
 
       try {
         await authentication.validate();
-        expect.fail('Expected validation to fail when password is null');
+        expect.fail('Expected validation to fail when type is null');
       } catch (err) {
-        expect(err).to.not.be.null;
+        expect(err).to.be.instanceOf(mongoose.Error.ValidationError);
       }
     });
 
-    describe('toObject', function () {
+    it('does not store credentials, which the local identity provider stores', function () {
 
-      it('redacts passwords', function () {
+      const authentication = new Authentication.Model({
+        type: 'local',
+        password: 'password now',
+        previousPasswords: ['password before'],
+        security: { locked: true },
+        authenticationConfigurationId: new mongoose.Types.ObjectId()
+      });
+      const authObj = authentication.toObject();
 
-        const authentication = new Authentication.Local({
-          type: 'local',
-          password: 'password now',
-          previousPasswords: ['password before'],
-          authenticationConfigurationId: new mongoose.Types.ObjectId()
-        });
-        const authObj = authentication.toObject();
-
-        expect(authObj).to.not.have.property('password')
-        expect(authObj).to.not.have.property('previousPasswords')
-      })
+      expect(authObj).to.not.have.property('password')
+      expect(authObj).to.not.have.property('previousPasswords')
+      expect(authObj).to.not.have.property('security')
     })
   })
 });

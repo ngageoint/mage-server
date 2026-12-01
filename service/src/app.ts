@@ -12,6 +12,7 @@ import {
 } from './local-idp/local-idp.adapters.db.mongoose'
 import { LocalIdpRepository } from './local-idp/local-idp.entities'
 import { createLocalIdentityProviderService } from './local-idp/local-idp.services.impl'
+import { MageLocalIdentityProviderService } from './local-idp/local-idp.services.api'
 import log from './logger';
 import { Logger } from './entities/entities.logging';
 import {
@@ -477,6 +478,7 @@ type DatabaseLayer = {
 
 type AppLayer = {
   enrollment: EnrollmentAppLayer
+  localIdp: MageLocalIdentityProviderService
   events: {
     addFeedToEvent: eventsApi.AddFeedToEvent
     listEventFeeds: eventsApi.ListEventFeeds
@@ -822,7 +824,8 @@ async function initRepositories(
 }
 
 async function initAppLayer(db: DatabaseLayer, repos: Repositories, attachmentHooks: AttachmentHook[]): Promise<AppLayer> {
-  const enrollment = await initEnrollmentAppLayer(db, repos)
+  const localIdp = createLocalIdentityProviderService(repos.localIdpRepo)
+  const enrollment = await initEnrollmentAppLayer(db, repos, localIdp)
   const events = await initEventsAppLayer(repos)
   const exports = await initExportsAppLayer(repos, log.child({ component: 'export' }))
   const locations = await initLocationsAppLayer(repos)
@@ -839,6 +842,7 @@ async function initAppLayer(db: DatabaseLayer, repos: Repositories, attachmentHo
 
   return {
     enrollment,
+    localIdp,
     events,
     exports,
     locations,
@@ -1019,7 +1023,7 @@ async function initUsersAppLayer(repos: Repositories): Promise<AppLayer['users']
   }
 }
 
-async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories): Promise<AppLayer['enrollment']> {
+async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories, localIdpService: MageLocalIdentityProviderService): Promise<AppLayer['enrollment']> {
   const assignTeamMember: AssignTeamMember = (teamId: TeamId, userId: UserId) =>
     db.teams.teamModelLib.addUser({ _id: teamId }, { id: userId }).then((team) => {
       if (team) {
@@ -1038,7 +1042,6 @@ async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories): P
         return false
       })
   const userPermissions = new RoleBasedUsersPermissionService()
-  const localIdpService = createLocalIdentityProviderService(repos.localIdpRepo)
   const enrollmentService = createEnrollmentService(
     repos.users.userRepo,
     repos.roles.roleRepo,
@@ -1327,6 +1330,9 @@ async function initWebLayer(
   webController: express.Application;
   addPluginRoutes: (pluginId: string, initPluginRoutes: WebRoutesHooks) => void;
 }> {
+  // inject services the legacy web layer requires before loading it
+  const { default: AuthenticationInitializer } = await import('./authentication/index.js')
+  AuthenticationInitializer.localIdpService = app.localIdp
   // load routes the old way
   const webLayer = await import('./express.js')
   const webController = webLayer.app;

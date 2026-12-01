@@ -2,15 +2,12 @@
 
 const mongoose = require('mongoose')
   , async = require('async')
-  , moment = require('moment')
   , Token = require('./token')
   , Login = require('./login')
   , Event = require('./event')
   , Team = require('./team')
   , Observation = require('./observation')
   , Authentication = require('./authentication')
-  , AuthenticationConfiguration = require('./authenticationconfiguration')
-  , log = require('../logger').child({ component: 'users' })
   , FilterParser = require('../utilities/filterParser');
 
 const Schema = mongoose.Schema;
@@ -300,58 +297,6 @@ exports.updateUser = function (user, callback) {
 
 exports.deleteUser = function (user, callback) {
   user.deleteOne().then(() => callback(null, user), err => callback(err));
-};
-
-exports.invalidLogin = async function (user) {
-  const local = await AuthenticationConfiguration.getConfiguration('local', 'local');
-  const { accountLock = {} } = local.settings;
-
-  if (!accountLock.enabled) return user;
-
-  const authentication = user.authentication;
-  const invalidLoginAttempts = authentication.security.invalidLoginAttempts + 1;
-  if (invalidLoginAttempts >= accountLock.threshold) {
-    const numberOfTimesLocked = authentication.security.numberOfTimesLocked + 1;
-    if (numberOfTimesLocked >= accountLock.max) {
-      user.enabled = false;
-      await user.save();
-
-      authentication.security = {};
-
-      log.warn('user account disabled after exceeding maximum account lockouts', {
-        user: user.username,
-        userId: user._id.toString(),
-        invalidLoginAttempts,
-        numberOfTimesLocked,
-        disabledTime: new Date().toISOString()
-      });
-    } else {
-      authentication.security = {
-        locked: true,
-        numberOfTimesLocked: numberOfTimesLocked,
-        lockedUntil: moment().add(accountLock.interval, 'seconds').toDate()
-      };
-
-      log.warn('user account locked after invalid login attempts', {
-        user: user.username,
-        userId: user._id.toString(),
-        invalidLoginAttempts,
-        numberOfTimesLocked,
-        lockedUntil: authentication.security.lockedUntil.toISOString()
-      });
-    }
-  } else {
-    authentication.security.invalidLoginAttempts = invalidLoginAttempts;
-    authentication.security.locked = undefined;
-    authentication.security.lockedUntil = undefined;
-  }
-
-  await authentication.save();
-};
-
-exports.validLogin = async function (user) {
-  user.authentication.security = {};
-  await user.authentication.save();
 };
 
 exports.removeRoleFromUsers = function (role, callback) {

@@ -103,7 +103,7 @@ describe('user create tests - POST /api/users avatar/icon content-scan', functio
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
       roleId: roleId,
-      authenticationId: new Authentication.Local({
+      authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
         password: 'password',

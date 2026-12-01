@@ -49,8 +49,8 @@ export const LocalIdpAccountSchema = new Schema<LocalIdpAccountDocument>(
 
 export function createLocalIdpModels(conn: mongoose.Connection): { securityPolicy: LocalIdpSecurityPolicyModel, account: LocalIdpAccountModel } {
   return {
-    securityPolicy: conn.model('local-idp.security-policy', LocalIdpSecurityPolicySchema),
-    account: conn.model('local-idp.account', LocalIdpAccountSchema),
+    securityPolicy: conn.model('local-idp.policy', LocalIdpSecurityPolicySchema, 'local-idp.policy'),
+    account: conn.model('local-idp.account', LocalIdpAccountSchema, 'local-idp.accounts'),
   }
 }
 
