@@ -1,7 +1,7 @@
 import {
   attemptAuthentication, defaultLocalIdpSecurityPolicy, LocalIdpAccount, LocalIdpAuthenticationResult, LocalIdpCredentials,
-  LocalIdpErrorCode, LocalIdpInvalidAccountLockPolicyError, LocalIdpRepository, LocalIdpSecurityPolicy, prepareNewAccount,
-  validateAccountLockPolicy
+  LocalIdpErrorCode, LocalIdpInvalidAccountLockPolicyError, LocalIdpInvalidPasswordError, LocalIdpRepository,
+  LocalIdpSecurityPolicy, normalizeUsername, applyPasswordChange, prepareNewAccount, validateAccountLockPolicy
 } from './local-idp.entities'
 import { LocalIdpError, MageLocalIdentityProviderService } from './local-idp.services.api'
 
@@ -35,12 +35,12 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
   }
 
   function deleteAccount(username: string): Promise<LocalIdpAccount | null> {
-    return repo.deleteLocalAccount(username)
+    return repo.deleteLocalAccount(normalizeUsername(username))
   }
 
   async function authenticate(credentials: LocalIdpCredentials): Promise<LocalIdpAuthenticationResult | null> {
     const { username, password } = credentials
-    const account = await repo.readLocalAccount(username)
+    const account = await repo.readLocalAccount(normalizeUsername(username))
     if (!account) {
       console.info('local account does not exist:', username)
       return null
@@ -48,7 +48,15 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
     const securityPolicy = await readSecurityPolicy()
     const attempt = await attemptAuthentication(account, password, securityPolicy.accountLock)
     if (attempt.failed) {
-      console.info('local authentication failed', attempt.failed)
+      console.info('local authentication failed', attempt.failed.message)
+      if (attempt.failed.code === LocalIdpErrorCode.PasswordMismatch) {
+        // persist the security status that resulted from applying the account lock policy
+        const accountSaved = await repo.updateLocalAccount(attempt.failed.account)
+        if (!accountSaved) {
+          console.error(`account for username ${username} did not exist for update after failed authentication attempt`)
+          return null
+        }
+      }
       return attempt
     }
     const accountSaved = await repo.updateLocalAccount(attempt.authenticated)

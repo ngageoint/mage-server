@@ -161,12 +161,19 @@ export class LocalIdpAccountSeed implements Readonly<LocalIdpAccountSeedSpec> {
 
   constructor(token: unknown, spec: LocalIdpAccountSeedSpec) {
     assert(token === LocalIdpAccountSeedConstructorToken, 'illegal private constructor call')
-    this.username = spec.username.toLowerCase()
+    this.username = normalizeUsername(spec.username)
     this.hashedPassword = spec.hashedPassword
     this.previousHashedPasswords = spec.previousHashedPasswords
     this.lastUpdated = this.createdAt = new Date()
     this.security = { ...spec.security }
   }
+}
+
+/**
+ * Usernames must all be lower case.
+ */
+export function normalizeUsername(username: string): string {
+  return username.toLowerCase()
 }
 
 /**
@@ -189,6 +196,29 @@ export async function prepareNewAccount(username: string, password: string, pass
       numberOfTimesLocked: 0
     }
   })
+}
+
+/**
+ * Validate the given new password against the given password requirements, including the password history of the
+ * account, then hash the password and return a copy of the account with the new password.  The account's
+ * {@link LocalIdpAccount.previousHashedPasswords previous passwords} exclude the current password, so the password
+ * history comprises the current password followed by the previous passwords, and the account retains at most
+ * `passwordHistoryCount - 1` previous passwords, plus the new current password.
+ */
+export async function applyPasswordChange(account: LocalIdpAccount, password: string, passwordRequirements: PasswordRequirements): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError> {
+  const passwordHistory = [ account.hashedPassword, ...account.previousHashedPasswords ]
+  const passwordValidation = await validatePasswordRequirements(password, passwordRequirements, passwordHistory)
+  if (!passwordValidation.valid) {
+    return invalidPasswordError(account.username, passwordRequirements, passwordValidation.errorMessage || 'Password does not meet requirements.')
+  }
+  const hashedPassword = serializeHashedPassword(await defaultHashUtil.hashPassword(password))
+  const historyCount = passwordRequirements.passwordHistoryCount
+  const retainCount = Number.isSafeInteger(historyCount) && historyCount! > 1 ? historyCount! - 1 : 0
+  return {
+    ...account,
+    hashedPassword,
+    previousHashedPasswords: passwordHistory.slice(0, retainCount),
+  }
 }
 
 export function verifyPasswordForAccount(account: LocalIdpAccount, password: string): Promise<boolean> {
