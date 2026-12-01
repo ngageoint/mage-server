@@ -68,6 +68,20 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
     return null
   }
 
+  async function changePassword(credentials: LocalIdpCredentials): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError | null> {
+    const { username, password } = credentials
+    const account = await repo.readLocalAccount(normalizeUsername(username))
+    if (!account) {
+      return null
+    }
+    const securityPolicy = await readSecurityPolicy()
+    const changed = await applyPasswordChange(account, password, securityPolicy.passwordRequirements)
+    if (changed instanceof Error) {
+      return changed
+    }
+    return await repo.updateLocalAccount(changed)
+  }
+
   async function saveSecurityPolicy(policy: LocalIdpSecurityPolicy): Promise<LocalIdpSecurityPolicy | LocalIdpInvalidAccountLockPolicyError> {
     const accountLock = validateAccountLockPolicy(policy.accountLock)
     if (accountLock instanceof Error) {
@@ -76,11 +90,12 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
     return await repo.saveSecurityPolicy({ ...policy, accountLock })
   }
 
-  return {
+  return Object.freeze<MageLocalIdentityProviderService>({
     readSecurityPolicy,
     saveSecurityPolicy,
     createAccount,
     deleteAccount,
     authenticate,
-  }
+    changePassword,
+  })
 }

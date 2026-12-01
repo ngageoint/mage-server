@@ -1,8 +1,10 @@
 import { expect } from 'chai'
 import assert from 'node:assert'
 import sinon from 'sinon'
-import { defaultLocalIdpSecurityPolicy, LocalIdpErrorCode, LocalIdpRepository, LocalIdpSecurityPolicy, ValidAccountLockPolicy } from '../../lib/local-idp/local-idp.entities'
+import { defaultLocalIdpSecurityPolicy, LocalIdpErrorCode, LocalIdpRepository, LocalIdpSecurityPolicy, ValidAccountLockPolicy, validateAccountLockPolicy } from '../../lib/local-idp/local-idp.entities'
 import { createLocalIdentityProviderService } from '../../lib/local-idp/local-idp.services.impl'
+import { MageLocalIdentityProviderService } from '../../lib/local-idp/local-idp.services.api'
+import { InMemoryLocalIdpRepository } from './local-idp.mock.test'
 
 describe('local idp service', function() {
 
@@ -65,6 +67,107 @@ describe('local idp service', function() {
       assert(result.code === LocalIdpErrorCode.InvalidAccountLockPolicy)
       expect(result.invalidKeys).to.deep.equal([ 'lockDurationSeconds' ])
       expect(repo.saveSecurityPolicy.called).to.be.false
+    })
+  })
+})
+
+describe('accounts', function() {
+
+  const lockPolicy = Object.freeze({
+    enabled: true,
+    lockAfterInvalidLoginCount: 2,
+    lockDurationSeconds: 60,
+    disableAfterLockCount: 3,
+  })
+
+  let repo: InMemoryLocalIdpRepository
+  let service: MageLocalIdentityProviderService
+
+  beforeEach(function() {
+    const accountLock = validateAccountLockPolicy(lockPolicy)
+    assert(accountLock instanceof ValidAccountLockPolicy)
+    repo = new InMemoryLocalIdpRepository({ passwordRequirements: {}, accountLock })
+    service = createLocalIdentityProviderService(repo as LocalIdpRepository)
+  })
+
+  describe('authenticating', function() {
+
+    it('saves the account lock status after a failed attempt', async function() {
+
+      await service.createAccount({ username: 'test', password: 'right' })
+      const first = await service.authenticate({ username: 'test', password: 'wrong' })
+      assert(first?.failed && first.failed.code === LocalIdpErrorCode.PasswordMismatch)
+      expect((await repo.readLocalAccount('test'))?.security).to.include({ locked: false, invalidLoginAttempts: 1 })
+
+      const second = await service.authenticate({ username: 'test', password: 'wrong' })
+      assert(second?.failed && second.failed.code === LocalIdpErrorCode.PasswordMismatch)
+      const locked = await repo.readLocalAccount('test')
+      expect(locked?.security).to.include({ locked: true, invalidLoginAttempts: 2, numberOfTimesLocked: 1 })
+
+      const third = await service.authenticate({ username: 'test', password: 'right' })
+      assert(third?.failed)
+      expect(third.failed.code).to.equal(LocalIdpErrorCode.AccountLocked)
+    })
+
+    it('looks up accounts case-insensitively', async function() {
+
+      await service.createAccount({ username: 'Test', password: 'right' })
+      const result = await service.authenticate({ username: 'TEST', password: 'right' })
+      expect(result?.authenticated).to.include({ username: 'test' })
+    })
+
+    it('returns null when the account does not exist', async function() {
+
+      expect(await service.authenticate({ username: 'nobody', password: 'right' })).to.be.null
+    })
+  })
+
+  describe('changing passwords', function() {
+
+    it('replaces the password', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      const changed = await service.changePassword({ username: 'test', password: 'new' })
+      assert(changed && !(changed instanceof Error))
+      const withNew = await service.authenticate({ username: 'test', password: 'new' })
+      expect(withNew?.authenticated).to.be.an('object')
+      const withOld = await service.authenticate({ username: 'test', password: 'old' })
+      expect(withOld?.authenticated).to.be.false
+    })
+
+    it('returns an error without saving when the password does not meet the requirements', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      const before = await repo.readLocalAccount('test')
+      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 10, helpText: 'too short' } }
+      const result = await service.changePassword({ username: 'test', password: 'short' })
+      assert(result instanceof Error)
+      expect(result.code).to.equal(LocalIdpErrorCode.InvalidPassword)
+      expect(result.message).to.equal('too short')
+      expect(await repo.readLocalAccount('test')).to.deep.equal(before)
+    })
+
+    it('rejects passwords in the password history and retains the history count', async function() {
+
+      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordHistoryCountEnabled: true, passwordHistoryCount: 3 } }
+      await service.createAccount({ username: 'test', password: 'first' })
+      for (const password of [ 'second', 'third', 'fourth' ]) {
+        const changed = await service.changePassword({ username: 'test', password })
+        assert(changed && !(changed instanceof Error), `expected to change password to ${password}`)
+      }
+      const account = await repo.readLocalAccount('test')
+      expect(account?.previousHashedPasswords).to.have.length(2)
+      for (const used of [ 'fourth', 'third', 'second' ]) {
+        const result = await service.changePassword({ username: 'test', password: used })
+        assert(result instanceof Error, `expected ${used} to fail password history`)
+      }
+      const reused = await service.changePassword({ username: 'test', password: 'first' })
+      assert(reused && !(reused instanceof Error), 'expected password beyond history to pass')
+    })
+
+    it('returns null when the account does not exist', async function() {
+
+      expect(await service.changePassword({ username: 'nobody', password: 'new' })).to.be.null
     })
   })
 })

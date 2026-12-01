@@ -32,4 +32,11 @@ export interface MageLocalIdentityProviderService {
    * account according to the service's account lock policy.
    */
   authenticate(credentials: LocalIdpCredentials): Promise<LocalIdpAuthenticationResult | null>
+  /**
+   * Replace the password of the account for the given username, and retain the previous password according to the
+   * password history requirement of the security policy.  Return an error without saving if the new password does not
+   * satisfy the password requirements of the security policy.  Return `null` if no account for the given username
+   * exists.
+   */
+  changePassword(credentials: LocalIdpCredentials): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError | null>
 }
