@@ -25,6 +25,12 @@ class AuthenticationInitializer {
   static app;
   static passport;
   static provision;
+  /**
+   * The local identity provider service, {@link MageLocalIdentityProviderService}, that the application layer injects
+   * before initializing the legacy web layer.  Legacy authentication strategies and routes resolve the service when
+   * they handle requests rather than when they initialize, because tests initialize the legacy web layer on require.
+   */
+  static localIdpService;
 
   static initialize(app, passport, provision) {
     AuthenticationInitializer.app = app;
@@ -151,10 +157,23 @@ class AuthenticationInitializer {
     require('./anonymous').initialize();
 
     return {
-      passport: passport,
-      bearerAuthentication: passport.authenticate('bearer', { session: false })
+      passport,
+      bearerAuthentication: passport.authenticate('bearer', { session: false }),
+      get localIdpService() {
+        return AuthenticationInitializer.getLocalIdpService();
+      }
     };
   }
 }
+
+/**
+ * Return the injected local identity provider service, or throw an error if the service is not injected.
+ */
+AuthenticationInitializer.getLocalIdpService = function () {
+  if (!AuthenticationInitializer.localIdpService) {
+    throw new Error('local identity provider service is not initialized');
+  }
+  return AuthenticationInitializer.localIdpService;
+};
 
 module.exports = AuthenticationInitializer;
