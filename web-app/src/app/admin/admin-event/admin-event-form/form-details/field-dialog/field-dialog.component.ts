@@ -11,6 +11,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { A11yModule } from '@angular/cdk/a11y';
 import { Field } from '../../../helpers/observation-feed-helper';
 
@@ -49,6 +50,7 @@ export interface FieldResult {
         MatInputModule,
         MatSelectModule,
         MatCheckboxModule,
+        MatTooltipModule,
         A11yModule
     ]
 })
@@ -173,7 +175,12 @@ export class FieldDialogComponent {
 
         const index = this.field.choices.findIndex(c => c.id === option.id);
         if (index !== -1) {
-            this.field.choices.splice(index, 1);
+            const [removed] = this.field.choices.splice(index, 1);
+            if (this.field.multiselect) {
+                this.field.value = this.field.value?.filter((v: string) => v !== removed.title);
+            } else if (this.field.value === removed.title) {
+                this.field.value = null;
+            }
         }
     }
 
@@ -199,6 +206,13 @@ export class FieldDialogComponent {
             this.field.choices[index + 1] = temp;
             this.field.choices.forEach((choice, idx) => choice.value = idx);
         }
+    }
+
+    sortOptionsAlphabetically(): void {
+        if (!this.field.choices) return;
+
+        this.field.choices.sort((a, b) => (a.title ?? '').localeCompare(b.title ?? '', undefined, { sensitivity: 'base', numeric: true }));
+        this.field.choices.forEach((choice, idx) => choice.value = idx);
     }
 
     isAttachmentTypeSelected(typeName: string): boolean {
