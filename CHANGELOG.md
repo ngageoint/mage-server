@@ -17,6 +17,19 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 ### Plugins
 
+## Pending on [6.7.2](https://github.com/ngageoint/mage-server/releases/tag/6.7.2)
+### Service
+#### Features
+#### Bug Fixes
+#### Security
+* Package updates for latest security scans
+
+### Web App
+#### Features
+#### Bug Fixes
+
+### Plugins
+
 ## [6.7.1](https://github.com/ngageoint/mage-server/releases/tag/6.7.1)
 ### Service
 #### Features
