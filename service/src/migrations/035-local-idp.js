@@ -46,7 +46,8 @@ const passwordRequirementsKeys = Object.freeze([
 /**
  * Move the credentials and security status of legacy local authentication documents to local identity provider
  * accounts, and move the password policy and account lock settings of the legacy local authentication configuration to
- * the local identity provider security policy.
+ * the local identity provider security policy.  Remove the password policy and account lock settings from the legacy
+ * local authentication configuration, because the local identity provider security policy replaces them.
  *
  * Each local account has a new `_id`, and the username of the user that references the authentication document.  The
  * authentication document retains its own `_id` and remains as the binding between the user and the local identity
@@ -81,6 +82,7 @@ module.exports.up = async function (done) {
 
 module.exports.down = async function (done) {
   try {
+    await revertSecurityPolicy(this.db, this.log);
     await revertAccounts(this.db, this.log);
     done();
   }
@@ -90,26 +92,76 @@ module.exports.down = async function (done) {
   }
 };
 
+const localConfigQuery = Object.freeze({ type: 'local', name: 'local' });
+
 async function migrateSecurityPolicy(db, log) {
   const policyCollection = db.collection(securityPolicyCollectionName);
+  const configsCollection = db.collection(identityProvidersCollectionName);
+  const localConfig = await configsCollection.findOne(localConfigQuery);
   const existingPolicy = await policyCollection.findOne({ _id: 1 });
   if (existingPolicy) {
     log('local identity provider security policy already exists');
-    return;
   }
-  const localConfig = await db.collection(identityProvidersCollectionName).findOne({ type: 'local', name: 'local' });
-  if (!localConfig) {
+  else if (localConfig) {
+    const settings = localConfig.settings || {};
+    const policy = {
+      _id: 1,
+      passwordRequirements: passwordRequirementsForLegacyPolicy(settings.passwordPolicy),
+      accountLock: accountLockForLegacySettings(settings.accountLock, log),
+    };
+    await policyCollection.insertOne(policy);
+    log('migrated legacy local password policy and account lock settings to local identity provider security policy');
+  }
+  else {
     log('no legacy local authentication configuration exists to migrate security policy');
+  }
+  if (localConfig) {
+    await configsCollection.updateOne(
+      { _id: localConfig._id },
+      { $unset: { 'settings.passwordPolicy': '', 'settings.accountLock': '' } }
+    );
+  }
+}
+
+/**
+ * Restore the legacy password policy and account lock settings of the legacy local authentication configuration from
+ * the local identity provider security policy.  Leave the security policy, which local identity provider enrollment may
+ * still use.
+ */
+async function revertSecurityPolicy(db, log) {
+  const policy = await db.collection(securityPolicyCollectionName).findOne({ _id: 1 });
+  if (!policy) {
+    log('no local identity provider security policy exists to restore legacy local settings');
     return;
   }
-  const settings = localConfig.settings || {};
-  const policy = {
-    _id: 1,
-    passwordRequirements: passwordRequirementsForLegacyPolicy(settings.passwordPolicy),
-    accountLock: accountLockForLegacySettings(settings.accountLock, log),
+  const configsCollection = db.collection(identityProvidersCollectionName);
+  const localConfig = await configsCollection.findOne(localConfigQuery);
+  if (!localConfig) {
+    log('no legacy local authentication configuration exists to restore security policy settings');
+    return;
+  }
+  const requirements = policy.passwordRequirements || {};
+  const passwordPolicy = passwordRequirementsKeys.reduce((legacyPolicy, key) => {
+    if (key !== 'helpText' && requirements[key] !== undefined && requirements[key] !== null) {
+      legacyPolicy[key] = requirements[key];
+    }
+    return legacyPolicy;
+  }, { customizeHelpText: !!requirements.helpText });
+  if (requirements.helpText) {
+    passwordPolicy.helpText = requirements.helpText;
+  }
+  const lock = policy.accountLock || {};
+  const accountLock = {
+    enabled: !!lock.enabled,
+    threshold: lock.lockAfterInvalidLoginCount,
+    interval: lock.lockDurationSeconds,
+    max: lock.disableAfterLockCount,
   };
-  await policyCollection.insertOne(policy);
-  log('migrated legacy local password policy and account lock settings to local identity provider security policy');
+  const update = localConfig.settings && typeof localConfig.settings === 'object' ?
+    { $set: { 'settings.passwordPolicy': passwordPolicy, 'settings.accountLock': accountLock } } :
+    { $set: { settings: { passwordPolicy, accountLock } } };
+  await configsCollection.updateOne({ _id: localConfig._id }, update);
+  log('restored legacy local password policy and account lock settings from local identity provider security policy');
 }
 
 function passwordRequirementsForLegacyPolicy(legacyPolicy) {
@@ -216,9 +268,8 @@ function nonNegativeIntegerOrZero(value) {
 
 /**
  * Restore the credentials and security status of local identity provider accounts to the local authentication
- * documents that reference them by `idpAccountId`, and delete those accounts.  Leave accounts that have no corresponding local authentication, such as
- * accounts that local identity provider enrollment created, and leave the security policy, which the legacy local
- * authentication does not use.
+ * documents that reference them by `idpAccountId`, and delete those accounts.  Leave accounts that have no
+ * corresponding local authentication, such as accounts that local identity provider enrollment created.
  */
 async function revertAccounts(db, log) {
   const authsCollection = db.collection(authenticationsCollectionName);

@@ -45,15 +45,8 @@ function DbAuthenticationConfigurationToObject(config, ret, options) {
   delete ret.__v;
 
   if (options.whitelist) {
-    if (config.type === 'local') {
-      const policy = config.settings?.passwordPolicy;
-      if (policy?.customizeHelpText && policy?.helpText) {
-        ret.passwordHelpText = policy.helpText;
-      }
-    }
-
     Object.keys(ret).forEach(key => {
-      if (!whitelist.includes(key) && key !== 'passwordHelpText') {
+      if (!whitelist.includes(key)) {
         delete ret[key];
       }
     });

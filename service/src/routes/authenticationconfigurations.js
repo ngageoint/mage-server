@@ -10,7 +10,8 @@ const util = require('util')
   , Role = require('../models/role')
   , AuthenticationConfigurationTransformer = require('../transformers/authenticationconfiguration')
   , SecretStoreService = require('../security/secret-store-service')
-  , SecurePropertyAppender = require('../security/utilities/secure-property-appender');
+  , SecurePropertyAppender = require('../security/utilities/secure-property-appender')
+  , AuthenticationInitializer = require('../authentication');
 
 /**
  * The legacy API represents the user enrollment policy as these entries of the protocol-specific `settings`.
@@ -55,9 +56,160 @@ function legacyJsonForConfig(configJson) {
   return legacyJson;
 }
 
-function transformToLegacyJson(configs) {
-  const transformed = AuthenticationConfigurationTransformer.transform(configs, { blacklist: true });
-  return Array.isArray(transformed) ? transformed.map(legacyJsonForConfig) : legacyJsonForConfig(transformed);
+/**
+ * The legacy API represents the local identity provider security policy as these entries of the local configuration
+ * `settings`.  The local identity provider service stores the security policy, so the local configuration does not.
+ */
+const legacySecurityPolicySettingKeys = [ 'passwordPolicy', 'accountLock' ];
+
+const passwordRequirementsKeys = [
+  'passwordMinLengthEnabled',
+  'passwordMinLength',
+  'minCharsEnabled',
+  'minChars',
+  'maxConCharsEnabled',
+  'maxConChars',
+  'lowLettersEnabled',
+  'lowLetters',
+  'highLettersEnabled',
+  'highLetters',
+  'numbersEnabled',
+  'numbers',
+  'specialCharsEnabled',
+  'specialChars',
+  'restrictSpecialCharsEnabled',
+  'restrictSpecialChars',
+  'passwordHistoryCountEnabled',
+  'passwordHistoryCount',
+];
+
+/**
+ * Map the legacy account lock settings keys to the account lock policy keys.
+ */
+const legacyAccountLockKeys = Object.freeze({
+  threshold: 'lockAfterInvalidLoginCount',
+  interval: 'lockDurationSeconds',
+  max: 'disableAfterLockCount',
+});
+
+function isLocalConfig(config) {
+  return config && config.type === 'local';
+}
+
+function omitLegacySecurityPolicySettings(type, settings) {
+  if (type !== 'local') {
+    return settings;
+  }
+  return Object.keys(settings).reduce((result, key) => {
+    if (!legacySecurityPolicySettingKeys.includes(key)) {
+      result[key] = settings[key];
+    }
+    return result;
+  }, {});
+}
+
+/**
+ * Map the given local identity provider security policy to the legacy `passwordPolicy` and `accountLock` settings.
+ */
+function legacySettingsForSecurityPolicy(policy) {
+  const requirements = policy.passwordRequirements || {};
+  const passwordPolicy = passwordRequirementsKeys.reduce((legacy, key) => {
+    if (requirements[key] !== undefined) {
+      legacy[key] = requirements[key];
+    }
+    return legacy;
+  }, { customizeHelpText: !!requirements.helpText });
+  if (requirements.helpText) {
+    passwordPolicy.helpText = requirements.helpText;
+  }
+  const lock = policy.accountLock || {};
+  const accountLock = Object.keys(legacyAccountLockKeys).reduce((legacy, legacyKey) => {
+    legacy[legacyKey] = lock[legacyAccountLockKeys[legacyKey]];
+    return legacy;
+  }, { enabled: !!lock.enabled });
+  return { passwordPolicy, accountLock };
+}
+
+/**
+ * Map the legacy `passwordPolicy` and `accountLock` entries of the given request settings to a local identity provider
+ * security policy.  Retain the corresponding parts of the given current policy if the settings lack either entry, and
+ * retain the current account lock values that the legacy settings lack, e.g., when the request disables account lock.
+ */
+function securityPolicyForLegacySettings(settings, currentPolicy) {
+  const policy = {
+    passwordRequirements: { ...currentPolicy.passwordRequirements },
+    accountLock: {
+      enabled: currentPolicy.accountLock.enabled,
+      lockAfterInvalidLoginCount: currentPolicy.accountLock.lockAfterInvalidLoginCount,
+      lockDurationSeconds: currentPolicy.accountLock.lockDurationSeconds,
+      disableAfterLockCount: currentPolicy.accountLock.disableAfterLockCount,
+    }
+  };
+  const legacyPasswordPolicy = settings.passwordPolicy;
+  if (legacyPasswordPolicy && typeof legacyPasswordPolicy === 'object') {
+    policy.passwordRequirements = passwordRequirementsKeys.reduce((requirements, key) => {
+      if (legacyPasswordPolicy[key] !== undefined && legacyPasswordPolicy[key] !== null) {
+        requirements[key] = legacyPasswordPolicy[key];
+      }
+      return requirements;
+    }, {});
+    const helpText = typeof legacyPasswordPolicy.helpText === 'string' ? legacyPasswordPolicy.helpText.trim() : '';
+    if (legacyPasswordPolicy.customizeHelpText && helpText) {
+      policy.passwordRequirements.helpText = helpText;
+    }
+  }
+  const legacyAccountLock = settings.accountLock;
+  if (legacyAccountLock && typeof legacyAccountLock === 'object') {
+    policy.accountLock.enabled = !!legacyAccountLock.enabled;
+    Object.keys(legacyAccountLockKeys).forEach(legacyKey => {
+      const value = legacyAccountLock[legacyKey];
+      if (value !== undefined && value !== null && value !== '') {
+        policy.accountLock[legacyAccountLockKeys[legacyKey]] = Number(value);
+      }
+    });
+  }
+  return policy;
+}
+
+/**
+ * Save the local identity provider security policy that the legacy security policy entries of the given settings
+ * specify.  Reject with an error whose `status` is 400 if the policy is invalid.
+ */
+async function saveSecurityPolicyForLegacySettings(settings) {
+  const localIdpService = AuthenticationInitializer.getLocalIdpService();
+  const currentPolicy = await localIdpService.readSecurityPolicy();
+  const policy = securityPolicyForLegacySettings(settings, currentPolicy);
+  const saved = await localIdpService.saveSecurityPolicy(policy);
+  if (saved instanceof Error) {
+    const invalidLegacyKeys = (saved.invalidKeys || []).map(key =>
+      Object.keys(legacyAccountLockKeys).find(legacyKey => legacyAccountLockKeys[legacyKey] === key) || key);
+    const message = invalidLegacyKeys.length ?
+      `Invalid account lock settings: ${invalidLegacyKeys.join(', ')} must be positive integers` :
+      saved.message;
+    throw Object.assign(new Error(message), { status: 400 });
+  }
+  return saved;
+}
+
+/**
+ * Transform the given configuration or configurations to legacy API JSON.  Add the local identity provider security
+ * policy to the settings of the local configuration.
+ */
+async function transformToLegacyJson(configs) {
+  const configList = Array.isArray(configs) ? configs : [ configs ];
+  let legacySecuritySettings = null;
+  if (configList.some(isLocalConfig)) {
+    const policy = await AuthenticationInitializer.getLocalIdpService().readSecurityPolicy();
+    legacySecuritySettings = legacySettingsForSecurityPolicy(policy);
+  }
+  const legacyJson = configList.map(config => {
+    const json = legacyJsonForConfig(AuthenticationConfigurationTransformer.transform(config, { blacklist: true }));
+    if (json && isLocalConfig(config)) {
+      json.settings = { ...json.settings, ...legacySecuritySettings };
+    }
+    return json;
+  });
+  return Array.isArray(configs) ? legacyJson : legacyJson[0];
 }
 
 module.exports = function (app, security) {
@@ -110,7 +262,9 @@ module.exports = function (app, security) {
 
         return Promise.all(promises);
       }).then(configs => {
-        res.json(transformToLegacyJson(configs));
+        return transformToLegacyJson(configs);
+      }).then(json => {
+        res.json(json);
       }).catch(err => {
         next(err);
       });
@@ -153,7 +307,8 @@ module.exports = function (app, security) {
 
       const { settings } = req.body;
 
-      Object.keys(settings).forEach(key => {
+      const configSettings = omitLegacySecurityPolicySettings(updatedConfig.type, settings);
+      Object.keys(configSettings).forEach(key => {
         if (legacyEnrollmentSettingKeys.includes(key)) {
           return;
         }
@@ -178,6 +333,16 @@ module.exports = function (app, security) {
           log.error('Cannot update ' + updatedConfig.name + ', since this would leave no enabled authentications');
           done();
           return res.status(403).send('At least 1 authentication must be enabled');
+        }
+
+        if (isLocalConfig(updatedConfig)) {
+          try {
+            await saveSecurityPolicyForLegacySettings(settings);
+          }
+          catch (err) {
+            done();
+            return next(err);
+          }
         }
 
         AuthenticationConfiguration.update(req.params.id, updatedConfig).then(config => {
@@ -215,7 +380,9 @@ module.exports = function (app, security) {
           const strategy = require('../authentication/' + config.type);
           strategy.initialize(config);
 
-          res.json(transformToLegacyJson(config));
+          return transformToLegacyJson(config);
+        }).then(json => {
+          res.json(json);
           done();
         }).catch(err => {
           done();
@@ -245,7 +412,7 @@ module.exports = function (app, security) {
 
       const { settings } = req.body;
 
-      Object.keys(settings).forEach(key => {
+      Object.keys(omitLegacySecurityPolicySettings(newConfig.type, settings)).forEach(key => {
         if (legacyEnrollmentSettingKeys.includes(key)) {
           return;
         }
@@ -264,7 +431,12 @@ module.exports = function (app, security) {
        this should be obsolete once the legacy AuthenticationConfiguration model is fully migrated to the
        typescript layered architecture
        */
-      util.promisify(Role.getRole)(defaultEnrollmentRoleName).then(role => {
+      const securityPolicySaved = isLocalConfig(newConfig) ?
+        saveSecurityPolicyForLegacySettings(settings) :
+        Promise.resolve();
+      securityPolicySaved.then(() => {
+        return util.promisify(Role.getRole)(defaultEnrollmentRoleName);
+      }).then(role => {
         if (role) {
           newConfig.userEnrollmentPolicy = { ...userEnrollmentPolicy, assignRole: role.id };
         }
@@ -317,7 +489,9 @@ module.exports = function (app, security) {
         const strategy = require('../authentication/' + config.type);
         strategy.initialize(config);
 
-        res.json(transformToLegacyJson(config));
+        return transformToLegacyJson(config);
+      }).then(json => {
+        res.json(json);
       }).catch(err => next(err));
     });
 
@@ -364,7 +538,9 @@ module.exports = function (app, security) {
 
             log.info("Successfully removed strategy with id " + req.params.id);
             //TODO not sure how to disable passport strategy, but this will effectively disable it
-            res.json(transformToLegacyJson(config));
+            return transformToLegacyJson(config);
+          }).then(json => {
+            res.json(json);
             done();
           }).catch(err => {
             done();

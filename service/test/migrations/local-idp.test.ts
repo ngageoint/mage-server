@@ -162,6 +162,23 @@ describe('local idp migration', function() {
           helpText: 'help',
         }
       })
+      const localConfig = await db.collection('identity_providers').findOne({ name: 'local' })
+      expect(localConfig?.settings).to.deep.equal({})
+    })
+
+    it('removes legacy security settings from the local configuration when the security policy already exists', async function() {
+
+      await db.collection('local-idp.policy').insertOne({ _id: 1 as any, accountLock: { enabled: true }, passwordRequirements: {} })
+      await db.collection('identity_providers').insertOne({
+        name: 'local',
+        type: 'local',
+        settings: { devicesReqAdmin: { enabled: true }, accountLock: { enabled: false }, passwordPolicy: { minChars: 2 } }
+      })
+
+      await migrateUp()
+
+      const localConfig = await db.collection('identity_providers').findOne({ name: 'local' })
+      expect(localConfig?.settings).to.deep.equal({ devicesReqAdmin: { enabled: true } })
     })
 
     it('uses default account lock values for invalid legacy settings', async function() {
@@ -192,6 +209,48 @@ describe('local idp migration', function() {
   })
 
   describe('migrate down', function() {
+
+    it('restores legacy security settings to the local configuration from the security policy', async function() {
+
+      await db.collection('identity_providers').insertOne({
+        name: 'local',
+        type: 'local',
+        settings: {
+          devicesReqAdmin: { enabled: true },
+          accountLock: { enabled: true, threshold: 4, interval: 300, max: 2 },
+          passwordPolicy: { minCharsEnabled: true, minChars: 6, customizeHelpText: true, helpText: 'help' },
+        }
+      })
+
+      await migrateUp()
+      await migrateDown()
+
+      const localConfig = await db.collection('identity_providers').findOne({ name: 'local' })
+      expect(localConfig?.settings).to.deep.equal({
+        devicesReqAdmin: { enabled: true },
+        accountLock: { enabled: true, threshold: 4, interval: 300, max: 2 },
+        passwordPolicy: { minCharsEnabled: true, minChars: 6, customizeHelpText: true, helpText: 'help' },
+      })
+      expect(await db.collection('local-idp.policy').countDocuments()).to.equal(1)
+    })
+
+    it('restores legacy security settings without help text when the security policy has none', async function() {
+
+      await db.collection('identity_providers').insertOne({ name: 'local', type: 'local' })
+      await db.collection('local-idp.policy').insertOne({
+        _id: 1 as any,
+        accountLock: { enabled: false, lockAfterInvalidLoginCount: 5, lockDurationSeconds: 120, disableAfterLockCount: 3 },
+        passwordRequirements: { numbersEnabled: true, numbers: 1 },
+      })
+
+      await migrateDown()
+
+      const localConfig = await db.collection('identity_providers').findOne({ name: 'local' })
+      expect(localConfig?.settings).to.deep.equal({
+        accountLock: { enabled: false, threshold: 5, interval: 120, max: 3 },
+        passwordPolicy: { customizeHelpText: false, numbersEnabled: true, numbers: 1 },
+      })
+    })
 
     it('restores local credentials and security status to local authentications', async function() {
 

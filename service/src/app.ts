@@ -836,7 +836,7 @@ async function initAppLayer(db: DatabaseLayer, repos: Repositories, attachmentHo
   const users = await initUsersAppLayer(repos)
   const userPreferences = initUserPreferencesAppLayer(repos)
   const teams = await initTeamsAppLayer(repos)
-  const systemInfo = initSystemInfoAppLayer(repos)
+  const systemInfo = initSystemInfoAppLayer(repos, localIdp)
   const settings = await initSettingsAppLayer(repos, log.child({ component: 'settings' }))
   const searchIndex = await initSearchIndexAppLayer(repos)
 
@@ -1289,7 +1289,7 @@ function initFeedsAppLayer(repos: Repositories): AppLayer['feeds'] {
   };
 }
 
-function initSystemInfoAppLayer(repos: Repositories): SystemInfoAppLayer {
+function initSystemInfoAppLayer(repos: Repositories, localIdpService: MageLocalIdentityProviderService): SystemInfoAppLayer {
   const permissionsService = new RoleBasedSystemInfoPermissionService();
   const packageJson = require('../package.json');
   const [major, minor, patch] = packageJson.apiVersion.split('.').map(Number);
@@ -1303,7 +1303,8 @@ function initSystemInfoAppLayer(repos: Repositories): SystemInfoAppLayer {
       Settings,
       AuthenticationConfiguration,
       AuthenticationConfigurationTransformer,
-      permissionsService
+      permissionsService,
+      localIdpService
     ),
     permissionsService
   };

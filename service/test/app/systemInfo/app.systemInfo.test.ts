@@ -12,6 +12,8 @@ import { UserWithRole } from '../../../lib/permissions/permissions.role-based.ba
 import { ApiVersion, ReadSystemInfo, ReadSystemInfoRequest } from '../../../lib/app.api/systemInfo/app.api.systemInfo';
 import { RoleBasedSystemInfoPermissionService } from '../../../lib/permissions/permissions.systemInfo';
 import { SystemInfoPermission } from '../../../lib/entities/authorization/entities.permissions';
+import { createLocalIdentityProviderService } from '../../../lib/local-idp/local-idp.services.impl';
+import { InMemoryLocalIdpRepository, laxSecurityPolicy } from '../../local-idp/local-idp.mock.test';
 
 // Mocked environment info, disclaimer, contactInfo, and API version
 const mockNodeVersion = '14.16.1';
@@ -183,4 +185,42 @@ describe('CreateReadSystemInfo', () => {
     );
   });
 
+  describe('local password help text', () => {
+
+    function readSystemInfoWithLocalIdp(helpText?: string): ReadSystemInfo {
+      const passwordRequirements = helpText ? { helpText } : {}
+      const repo = new InMemoryLocalIdpRepository({ ...laxSecurityPolicy, passwordRequirements })
+      mockedAuthConfigTransformerModule.transform(Arg.any(), Arg.any()).returns([ { name: 'local', type: 'local', title: 'Local' } ] as any);
+      return CreateReadSystemInfo(
+        {
+          readEnvironmentInfo: () => Promise.resolve(mockEnvironmentInfo),
+          readDependencies: () => Promise.resolve({})
+        },
+        mockApiVersion,
+        mockVersionInfo,
+        mockedSettingsModule,
+        mockedAuthConfigModule,
+        mockedAuthConfigTransformerModule,
+        mockedPermissionsModule,
+        createLocalIdentityProviderService(repo)
+      );
+    }
+
+    it('adds the local identity provider password help text to the local strategy', async () => {
+      const response = await readSystemInfoWithLocalIdp('use a long password')(requestBy(mockUserWithoutPermission));
+
+      expect((response.success as any).authenticationStrategies.local).to.deep.equal({
+        name: 'local',
+        type: 'local',
+        title: 'Local',
+        passwordHelpText: 'use a long password'
+      });
+    });
+
+    it('omits the password help text when the security policy has none', async () => {
+      const response = await readSystemInfoWithLocalIdp()(requestBy(mockUserWithoutPermission));
+
+      expect((response.success as any).authenticationStrategies.local).to.not.have.property('passwordHelpText');
+    });
+  });
 });

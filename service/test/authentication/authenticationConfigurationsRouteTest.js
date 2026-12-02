@@ -11,12 +11,19 @@ const request = require('supertest')
   , Role = require('../../lib/models/role')
   , SecretStoreService = require('../../lib/security/secret-store-service')
   , SecurePropertyAppender = require('../../lib/security/utilities/secure-property-appender')
-  , LocalStrategy = require('../../lib/authentication/local');
+  , LocalStrategy = require('../../lib/authentication/local')
+  , { installLocalIdpService } = require('../local-idp/local-idp.mock.test');
 
 describe('authentication configuration routes', function () {
 
   let app;
   let configs;
+  let localIdp;
+
+  const laxLegacySecuritySettings = Object.freeze({
+    passwordPolicy: { customizeHelpText: false },
+    accountLock: { enabled: false, threshold: 5, interval: 120, max: 3 },
+  });
 
   const userId = new mongoose.Types.ObjectId();
   const roleId = new mongoose.Types.ObjectId();
@@ -44,6 +51,7 @@ describe('authentication configuration routes', function () {
     sinon.stub(SecretStoreService.prototype, 'write').resolves({});
     sinon.stub(SecretStoreService.prototype, 'delete').resolves({});
     sinon.stub(LocalStrategy, 'initialize');
+    localIdp = installLocalIdpService();
     app = require('../../lib/express').app;
   });
 
@@ -91,6 +99,7 @@ describe('authentication configuration routes', function () {
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 3, 5 ],
+        ...laxLegacySecuritySettings,
       });
       expect(googleJson).to.not.have.property('userEnrollmentPolicy');
       expect(googleJson.settings).to.deep.equal({
@@ -99,6 +108,38 @@ describe('authentication configuration routes', function () {
         newUserTeams: [],
         newUserEvents: [],
       });
+    });
+
+    it('maps the local identity provider security policy to legacy local settings', async function () {
+
+      mockTokenWithPermission('READ_AUTH_CONFIG');
+      await localIdp.service.saveSecurityPolicy({
+        passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 12, helpText: 'be long' },
+        accountLock: { enabled: true, lockAfterInvalidLoginCount: 4, lockDurationSeconds: 300, disableAfterLockCount: 2 },
+      });
+      configs.push(newConfig({
+        name: 'local',
+        type: 'local',
+        settings: {
+          passwordPolicy: { passwordMinLength: 99, customizeHelpText: false },
+          accountLock: { enabled: false },
+        },
+      }));
+
+      const res = await request(app)
+        .get('/api/authentication/configuration/')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .expect(200);
+
+      const [ localJson ] = res.body;
+      expect(localJson.settings.passwordPolicy).to.deep.equal({
+        passwordMinLengthEnabled: true,
+        passwordMinLength: 12,
+        customizeHelpText: true,
+        helpText: 'be long',
+      });
+      expect(localJson.settings.accountLock).to.deep.equal({ enabled: true, threshold: 4, interval: 300, max: 2 });
     });
   });
 
@@ -168,6 +209,7 @@ describe('authentication configuration routes', function () {
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 2 ],
+        ...laxLegacySecuritySettings,
       });
     });
 
@@ -189,6 +231,121 @@ describe('authentication configuration routes', function () {
       expect(updateConfig['userEnrollmentPolicy.accountApprovalRequired']).to.be.true;
       expect(updateConfig['userEnrollmentPolicy.assignToTeams']).to.deep.equal([]);
       expect(updateConfig['userEnrollmentPolicy.assignToEvents']).to.deep.equal([]);
+    });
+
+    describe('local security policy', function () {
+
+      let existing;
+      let update;
+
+      beforeEach(function () {
+        mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+        existing = newConfig({ name: 'local', type: 'local', settings: {} });
+        configs.push(existing);
+        update = sinon.stub(AuthenticationConfiguration, 'update').callsFake((id, config) => Promise.resolve(newConfig({ ...config, _id: existing._id })));
+      });
+
+      function putLocalSettings(settings) {
+        return request(app)
+          .put(`/api/authentication/configuration/${existing._id}`)
+          .set('Accept', 'application/json')
+          .set('Authorization', 'Bearer 12345')
+          .send({ _id: existing._id.toHexString(), name: 'local', type: 'local', enabled: 'true', settings });
+      }
+
+      it('saves legacy password policy and account lock settings to the local identity provider', async function () {
+
+        const res = await putLocalSettings({
+          devicesReqAdmin: { enabled: true },
+          passwordPolicy: {
+            minCharsEnabled: true,
+            minChars: 3,
+            passwordHistoryCountEnabled: true,
+            passwordHistoryCount: 4,
+            customizeHelpText: true,
+            helpText: ' be complex ',
+            helpTextTemplate: { minChars: 'have # letters' },
+          },
+          accountLock: { enabled: true, threshold: '6', interval: 600, max: 4 },
+        }).expect(200);
+
+        expect(await localIdp.service.readSecurityPolicy()).to.deep.include({
+          passwordRequirements: {
+            minCharsEnabled: true,
+            minChars: 3,
+            passwordHistoryCountEnabled: true,
+            passwordHistoryCount: 4,
+            helpText: 'be complex',
+          }
+        });
+        const { accountLock } = await localIdp.service.readSecurityPolicy();
+        expect({ ...accountLock }).to.deep.equal({ enabled: true, lockAfterInvalidLoginCount: 6, lockDurationSeconds: 600, disableAfterLockCount: 4 });
+        expect(update.firstCall.args[1].settings).to.deep.equal({ devicesReqAdmin: { enabled: true } });
+        expect(res.body.settings.passwordPolicy).to.deep.equal({
+          minCharsEnabled: true,
+          minChars: 3,
+          passwordHistoryCountEnabled: true,
+          passwordHistoryCount: 4,
+          customizeHelpText: true,
+          helpText: 'be complex',
+        });
+        expect(res.body.settings.accountLock).to.deep.equal({ enabled: true, threshold: 6, interval: 600, max: 4 });
+      });
+
+      it('omits the help text when custom help text is disabled', async function () {
+
+        await putLocalSettings({ passwordPolicy: { customizeHelpText: false, helpText: 'ignored' } }).expect(200);
+
+        expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({});
+      });
+
+      it('retains current account lock values that the legacy settings omit', async function () {
+
+        await localIdp.service.saveSecurityPolicy({
+          passwordRequirements: { minCharsEnabled: true, minChars: 8 },
+          accountLock: { enabled: true, lockAfterInvalidLoginCount: 4, lockDurationSeconds: 300, disableAfterLockCount: 2 },
+        });
+
+        await putLocalSettings({ accountLock: { enabled: false } }).expect(200);
+
+        const policy = await localIdp.service.readSecurityPolicy();
+        expect(policy.passwordRequirements).to.deep.equal({ minCharsEnabled: true, minChars: 8 });
+        expect({ ...policy.accountLock }).to.deep.equal({ enabled: false, lockAfterInvalidLoginCount: 4, lockDurationSeconds: 300, disableAfterLockCount: 2 });
+      });
+
+      it('fails without saving when the account lock settings are invalid', async function () {
+
+        const before = await localIdp.service.readSecurityPolicy();
+
+        const res = await putLocalSettings({
+          passwordPolicy: { minCharsEnabled: true, minChars: 10 },
+          accountLock: { enabled: true, threshold: 0, interval: 'soon', max: 2 },
+        }).expect(400);
+
+        expect(res.text).to.equal('Invalid account lock settings: threshold, interval must be positive integers');
+        expect(await localIdp.service.readSecurityPolicy()).to.deep.equal(before);
+        expect(update.called).to.be.false;
+      });
+
+      it('does not save a security policy for other configurations', async function () {
+
+        sinon.stub(require('../../lib/authentication/openidconnect'), 'initialize');
+        const saveSecurityPolicy = sinon.spy(localIdp.repo, 'saveSecurityPolicy');
+        const google = newConfig({ name: 'google', type: 'openidconnect', settings: {} });
+        configs.push(google);
+        update.callsFake((id, config) => Promise.resolve(newConfig({ ...config, _id: google._id })));
+
+        const res = await request(app)
+          .put(`/api/authentication/configuration/${google._id}`)
+          .set('Accept', 'application/json')
+          .set('Authorization', 'Bearer 12345')
+          .send({ _id: google._id.toHexString(), name: 'google', type: 'openidconnect', enabled: 'true', settings: { accountLock: { enabled: true } } })
+          .expect(200);
+
+        expect(saveSecurityPolicy.called).to.be.false;
+        expect(update.firstCall.args[1].settings).to.deep.equal({ accountLock: { enabled: true } });
+        expect(res.body.settings).to.not.have.property('passwordPolicy');
+      });
     });
   });
 
@@ -240,6 +397,7 @@ describe('authentication configuration routes', function () {
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 4 ],
+        ...laxLegacySecuritySettings,
       });
     });
 
@@ -258,6 +416,40 @@ describe('authentication configuration routes', function () {
         .expect(500);
 
       expect(create).not.to.have.been.called;
+    });
+
+    it('saves the legacy local security settings to the local identity provider', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
+      sinon.stub(Authentication, 'getAuthenticationsByType').resolves([]);
+      const create = stubCreate();
+
+      await request(app)
+        .post('/api/authentication/configuration/')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .send({ ...postBody, settings: { ...postBody.settings, passwordPolicy: { numbersEnabled: true, numbers: 2 } } })
+        .expect(200);
+
+      expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({ numbersEnabled: true, numbers: 2 });
+      expect(create.firstCall.args[0].settings).to.deep.equal({ devicesReqAdmin: { enabled: true } });
+    });
+
+    it('fails without creating the configuration when the legacy account lock settings are invalid', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
+      const create = stubCreate();
+
+      await request(app)
+        .post('/api/authentication/configuration/')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .send({ ...postBody, settings: { ...postBody.settings, accountLock: { enabled: true, max: -1 } } })
+        .expect(400);
+
+      expect(create.called).to.be.false;
     });
   });
 
