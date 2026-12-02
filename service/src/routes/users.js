@@ -396,7 +396,6 @@ module.exports = function(app, security) {
     userContentUpload.single('avatar'),
     handleUserContentUploadError,
     function(req, res, next) {
-      if (req.param('username')) req.user.username = req.param('username');
       if (req.param('displayName'))
         req.user.displayName = req.param('displayName');
       if (req.param('email')) req.user.email = req.param('email');
@@ -508,7 +507,6 @@ module.exports = function(app, security) {
     function(req, res, next) {
       const user = req.userParam;
 
-      if (req.param('username')) user.username = req.param('username');
       if (req.param('displayName')) user.displayName = req.param('displayName');
       if (req.param('email')) user.email = req.param('email');
 

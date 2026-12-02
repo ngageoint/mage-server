@@ -22,7 +22,8 @@ const PhoneSchema = new Schema({
 
 const UserSchema = new Schema(
   {
-    username: { type: String, required: true, unique: true },
+    // Usernames cannot change after enrollment, because the local identity provider account references the username.
+    username: { type: String, required: true, unique: true, immutable: true },
     displayName: { type: String, required: true },
     email: { type: String, required: false },
     phones: [PhoneSchema],
@@ -69,7 +70,9 @@ UserSchema.virtual('authentication').get(function () {
 // TODO: users-next move to entity layer
 UserSchema.pre('save', function (next) {
   const user = this;
-  user.username = user.username.toLowerCase();
+  if (user.isNew) {
+    user.username = user.username.toLowerCase();
+  }
   next()
 });
 
