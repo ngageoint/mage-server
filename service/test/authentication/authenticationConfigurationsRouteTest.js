@@ -50,9 +50,11 @@ describe('authentication configuration routes', function () {
     sinon.stub(SecretStoreService.prototype, 'read').resolves({});
     sinon.stub(SecretStoreService.prototype, 'write').resolves({});
     sinon.stub(SecretStoreService.prototype, 'delete').resolves({});
-    sinon.stub(LocalStrategy, 'initialize');
     localIdp = installLocalIdpService();
+    // load the app before stubbing the local strategy. the app module is cached and shared with other tests, so it must
+    // initialize with the real local strategy and routes.
     app = require('../../lib/express').app;
+    sinon.stub(LocalStrategy, 'initialize');
   });
 
   afterEach(function () {
