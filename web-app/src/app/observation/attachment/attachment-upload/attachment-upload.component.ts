@@ -93,9 +93,8 @@ export class AttachUploadComponent {
   }
 
   previewVideo(info: FileUpload): Promise<void> {
-    return info.file.arrayBuffer().then(buffer => new Promise<void>((resolve, reject) => {
-      const blob = new Blob([buffer], { type: info.file.type })
-      const url = URL.createObjectURL(blob)
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(info.file)
       const video: HTMLVideoElement = document.createElement('video')
 
       video.addEventListener('loadeddata', () => {
@@ -103,13 +102,14 @@ export class AttachUploadComponent {
         canvas.width = video.videoWidth
         canvas.height = video.videoHeight
         canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height)
-        const image = canvas.toDataURL()
-        info.preview = image
+        info.preview = canvas.toDataURL()
+        video.pause()
         URL.revokeObjectURL(url)
         resolve()
       })
 
       video.addEventListener('error', () => {
+        URL.revokeObjectURL(url)
         reject(new Error('Failed to load video preview'))
       })
 
@@ -117,7 +117,7 @@ export class AttachUploadComponent {
       video.src = url
       video.muted = true
       video.play().catch(() => reject(new Error('Failed to load video preview')))
-    }))
+    })
   }
 
   startUpload(): void {
