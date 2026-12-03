@@ -3,13 +3,14 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router'
 import { MatDialog } from '@angular/material/dialog'
 import { MatSnackBarModule } from '@angular/material/snack-bar'
 import { NoopAnimationsModule } from '@angular/platform-browser/animations'
-import { of, throwError } from 'rxjs'
+import { firstValueFrom, of, throwError } from 'rxjs'
 
 import { TeamDetailsComponent } from './team-details.component'
 import { Team, TeamMemberRole, TeamService } from '@ngageoint/mage.web-core-lib/team'
 import { AdminEventsService } from '../../services/admin-events.service'
+import { AdminTeamsService, TeamAclEntry } from '../../services/admin-teams.service'
 import { SessionService } from 'mage-web-app/http/session.service'
-import { User as CoreUser } from '@ngageoint/mage.web-core-lib/user'
+import { User as CoreUser, UserReadService } from '@ngageoint/mage.web-core-lib/user'
 import { DeleteTeamComponent } from '../delete-team/delete-team.component'
 import { SearchModalComponent } from '../../search-modal/search-modal.component'
 import { RouteReuse } from '../../../route-reuse.strategy'
@@ -23,6 +24,8 @@ describe('TeamDetailsComponent', () => {
   let mockSessionService: { user: any, hasPermission: jasmine.Spy }
   let mockTeamsService: jasmine.SpyObj<TeamService>
   let mockEventsService: jasmine.SpyObj<AdminEventsService>
+  let mockUserReadService: jasmine.SpyObj<UserReadService>
+  let mockAdminTeamsService: jasmine.SpyObj<AdminTeamsService>
 
   const mockTeam: Team = {
     id: 'team123' as any,
@@ -55,6 +58,12 @@ describe('TeamDetailsComponent', () => {
     email: 'test@example.com'
   } as any
 
+  const ownerEntry: TeamAclEntry = {
+    user: { id: 'user123', username: 'testuser', displayName: 'Test User', email: 'test@example.com' },
+    role: TeamMemberRole.OWNER,
+    permissions: ['read', 'update', 'delete']
+  }
+
   const mockEvent: any = {
     id: 'event123',
     name: 'Test Event',
@@ -79,16 +88,20 @@ describe('TeamDetailsComponent', () => {
       )
     }
     mockTeamsService = jasmine.createSpyObj<TeamService>(
-      'AdminTeamsService',
+      'TeamService',
       [
         'getTeamById',
         'getMembers',
         'getNonMembers',
         'addUserToTeam',
         'removeMember',
-        'editTeam',
-        'updateUserRole'
+        'editTeam'
       ]
+    )
+    mockUserReadService = jasmine.createSpyObj<UserReadService>('UserReadService', ['search'])
+    mockAdminTeamsService = jasmine.createSpyObj<AdminTeamsService>(
+      'AdminTeamsService',
+      ['getTeamAcl', 'setTeamAclRole', 'removeTeamAclUser']
     )
     mockEventsService = jasmine.createSpyObj<AdminEventsService>(
       'AdminEventsService',
@@ -96,6 +109,7 @@ describe('TeamDetailsComponent', () => {
     )
 
     mockTeamsService.getTeamById.and.returnValue(of(mockTeam))
+    mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry]))
     mockTeamsService.getMembers.and.returnValue(
       of({ items: [mockMember], totalCount: 1 } as any)
     )
@@ -111,6 +125,8 @@ describe('TeamDetailsComponent', () => {
         { provide: MatDialog, useValue: mockDialog },
         { provide: SessionService, useValue: mockSessionService },
         { provide: TeamService, useValue: mockTeamsService },
+        { provide: AdminTeamsService, useValue: mockAdminTeamsService },
+        { provide: UserReadService, useValue: mockUserReadService },
         { provide: AdminEventsService, useValue: mockEventsService }
       ]
     }).compileComponents()
@@ -136,14 +152,22 @@ describe('TeamDetailsComponent', () => {
       expect(component.team()).toEqual(mockTeam)
     })
 
-    it('should render the team, its members with roles, and its events', async () => {
+    it('should render the team, its members, its events, and its access', async () => {
+      mockTeamsService.getMembers.and.returnValue(
+        of({ items: [{ ...mockMember, id: 'member1', displayName: 'Member User' }], totalCount: 1 } as any)
+      )
+
+      await load()
       await load()
 
       const element: HTMLElement = fixture.nativeElement
       expect(element.querySelector('.team-name')?.textContent).toContain('Test Team')
-      expect(element.textContent).toContain('Test User')
+      expect(element.textContent).toContain('Member User')
       expect(element.textContent).toContain('Test Event')
-      expect(element.querySelector('.user-role-badge')?.classList).toContain('role-owner')
+      const roleBadges = element.querySelectorAll('.user-role-badge')
+      expect(roleBadges).toHaveSize(1)
+      expect(roleBadges[0].classList).toContain('role-owner')
+      expect(roleBadges[0].closest('mat-list-item')?.textContent).toContain('Test User')
     })
 
     it('should build breadcrumbs from the team', async () => {
@@ -425,31 +449,239 @@ describe('TeamDetailsComponent', () => {
       expect(console.error).toHaveBeenCalledWith('Error removing member:', jasmine.any(Error))
     })
 
-    it('getUserRole should return the role from the team ACL, or GUEST', () => {
-      expect(component.getUserRole(mockMember)).toBe('OWNER')
-      expect(component.getUserRole({ id: 'nobody' } as any)).toBe('GUEST')
-    })
+  })
 
-    it('updateUserRole should set the returned team without reloading members', async () => {
-      const updated = { ...mockTeam, acl: { user123: { role: TeamMemberRole.MANAGER, permissions: ['update'] } } }
-      mockTeamsService.updateUserRole.and.returnValue(of(updated as any))
+  describe('access', () => {
+    const guestEntry: TeamAclEntry = {
+      user: { id: 'guest1', username: 'guest', displayName: 'Guest User', email: 'guest@example.com' },
+      role: TeamMemberRole.GUEST,
+      permissions: ['read']
+    }
 
-      component.updateUserRole(mockMember, 'MANAGER')
+    it('should load the team acl when the user can update the team', async () => {
       await load()
 
-      expect(mockTeamsService.updateUserRole).toHaveBeenCalledWith(mockTeam.id, mockMember.id, 'MANAGER')
-      expect(component.getUserRole(mockMember)).toBe('MANAGER')
-      expect(mockTeamsService.getMembers).not.toHaveBeenCalled()
+      expect(mockAdminTeamsService.getTeamAcl).toHaveBeenCalledWith('team123')
+      expect(component.accessPage().items).toEqual([ownerEntry])
+      expect(component.accessPage().totalCount).toBe(1)
     })
 
-    it('updateUserRole should log an error and keep the role when updating fails', () => {
-      mockTeamsService.updateUserRole.and.returnValue(throwError(() => new Error('fail')))
+    it('should not load or show the team acl without update permission', async () => {
+      mockSessionService.user = { id: 'someoneElse', role: { permissions: [] } }
+
+      await load()
+
+      expect(mockAdminTeamsService.getTeamAcl).not.toHaveBeenCalled()
+      expect(fixture.nativeElement.textContent).not.toContain('Who can view, edit, or delete this team')
+    })
+
+    it('should filter and page the acl entries by the search term', async () => {
+      mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, guestEntry]))
+      await load()
+      component.accessPageIndex.set(1)
+
+      component.onAccessSearchChange('guest@')
+
+      expect(component.accessPageIndex()).toBe(0)
+      expect(component.accessPage().items).toEqual([guestEntry])
+      expect(component.accessPage().totalCount).toBe(1)
+    })
+
+    describe('owners', () => {
+      const secondOwner: TeamAclEntry = { ...guestEntry, role: TeamMemberRole.OWNER, permissions: ['read', 'update', 'delete'] }
+      const asManager = () => {
+        mockSessionService.user = { id: 'manager1', role: { permissions: [] } }
+        mockTeamsService.getTeamById.and.returnValue(of({
+          ...mockTeam,
+          acl: { manager1: { role: TeamMemberRole.MANAGER, permissions: ['read', 'update'] } }
+        }))
+      }
+
+      it('should protect the last owner', async () => {
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, guestEntry]))
+        await load()
+
+        expect(component.isLastOwner(ownerEntry)).toBe(true)
+        expect(component.isLastOwner(guestEntry)).toBe(false)
+        expect(component.accessLockReason(ownerEntry)).toBe('A team must have at least one owner')
+        expect(component.accessLockReason(guestEntry)).toBeNull()
+      })
+
+      it('should not protect an owner when another owner remains', async () => {
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, secondOwner]))
+        await load()
+
+        expect(component.isLastOwner(ownerEntry)).toBe(false)
+        expect(component.accessLockReason(ownerEntry)).toBeNull()
+      })
+
+      it('should let users with the role permission manage owners', async () => {
+        mockSessionService.user = { id: 'admin1', role: { permissions: ['UPDATE_TEAM'] } }
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, secondOwner]))
+        await load()
+
+        expect(component.canManageOwners()).toBe(true)
+        expect(component.assignableRoles().map((option) => option.role)).toEqual(['GUEST', 'MANAGER', 'OWNER'])
+        expect(component.accessLockReason(ownerEntry)).toBeNull()
+      })
+
+      it('should let an owner manage owners', async () => {
+        mockSessionService.user = mockMyselfNoGlobalPerms
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, secondOwner]))
+        await load()
+
+        expect(component.canManageOwners()).toBe(true)
+        expect(component.accessLockReason(secondOwner)).toBeNull()
+      })
+
+      it('should not let a manager grant the owner role or change owners', async () => {
+        asManager()
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, secondOwner]))
+        await load()
+        await load()
+
+        expect(component.canManageOwners()).toBe(false)
+        expect(component.assignableRoles().map((option) => option.role)).toEqual(['GUEST', 'MANAGER'])
+        expect(component.accessLockReason(ownerEntry)).toBe('Only owners can change other owners')
+      })
+
+      it('should show a locked badge for a protected owner', async () => {
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, guestEntry]))
+        await load()
+        await load()
+
+        const element: HTMLElement = fixture.nativeElement
+        const badges = Array.from(element.querySelectorAll('.user-role-badge'))
+        expect(badges.map((badge) => badge.tagName)).toEqual(['SPAN', 'BUTTON'])
+        expect(badges[0].textContent).toContain('lock')
+      })
+
+      it('should not remove a locked user', async () => {
+        mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, guestEntry]))
+        await load()
+
+        component.removeAclUser(new MouseEvent('click'), ownerEntry)
+
+        expect(mockAdminTeamsService.removeTeamAclUser).not.toHaveBeenCalled()
+      })
+    })
+
+    it('setAclRole should update the role and show the returned entries', async () => {
+      await load()
+      const managerEntry: TeamAclEntry = { ...ownerEntry, role: TeamMemberRole.MANAGER, permissions: ['read', 'update'] }
+      mockAdminTeamsService.setTeamAclRole.and.returnValue(of([managerEntry]))
+      mockAdminTeamsService.getTeamAcl.calls.reset()
+
+      component.setAclRole(ownerEntry, TeamMemberRole.MANAGER)
+      await load()
+
+      expect(mockAdminTeamsService.setTeamAclRole).toHaveBeenCalledWith('team123', 'user123', TeamMemberRole.MANAGER)
+      expect(component.accessPage().items).toEqual([managerEntry])
+      expect(component.team()?.acl).toEqual({ user123: { role: TeamMemberRole.MANAGER, permissions: ['read', 'update'] } })
+      expect(mockAdminTeamsService.getTeamAcl).not.toHaveBeenCalled()
+    })
+
+    it('removeAclUser should go back a page when the current page becomes empty', async () => {
+      mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, guestEntry]))
+      mockAdminTeamsService.removeTeamAclUser.and.returnValue(of([ownerEntry]))
+      await load()
+      component.onAccessPageChange({ pageIndex: 1, pageSize: 1, length: 2 })
+
+      component.removeAclUser(new MouseEvent('click'), guestEntry)
+
+      expect(component.accessPageIndex()).toBe(0)
+      expect(component.accessPage().items).toEqual([ownerEntry])
+    })
+
+    it('setAclRole should do nothing when the role is unchanged', async () => {
+      await load()
+
+      component.setAclRole(ownerEntry, TeamMemberRole.OWNER)
+
+      expect(mockAdminTeamsService.setTeamAclRole).not.toHaveBeenCalled()
+    })
+
+    it('setAclRole should show an error when updating fails', async () => {
+      await load()
+      mockAdminTeamsService.setTeamAclRole.and.returnValue(throwError(() => new Error('fail')))
       spyOn(console, 'error')
+      const snackBarOpen = spyOn((component as any).snackBar, 'open')
 
-      component.updateUserRole(mockMember, 'MANAGER')
+      component.setAclRole(ownerEntry, TeamMemberRole.GUEST)
 
-      expect(console.error).toHaveBeenCalledWith('Error updating member role:', jasmine.any(Error))
-      expect(component.getUserRole(mockMember)).toBe('OWNER')
+      expect(console.error).toHaveBeenCalledWith('Error updating team access:', jasmine.any(Error))
+      expect(snackBarOpen).toHaveBeenCalledWith('Error updating team access', 'Close', { duration: 5000 })
+    })
+
+    it('removeAclUser should stop propagation, remove the user, and show the returned entries', async () => {
+      mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, guestEntry]))
+      await load()
+      mockAdminTeamsService.removeTeamAclUser.and.returnValue(of([ownerEntry]))
+      spyOn((component as any).snackBar, 'open').and.returnValue({ onAction: () => of() } as any)
+      const ev = jasmine.createSpyObj<MouseEvent>('MouseEvent', ['stopPropagation'])
+
+      component.removeAclUser(ev, guestEntry)
+      await load()
+
+      expect(ev.stopPropagation).toHaveBeenCalled()
+      expect(mockAdminTeamsService.removeTeamAclUser).toHaveBeenCalledWith('team123', 'guest1')
+      expect(component.accessPage().items).toEqual([ownerEntry])
+    })
+
+    it('removeAclUser should restore the previous role when undo is clicked', async () => {
+      await load()
+      mockAdminTeamsService.removeTeamAclUser.and.returnValue(of([ownerEntry]))
+      mockAdminTeamsService.setTeamAclRole.and.returnValue(of([ownerEntry, guestEntry]))
+      spyOn((component as any).snackBar, 'open').and.returnValue({ onAction: () => of(undefined) } as any)
+
+      component.removeAclUser(new MouseEvent('click'), guestEntry)
+
+      expect(mockAdminTeamsService.setTeamAclRole).toHaveBeenCalledWith('team123', 'guest1', TeamMemberRole.GUEST)
+      expect(component.accessPage().items).toEqual([ownerEntry, guestEntry])
+    })
+
+    it('removeAclUser should show an error when removing fails', async () => {
+      await load()
+      mockAdminTeamsService.removeTeamAclUser.and.returnValue(throwError(() => new Error('fail')))
+      spyOn(console, 'error')
+      const snackBarOpen = spyOn((component as any).snackBar, 'open')
+
+      component.removeAclUser(new MouseEvent('click'), guestEntry)
+
+      expect(console.error).toHaveBeenCalledWith('Error removing team access:', jasmine.any(Error))
+      expect(snackBarOpen).toHaveBeenCalledWith('Error removing team access', 'Close', { duration: 5000 })
+    })
+
+    it('addUserToAcl should add the selected user as a guest and show the returned entries', async () => {
+      await load()
+      mockAdminTeamsService.setTeamAclRole.and.returnValue(of([guestEntry, ownerEntry]))
+      mockDialog.open.and.returnValue({ afterClosed: () => of({ selectedItem: { id: 'guest1' } }) } as any)
+
+      component.addUserToAcl()
+      await load()
+
+      expect(mockDialog.open).toHaveBeenCalledWith(SearchModalComponent, jasmine.any(Object))
+      expect(mockAdminTeamsService.setTeamAclRole).toHaveBeenCalledWith('team123', 'guest1', TeamMemberRole.GUEST)
+      expect(component.accessPage().items).toEqual([guestEntry, ownerEntry])
+    })
+
+    it('addUserToAcl should leave users already in the acl out of the search', async () => {
+      await load()
+      mockDialog.open.and.returnValue({ afterClosed: () => of(null) } as any)
+      mockUserReadService.search.and.returnValue(of({
+        items: [{ id: 'user123' }, { id: 'new1' }],
+        totalCount: 2,
+        pageIndex: 0,
+        pageSize: 10
+      } as any))
+
+      component.addUserToAcl()
+      const data = mockDialog.open.calls.mostRecent().args[1].data as any
+      const page = await firstValueFrom(data.searchFunction('abc', 0, 10)) as any
+
+      expect(mockUserReadService.search).toHaveBeenCalledWith({ term: 'abc', pageIndex: 0, pageSize: 10 })
+      expect(page.items).toEqual([{ id: 'new1' }])
+      expect(mockAdminTeamsService.setTeamAclRole).not.toHaveBeenCalled()
     })
   })
 

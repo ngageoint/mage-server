@@ -266,37 +266,4 @@ module.exports = function(app, security) {
       });
     }
   );
-
-  app.put(
-    '/api/teams/:teamId/acl/:id',
-    authorizeAccess('UPDATE_TEAM', 'update'),
-    function(req, res, next) {
-      Team.updateUserInAcl(req.team._id, req.params.id, req.body.role, function(err, event) {
-        if (err) return next(err);
-
-        UserModel.getUserById(req.params.id, function(err, member) {
-          log.info('team member role updated', {
-            user: member ? member.username : undefined,
-            team: req.team.name,
-            role: req.body.role,
-            updatedBy: req.user.username,
-            updatedTime: new Date().toISOString()
-          });
-        });
-
-        res.json(event);
-      });
-    }
-  );
-
-  app.delete(
-    '/api/teams/:teamId/acl/:id',
-    authorizeAccess('UPDATE_TEAM', 'update'),
-    function(req, res, next) {
-      Team.removeUserFromAcl(req.team._id, req.params.id, function(err, event) {
-        if (err) return next(err);
-        res.json(event);
-      });
-    }
-  );
 };
