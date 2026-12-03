@@ -9,7 +9,7 @@
       </div>
     } @else if (contentType() === 'video' || contentType() === 'audio') {
       <div class="media">
-        <video width="100%" height="100%" [controls]="!canEdit()" class="attachment__video">
+        <video [controls]="!canEdit()" class="attachment__video">
           <source src="{{attachment().url}}?access_token={{token}}" type="video/mp4">
           <div>
             <div class="media media-unknown">
