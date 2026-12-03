@@ -1,5 +1,22 @@
-import { animate, style, transition, trigger } from '@angular/animations';
-import { Component, OnInit, Inject, EventEmitter, Output, ViewChild } from '@angular/core';
+import { Component, OnInit, inject, output, signal, viewChild } from '@angular/core';
+import { AsyncPipe, DecimalPipe, NgClass } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
+import { FormsModule, ReactiveFormsModule, AbstractControl, FormControl, ValidationErrors } from '@angular/forms';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatIconModule } from '@angular/material/icon';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatExpansionModule } from '@angular/material/expansion';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatSelectModule } from '@angular/material/select';
+import { MatButtonModule } from '@angular/material/button';
+import { MatListModule } from '@angular/material/list';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatDividerModule } from '@angular/material/divider';
 import { ExportService } from '../export.service';
 import moment from 'moment';
 import { FilterService } from 'src/app/filter/filter.service';
@@ -7,17 +24,17 @@ import { FilterChoice, INTERVAL_CHOICES } from 'src/app/filter/filter.types';
 import { MageEvent as FilterEvent } from 'src/app/entities/event/entities.event';
 import { Export, ExportFormat, ExportFormProjection, ExportRequest, FormProjection } from '../entities.export';
 import { Condition, ObservationFieldFilter } from '../../entities/observation/filter/entities.observation.filter'
-import { MemberFilterSelection } from '../../event/event-member-filter.component';
+import { EventMemberFilterComponent, MemberFilterSelection } from '../../event/event-member-filter.component';
 import { debounceTime, EMPTY, map, Observable, startWith, Subject, switchMap } from 'rxjs';
-import { PageEvent } from '@angular/material/paginator';
-import { AbstractControl, FormControl, ValidationErrors } from '@angular/forms';
 import { EventService } from 'src/app/event/event.service';
-import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { ObservationService, ObservationsPage, ObservationsPageRequestOptions } from 'src/app/observation/observation.service';
 import { SessionService } from 'src/app/http/session.service';
 import { LocationService } from 'src/app/user/location/location.service';
 import { Form } from '../../entities/event/entities.event';
 import { ObservationFieldFilterComponent } from '../../observation/observation-filter/observation-field-filter.component';
+import { ObservationPreviewItemComponent } from './observation-preview-item.component';
+import { DatetimePickerComponent } from '../../datetime-picker/datetime-picker.component';
+import { P } from '@angular/cdk/keycodes';
 
 type ExportFormatOption = {
   text: string
@@ -36,26 +53,22 @@ const filterDefinitions = {
   selector: 'export-create',
   templateUrl: 'export-create.component.html',
   styleUrls: ['./export-create.component.scss'],
-  standalone: false,
-  animations: [
-    trigger('slideIn', [
-      transition(':enter', [
-        style({ transform: 'translateX(100%)' }),
-        animate('250ms ease-out', style({ transform: 'translateX(0)' }))
-      ]),
-      transition(':leave', [
-        animate('200ms ease-in', style({ transform: 'translateX(100%)' }))
-      ])
-    ])
+  imports: [
+    AsyncPipe, DecimalPipe, NgClass, A11yModule, FormsModule, ReactiveFormsModule,
+    MatToolbarModule, MatIconModule, MatFormFieldModule, MatInputModule, MatAutocompleteModule,
+    MatChipsModule, MatExpansionModule, MatTooltipModule, MatCheckboxModule, MatSelectModule,
+    MatButtonModule, MatListModule, MatPaginatorModule, MatProgressSpinnerModule, MatDividerModule,
+    EventMemberFilterComponent, ObservationFieldFilterComponent, ObservationPreviewItemComponent,
+    DatetimePickerComponent
   ]
 })
 export class ExportCreateComponent implements OnInit {
-  @Output() close = new EventEmitter<Export | null>()
-  @ViewChild(ObservationFieldFilterComponent) conditionFilter?: ObservationFieldFilterComponent
+  readonly closed = output<Export | null>()
+  readonly conditionFilter = viewChild(ObservationFieldFilterComponent)
 
   events: FilterEvent[] = []
   exportEvent: FilterEvent | null = null
-  eventControl = new FormControl<FilterEvent | null>(null, (control: AbstractControl): ValidationErrors | null => {
+  readonly eventControl = new FormControl<FilterEvent | null>(null, (control: AbstractControl): ValidationErrors | null => {
     return control.value?.id ? null : { required: true }
   })
 
@@ -71,7 +84,7 @@ export class ExportCreateComponent implements OnInit {
   hasAttachments = false;
   includeAttachments = true;
 
-  exportFormats: ExportFormatOption[] = [{
+  readonly exportFormats: ExportFormatOption[] = [{
     text: 'CSV',
     value: ExportFormat.CSV
   }, {
@@ -85,11 +98,11 @@ export class ExportCreateComponent implements OnInit {
     value: ExportFormat.GEOJSON
   }]
 
-  exportTimeOptions: FilterChoice[] = INTERVAL_CHOICES
+  readonly exportTimeOptions: FilterChoice[] = INTERVAL_CHOICES
 
   exportFormat: ExportFormat = this.exportFormats[0].value;
-  defaultStartDate: Date
-  defaultEndDate: Date
+  readonly defaultStartDate: Date
+  readonly defaultEndDate: Date
 
   observationExportTime: string | number = 86400;
   observationStartDate?: Date
@@ -101,7 +114,7 @@ export class ExportCreateComponent implements OnInit {
 
   formProjections: FormProjection[] = []
   filter: ObservationFieldFilter | null = null
-  keywordControl = new FormControl('')
+  readonly keywordControl = new FormControl('')
   currentCondition?: Condition
   memberFilter: MemberFilterSelection | null = null
   locationMemberFilter: MemberFilterSelection | null = null
@@ -128,27 +141,27 @@ export class ExportCreateComponent implements OnInit {
 
   showObservationPreview = false
 
-  preview?: ObservationsPage
+  readonly preview = signal<ObservationsPage | undefined>(undefined)
 
-  locationPreview?: { totalCount: number }
-  loadingLocationPreview = true
+  readonly locationPreview = signal<{ totalCount: number } | undefined>(undefined)
+  readonly loadingLocationPreview = signal(true)
 
   readonly exportSizeWarningLimit = 10000
-  loadingPreview = true
+  readonly loadingPreview = signal(true)
   pageIndex = 0
   pageSize = 10
 
-  private getObservations$ = new Subject<ObservationsPageRequestOptions>()
-  private getLocations$ = new Subject<{ startDate?: string, endDate?: string, users?: string[], teams?: string[] }>()
+  private readonly getObservations$ = new Subject<ObservationsPageRequestOptions>()
+  private readonly getLocations$ = new Subject<{ startDate?: string, endDate?: string, users?: string[], teams?: string[] }>()
 
-  constructor(
-    private eventService: EventService,
-    private filterService: FilterService,
-    private observationService: ObservationService,
-    private locationService: LocationService,
-    private sessionService: SessionService,
-    @Inject(ExportService) public exportService: ExportService,
-  ) {
+  readonly exportService = inject(ExportService)
+  private readonly eventService = inject(EventService)
+  private readonly filterService = inject(FilterService)
+  private readonly observationService = inject(ObservationService)
+  private readonly locationService = inject(LocationService)
+  private readonly sessionService = inject(SessionService)
+
+  constructor() {
     this.defaultStartDate = moment().startOf('day').toDate()
     this.defaultEndDate = moment().endOf('day').toDate()
   }
@@ -168,15 +181,15 @@ export class ExportCreateComponent implements OnInit {
     this.getObservations$.pipe(
       switchMap(options => this.exportEvent ? this.observationService.getObservationsPage(this.exportEvent, options) : EMPTY)
     ).subscribe(result => {
-      this.preview = result
-      this.loadingPreview = false
+      this.preview.set(result)
+      this.loadingPreview.set(false)
     })
 
     this.getLocations$.pipe(
       switchMap(options => this.exportEvent ? this.locationService.getUserLocationsCount(this.exportEvent, options) : EMPTY)
     ).subscribe(result => {
-      this.locationPreview = result
-      this.loadingLocationPreview = false
+      this.locationPreview.set(result)
+      this.loadingLocationPreview.set(false)
     })
 
     this.keywordControl.valueChanges.pipe(
@@ -208,8 +221,9 @@ export class ExportCreateComponent implements OnInit {
     })
   }
 
-  toggleExportObservations(): void {
-    this.exportObservations = !this.exportObservations
+  onExportObservationsChange(selected: boolean): void {
+    if (this.exportObservations === selected) return
+    this.exportObservations = selected
     if (!this.exportObservations) {
       this.includeAttachments = false
     } else {
@@ -218,8 +232,9 @@ export class ExportCreateComponent implements OnInit {
     }
   }
 
-  toggleExportLocations(): void {
-    this.exportLocations = !this.exportLocations
+  onExportLocationsChange(selected: boolean): void {
+    if (this.exportLocations === selected) return
+    this.exportLocations = selected
     if (this.exportLocations) {
       this.showTypeRequiredError = false
       this.refreshLocationPreview()
@@ -278,7 +293,7 @@ export class ExportCreateComponent implements OnInit {
     if (this.locationMemberFilter?.teamIds?.length) options.teams = this.locationMemberFilter.teamIds
     if (this.locationMemberFilter?.userIds?.length) options.users = this.locationMemberFilter.userIds
 
-    this.loadingLocationPreview = true
+    this.loadingLocationPreview.set(true)
     this.getLocations$.next(options)
   }
 
@@ -295,7 +310,7 @@ export class ExportCreateComponent implements OnInit {
       return
     }
 
-    if (this.exportObservations && this.conditionFilter?.hasIncompleteCondition) {
+    if (this.exportObservations && this.conditionFilter()?.hasIncompleteCondition) {
       this.showIncompleteConditionError = true
       return
     }
@@ -354,12 +369,12 @@ export class ExportCreateComponent implements OnInit {
     }
 
     this.exportService.export(selectedEvent.id, exportRequest).subscribe((response: Export) => {
-      this.close.emit(response)
+      this.closed.emit(response)
     });
   }
 
   cancel(): void {
-    this.close.emit()
+    this.closed.emit(null)
   }
 
   onConditionChanged(condition: Condition | undefined): void {
@@ -392,7 +407,12 @@ export class ExportCreateComponent implements OnInit {
     this.pageSize = event.pageSize
     this.pageIndex = pageSizeChanged ? 0 : event.pageIndex
 
-    const page = pageSizeChanged ? 0 : (forward ? this.preview?.links.next : this.preview?.links.prev) ?? 0
+    let page = 0;
+    if (!pageSizeChanged) {
+      const links = this.preview()?.links;
+      page = (forward ? links?.next : links?.prev) ?? 0
+    }
+
     this.getObservations(page)
   }
 
@@ -419,7 +439,7 @@ export class ExportCreateComponent implements OnInit {
     if (this.memberFilter?.teamIds?.length) options.teams = this.memberFilter.teamIds
     if (this.memberFilter?.userIds?.length) options.users = this.memberFilter.userIds
 
-    this.loadingPreview = true
+    this.loadingPreview.set(true)
     this.getObservations$.next(options)
   }
 
@@ -431,7 +451,7 @@ export class ExportCreateComponent implements OnInit {
     this.exportEvent = event
     this.filter = null
     this.currentCondition = undefined
-    this.conditionFilter?.clear()
+    this.conditionFilter()?.clear()
     this.keywordControl.setValue('', { emitEvent: false })
     this.memberFilter = null
     this.locationMemberFilter = null
@@ -464,7 +484,9 @@ export class ExportCreateComponent implements OnInit {
 
   private filterEvent(name: string): FilterEvent[] {
     const filterValue = name.toLowerCase();
-    return this.events.filter(option => option.name.toLowerCase().indexOf(filterValue) === 0);
+
+    // Check position 0
+    return this.events.filter(option => option.name.toLowerCase().startsWith(filterValue));
   }
 
   fieldSelected(formProjection: FormProjection): void {
@@ -499,14 +521,6 @@ export class ExportCreateComponent implements OnInit {
 
   selectedAllFields(formProjection: FormProjection, selected: boolean) {
     formProjection.fieldProjections.forEach(field => (field.selected = selected))
-  }
-
-  trackByObservationId(index: number, observation: any): any {
-    return observation.id
-  }
-
-  trackByFilterIcon(index: number, filter: { icon: string, tooltip: string }): string {
-    return filter.icon
   }
 
   private memberFilterTooltip(memberFilter: MemberFilterSelection): string {

@@ -1,45 +1,52 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
+import { NgPlural, NgPluralCase } from '@angular/common';
+import { MatRippleModule } from '@angular/material/core';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
 import moment from 'moment';
 import { SessionService } from '../../http/session.service';
 import { Export, ExportStatus } from '../entities.export';
+import { MomentModule } from '../../moment/moment.module';
 
 @Component({
   selector: 'export-list-item',
   templateUrl: 'export-list-item.component.html',
   styleUrls: ['./export-list-item.component.scss'],
-  standalone: false
+  imports: [NgPlural, NgPluralCase, MatRippleModule, MatProgressSpinnerModule, MatIconModule, MatButtonModule, MomentModule]
 })
-export class ExportListItemComponent implements OnChanges {
-  @Input() item: Export
+export class ExportListItemComponent {
+  readonly item = input.required<Export>()
 
-  exportStatus = ExportStatus
-  token: string
-  summaryStart: number
-  summaryEnd: number
+  protected readonly exportStatus = ExportStatus
+  protected readonly token: string
 
-  constructor(sessionService: SessionService) {
-    this.token = sessionService.getToken()
-  }
+  private readonly summaryBounds = computed(() => {
+    const item = this.item()
+    const observationStart = moment(item.summary?.observations?.startTimestamp || null)
+    const observationEnd = moment(item.summary?.observations?.endTimestamp || null)
+    const locationStart = moment(item.summary?.locations?.startTimestamp || null)
+    const locationEnd = moment(item.summary?.locations?.endTimeStamp || null)
 
-  ngOnChanges(_changes: SimpleChanges): void {
-    if (this.item) {
-      const observationStart = moment(this.item.summary?.observations?.startTimestamp || null)
-      const observationEnd = moment(this.item.summary?.observations?.endTimestamp || null)
-      const locationStart = moment(this.item.summary?.locations?.startTimestamp || null)
-      const locationEnd = moment(this.item.summary?.locations?.endTimeStamp || null)
-
-      this.summaryStart = this.compare(
+    return {
+      start: this.compare(
         observationStart.isValid() ? observationStart.valueOf() : null,
         locationStart.isValid() ? locationStart.valueOf() : null,
         Math.min
-      )
-
-      this.summaryEnd = this.compare(
+      ),
+      end: this.compare(
         observationEnd.isValid() ? observationEnd.valueOf() : null,
         locationEnd.isValid() ? locationEnd.valueOf() : null,
         Math.max
       )
     }
+  })
+
+  protected readonly summaryStart = computed(() => this.summaryBounds().start)
+  protected readonly summaryEnd = computed(() => this.summaryBounds().end)
+
+  constructor(sessionService: SessionService) {
+    this.token = sessionService.getToken()
   }
 
   compare(timestamp1: number | null, timestamp2: number | null, operator: (t1: number, t2: number) => number): number | null {

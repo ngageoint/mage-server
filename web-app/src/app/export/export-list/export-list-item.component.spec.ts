@@ -15,8 +15,7 @@ describe('ExportListItemComponent', () => {
     sessionService.getToken.and.returnValue('token');
 
     TestBed.configureTestingModule({
-      imports: [MomentModule],
-      declarations: [ExportListItemComponent],
+      imports: [MomentModule, ExportListItemComponent],
       providers: [
         { provide: SessionService, useValue: sessionService }
       ],
@@ -44,9 +43,9 @@ describe('ExportListItemComponent', () => {
         observations: { count: 2, startTimestamp: '2020-01-01T00:00:00Z', endTimestamp: '2020-01-02T00:00:00Z' }
       }
     } as Export;
-    component.item = item;
-    component.ngOnChanges({});
-    expect(component.summaryStart).toEqual(new Date('2020-01-01T00:00:00Z').valueOf());
-    expect(component.summaryEnd).toEqual(new Date('2020-01-02T00:00:00Z').valueOf());
+    fixture.componentRef.setInput('item', item);
+    fixture.detectChanges();
+    expect((component as any).summaryStart()).toEqual(new Date('2020-01-01T00:00:00Z').valueOf());
+    expect((component as any).summaryEnd()).toEqual(new Date('2020-01-02T00:00:00Z').valueOf());
   });
 });
