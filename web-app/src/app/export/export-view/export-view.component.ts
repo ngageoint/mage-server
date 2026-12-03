@@ -14,6 +14,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ExportService } from '../export.service';
 import moment from 'moment';
+import { getSummaryBounds } from '../export.component.utils';
 import { EventService } from 'src/app/event/event.service';
 import { SidebarService } from 'src/app/sidebar/sidebar.service';
 import { SessionService } from '../../http/session.service';
@@ -54,24 +55,7 @@ export class ExportViewComponent implements OnInit {
   readonly token: string | null
 
   private readonly summaryBounds = computed(() => {
-    const item = this.currentItem()
-    const observationStart = moment(item.summary?.observations?.startTimestamp || null)
-    const observationEnd = moment(item.summary?.observations?.endTimestamp || null)
-    const locationStart = moment(item.summary?.locations?.startTimestamp || null)
-    const locationEnd = moment(item.summary?.locations?.endTimeStamp || null)
-
-    return {
-      start: this.compare(
-        observationStart.isValid() ? observationStart.valueOf() : null,
-        locationStart.isValid() ? locationStart.valueOf() : null,
-        Math.min
-      ),
-      end: this.compare(
-        observationEnd.isValid() ? observationEnd.valueOf() : null,
-        locationEnd.isValid() ? locationEnd.valueOf() : null,
-        Math.max
-      )
-    }
+    return getSummaryBounds(this.currentItem())
   })
 
   protected readonly summaryStart = computed(() => this.summaryBounds().start)
@@ -201,14 +185,6 @@ export class ExportViewComponent implements OnInit {
       return moment(timestamp).utc().format('MMM D YYYY h:mm A z')
     }
     return moment(timestamp).format('MMM D YYYY h:mm A')
-  }
-
-  compare(timestamp1: number | null, timestamp2: number | null, operator: (t1: number, t2: number) => number): number | null {
-    if (timestamp1 == null && timestamp2 == null) return null
-    if (timestamp1 == null) return timestamp2
-    if (timestamp2 == null) return timestamp1
-
-    return operator(timestamp1, timestamp2)
   }
 
   get hasObservationFilter(): boolean {
