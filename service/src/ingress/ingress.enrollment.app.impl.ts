@@ -49,7 +49,7 @@ export function createEnrollLocalUserByProxyOperation(
     }
     const enrollmentResult = await enrollmentService('local', accountSpec, { assignRole: reqAccount.roleId })
     if (enrollmentResult.error) {
-      return AppResponse.error(entityNotUnique('User', 'A user with that username already exists'))
+      return AppResponse.error(enrollmentResult.error)
     }
     const { enrolled } = enrollmentResult
     // TODO: user.authenticationId remains null here. will the web app care?
