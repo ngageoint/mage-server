@@ -274,17 +274,14 @@ paths:
         permission, the user record will be active.  Otherwise, the user will
         be inactive and an admin must activate the user later.  Additionally,
         the `roleId` key is required when the requesting user is an admin.
-        Otherwise, the created user receives a default role.  When the request
-        body contains `multipart/form-data`, Mage will handle the `icon` and/or
-        `avatar` file form parameters.  The server only sets the user's map
-        icon if the requesting user has the `CREATE_USER` permission.
+        Otherwise, the created user receives a default role.  This operation
+        does not support `multipart/form-data` or setting the user's `icon` and
+        `avatar`.  Update the user after creation to set those images.
       operationId: createUser
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/UserCreate' }
-          multipart/form-data:
             schema: { $ref: '#/components/schemas/UserCreate' }
       responses:
         200:

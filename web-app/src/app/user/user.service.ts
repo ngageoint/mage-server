@@ -144,11 +144,23 @@ export class UserService {
   }
 
   createUser(user: any): Observable<any> {
-    return this.saveUser('/api/users', 'POST', user);
+    // the server treats absent optional fields as valid, but not null
+    const body = Object.fromEntries(
+      Object.entries(user).filter(([, value]) => value !== null && value !== undefined)
+    );
+    return this.httpClient.post<any>('/api/users', body);
   }
 
   updateUser(id: string, user: any): Observable<any> {
-    return this.saveUser(`/api/users/${id}`, 'PUT', user);
+    // multipart/form-data supports the avatar and icon file uploads
+    const formData = new FormData();
+    Object.keys(user).forEach((k) => {
+      if (user[k] !== null && user[k] !== undefined) {
+        formData.append(k, user[k]);
+      }
+    });
+
+    return this.httpClient.put<any>(`/api/users/${id}`, formData);
   }
 
   deleteUser(userId: string): Observable<void> {
@@ -161,19 +173,6 @@ export class UserService {
 
   updateUserPassword(userId: string, auth: any): Observable<any> {
     return this.httpClient.put(`/api/users/${userId}/password`, auth, { responseType: 'text' });
-  }
-
-  private saveUser(url: string, method: 'POST' | 'PUT', user: any): Observable<any> {
-    const formData = new FormData();
-    Object.keys(user).forEach((k) => {
-      if (user[k] !== null && user[k] !== undefined) {
-        formData.append(k, user[k]);
-      }
-    });
-
-    return method === 'POST'
-      ? this.httpClient.post<any>(url, formData)
-      : this.httpClient.put<any>(url, formData);
   }
 
   addRecentEvent(event: any): Observable<any> {

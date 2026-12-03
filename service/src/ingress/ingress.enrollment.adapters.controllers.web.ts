@@ -1,6 +1,6 @@
 import express from 'express'
 import zod from 'zod'
-import { WebAppRequestFactory } from '../adapters/adapters.controllers.web'
+import { mageAppErrorHandler, WebAppRequestFactory } from '../adapters/adapters.controllers.web'
 import { invalidInputErrorForZodError } from '../adapters/adapters.dto.zod'
 import { InvalidInputError } from '../app.api/app.api.errors'
 import { EnrollLocalUserByProxy, EnrollLocalUserByProxyRequest, LocalUserProxyEnrollmentAccount } from './ingress.enrollment.app.api'
@@ -9,13 +9,18 @@ export type EnrollmentAppLayer = {
   enrollLocalUserByProxy: EnrollLocalUserByProxy
 }
 
+/**
+ * Web forms submit blank optional inputs as empty strings, so regard those as absent.
+ */
+const blankToUndefined = (value: unknown): unknown => typeof value === 'string' && value.trim() === '' ? undefined : value
+
 const UserProxyEnrollmentFormSchema = zod.object({
   username: zod.string().trim().nonempty(),
   password: zod.string().nonempty(),
   displayName: zod.string().optional(),
-  email: zod.email().optional(),
+  email: zod.preprocess(blankToUndefined, zod.email().optional()).optional(),
   // TODO: test this for existing phone numbers
-  phone: zod.e164().optional(),
+  phone: zod.preprocess(blankToUndefined, zod.e164().optional()).optional(),
   roleId: zod.string().trim().nonempty(),
 })
 
@@ -33,6 +38,10 @@ export function EnrollmentRoutes(
   app: EnrollmentAppLayer, createAppRequest: WebAppRequestFactory): express.Router {
 
   const routes = express.Router()
+    .use(
+      express.json(),
+      express.urlencoded({ extended: true })
+    )
 
   routes.route('/')
     .post(
@@ -59,5 +68,5 @@ export function EnrollmentRoutes(
       }
     )
 
-  return routes
+  return routes.use(mageAppErrorHandler)
 }

@@ -1,6 +1,6 @@
 import environment from './environment/env';
 import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository, LegacyAuthenticationConfigurationModel } from './ingress/ingress.adapters.db.mongoose'
-import { EnrollmentAppLayer } from './ingress/ingress.enrollment.adapters.controllers.web'
+import { EnrollmentAppLayer, EnrollmentRoutes } from './ingress/ingress.enrollment.adapters.controllers.web'
 import { createEnrollLocalUserByProxyOperation } from './ingress/ingress.enrollment.app.impl'
 import { IdentityProviderRepository, AuthenticationBindingRepository } from './ingress/ingress.entities'
 import { AssignTeamMember, createEnrollmentService, AssignEventParticipant } from './ingress/ingress.services.impl'
@@ -1024,7 +1024,7 @@ async function initUsersAppLayer(repos: Repositories): Promise<AppLayer['users']
 }
 
 async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories, localIdpService: MageLocalIdentityProviderService): Promise<AppLayer['enrollment']> {
-  const assignTeamMember: AssignTeamMember = (teamId: TeamId, userId: UserId) =>
+  const assignTeamMember: AssignTeamMember = (userId: UserId, teamId: TeamId) =>
     db.teams.teamModelLib.addUser({ _id: teamId }, { id: userId }).then((team) => {
       if (team) {
         return true
@@ -1036,7 +1036,7 @@ async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories, lo
     db.teams.teamModelLib.getTeamForEvent({ _id: eventId })
       .then(team => {
         if (team) {
-          return assignTeamMember(team.id, userId)
+          return assignTeamMember(userId, team.id)
         }
         console.warn(`failed to assign user ${userId} to event ${eventId} - event team not found`)
         return false
@@ -1393,6 +1393,9 @@ async function initWebLayer(
     teamsRoutes
   ])
 
+  const enrollmentRoutes = EnrollmentRoutes(app.enrollment, appRequestFactory);
+  webController.use('/api/users', [bearerAuthentication, enrollmentRoutes])
+
   const usersRoutes = UsersRoutes(app.users, appRequestFactory);
   /*
   TODO: cannot mount at /api/users/search because the /api/users/:userId route
@@ -1407,11 +1410,11 @@ async function initWebLayer(
   const iconsRoutes = StaticIconRoutes(app.icons, appRequestFactory);
   webController.use('/api/icons', [bearerAuthentication, iconsRoutes]);
 
-  const systemInfoRoutes = SystemInfoRoutes(app.systemInfo, appRequestFactory);
-  webController.use('/api', [optionalBearerAuthentication, systemInfoRoutes]);
-
   const searchIndexRoutes = SearchIndexRoutes(app.searchIndex, appRequestFactory);
   webController.use('/api/search-index', [bearerAuthentication, searchIndexRoutes]);
+
+  const systemInfoRoutes = SystemInfoRoutes(app.systemInfo, appRequestFactory);
+  webController.use('/api', [optionalBearerAuthentication, systemInfoRoutes]);
 
   const observationRequestFactory: WebAppRequestFactory<observationsApi.ObservationRequest> = <Params extends object = {}>(
     req: express.Request,
