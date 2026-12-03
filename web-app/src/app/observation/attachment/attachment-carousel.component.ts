@@ -17,8 +17,6 @@ export class AttachmentCarouselComponent {
 
   readonly currentIndex = signal(0)
 
-  private scrollDebounce: ReturnType<typeof setTimeout>
-
   // Passed attachments (in their existing relative order) first, then failed ones (in their
   // existing relative order) - so a real image always leads the carousel on mixed pass/fail
   // observations, mirroring mage-ios's AttachmentSlideshow.populate().
@@ -29,11 +27,6 @@ export class AttachmentCarouselComponent {
       ...this.attachments().filter(a => !isFailed(a)),
       ...this.attachments().filter(a => isFailed(a))
     ]
-  }
-
-  onScroll(): void {
-    clearTimeout(this.scrollDebounce)
-    this.scrollDebounce = setTimeout(() => this.updateCurrentIndex(), 100)
   }
 
   goToPrevious(event: MouseEvent): void {
@@ -52,11 +45,5 @@ export class AttachmentCarouselComponent {
     const clamped = Math.max(0, Math.min(index, this.attachments().length - 1))
     this.currentIndex.set(clamped)
     el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' })
-  }
-
-  private updateCurrentIndex(): void {
-    const el = this.scrollContainer()?.nativeElement
-    if (!el?.clientWidth) return
-    this.currentIndex.set(Math.round(el.scrollLeft / el.clientWidth))
   }
 }
