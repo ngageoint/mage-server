@@ -158,6 +158,10 @@ mat-card.list-card {
 
 .search-field {
   width: 100%;
+
+  button[matSuffix] {
+    margin-right: 8px;
+  }
 }
 
 .list-content {
@@ -191,15 +195,39 @@ mat-list-item:has(.member-meta :hover)::before {
   border: none;
   cursor: pointer;
   font-family: inherit;
+}
 
+.role-badge-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  margin-left: 4px;
 
-  .role-badge-chevron {
-    font-size: 18px;
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
-    margin-left: 4px;
+  &.role-badge-lock {
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
+}
+
+.locked-action {
+  cursor: default;
+
+  .delete-icon {
+    color: var(--mat-sys-on-surface);
+    opacity: 0.38;
+  }
+}
+
+.role-option {
+  display: flex;
+  flex-direction: column;
+}
+
+.role-option-description {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .role-guest {

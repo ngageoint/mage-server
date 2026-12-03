@@ -1,13 +1,17 @@
 import express from 'express'
 import { SearchTeams, TeamSearchRequest } from '../../app.api/teams/app.api.teams'
+import { ListTeamAcl, ListTeamAclRequest, RemoveTeamAclUser, RemoveTeamAclUserRequest, SetTeamAclRole, SetTeamAclRoleRequest } from '../../app.api/teams/app.api.teams.acl'
 import { calculatePagingLinks } from '../../entities/entities.global'
-import { WebAppRequestFactory } from '../adapters.controllers.web'
+import { compatibilityMageAppErrorHandler, WebAppRequestFactory } from '../adapters.controllers.web'
 
 export interface TeamsAppLayer {
   searchTeams: SearchTeams
+  listTeamAcl: ListTeamAcl
+  setTeamAclRole: SetTeamAclRole
+  removeTeamAclUser: RemoveTeamAclUser
 }
 
-export function TeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory): express.Router {
+export function NextTeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory): express.Router {
 
   const routes = express.Router()
 
@@ -26,8 +30,8 @@ export function TeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestF
       const teamSearch: TeamSearchRequest['teamSearch'] = {
         omitEventTeams: 'true' === String(req.query.omit_event_teams).toLowerCase(),
         searchTerm: req.query.term as string | undefined,
-        pageSize: parseInt(String(req.query.page_size)) || 250,
-        pageIndex: parseInt(String(req.query.page)) || 0,
+        pageSize: Number.parseInt(String(req.query.page_size)) || 250,
+        pageIndex: Number.parseInt(String(req.query.page)) || 0,
         includeTotalCount: typeof req.query.total === 'string' ? 'true' === String(req.query.total).toLowerCase() : undefined,
         withMembers: queryParamArray(req.query.with_members),
         withoutMembers: queryParamArray(req.query.without_members)
@@ -43,6 +47,7 @@ export function TeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestF
 
         const responseWithLinks = {
           ...appRes.success,
+          items: appRes.success.items.map(team => ({ ...team, acl: Object.fromEntries(team.acl) })),
           links
         };
 
@@ -50,5 +55,53 @@ export function TeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestF
       }
       next(appRes.error)
     })
+
+  routes.use(compatibilityMageAppErrorHandler)
+  return routes
+}
+
+export function TeamRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory): express.Router {
+
+  const routes = express.Router()
+  routes.use(express.json())
+
+  routes.route('/:teamId/acl')
+    .get(async (req, res, next) => {
+      const appReq: ListTeamAclRequest = createAppRequest(req, {
+        team: req.params.teamId
+      })
+      const appRes = await app.listTeamAcl(appReq)
+      if (appRes.success) {
+        return res.json(appRes.success)
+      }
+      return next(appRes.error)
+    })
+
+  routes.route('/:teamId/acl/:userId')
+    .put(async (req, res, next) => {
+      const appReq: SetTeamAclRoleRequest = createAppRequest(req, {
+        team: req.params.teamId,
+        aclUserId: req.params.userId,
+        role: req.body?.role
+      })
+      const appRes = await app.setTeamAclRole(appReq)
+      if (appRes.success) {
+        return res.json(appRes.success)
+      }
+      return next(appRes.error)
+    })
+    .delete(async (req, res, next) => {
+      const appReq: RemoveTeamAclUserRequest = createAppRequest(req, {
+        team: req.params.teamId,
+        aclUserId: req.params.userId
+      })
+      const appRes = await app.removeTeamAclUser(appReq)
+      if (appRes.success) {
+        return res.json(appRes.success)
+      }
+      return next(appRes.error)
+    })
+
+  routes.use(compatibilityMageAppErrorHandler)
   return routes
 }

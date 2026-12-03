@@ -495,31 +495,6 @@ exports.removeUser = function (team, user, callback) {
   );
 };
 
-exports.updateUserInAcl = function (teamId, userId, role, callback) {
-  if (!mongoose.Types.ObjectId.isValid(userId)) {
-    const err = new Error('Invalid userId');
-    err.status = 400;
-    return callback(err);
-  }
-
-  // validate role
-  if (Object.keys(permissions).indexOf(role) === -1) {
-    const err = new Error('Invalid role');
-    err.status = 400;
-    return callback(err);
-  }
-
-  const update = { ['acl.' + userId.toString()]: role };
-  Team.findOneAndUpdate({ _id: teamId }, update, { new: true }).then(r => callback(null, r), e => callback(e));
-};
-
-exports.removeUserFromAcl = function (teamId, userId, callback) {
-  const update = {
-    $unset: { ['acl.' + userId.toString()]: true }
-  };
-  Team.findByIdAndUpdate(teamId, update, { new: true }).then(r => callback(null, r), e => callback(e));
-};
-
 exports.removeUserFromAllAcls = function (user, callback) {
   const update = {
     $unset: { ['acl.' + user._id.toString()]: true }
