@@ -1,5 +1,5 @@
-import crypto from 'crypto'
-import util from 'util'
+import crypto from 'node:crypto'
+import util from 'node:util'
 
 const digest = 'sha512'
 const pbkdf2_promise = util.promisify(crypto.pbkdf2)
