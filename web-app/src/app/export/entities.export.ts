@@ -62,7 +62,7 @@ export interface Export {
     locations?: {
       count: number,
       startTimestamp: string,
-      endTimeStamp: string
+      endTimestamp: string
     }
   }
 }

@@ -45,7 +45,7 @@ describe('ExportService', () => {
     req.flush(data);
 
     service.exports$.subscribe(exports => {
-      expect(exports.length).toEqual(1);
+      expect(exports).toHaveSize(1);
     });
   });
 

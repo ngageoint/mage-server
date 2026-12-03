@@ -12,14 +12,18 @@
     <div class="export-info">
       <div>
         <mat-form-field appearance="fill">
-          <mat-label>Event</mat-label>
-          <input type="text" matInput [formControl]="eventControl" [matAutocomplete]="autoEvent" required>
+          <mat-label id="export-event-label">Event</mat-label>
+          <input id="export-event-input" type="text" matInput [formControl]="eventControl" [matAutocomplete]="autoEvent" aria-labelledby="export-event-label" required>
           <mat-autocomplete #autoEvent="matAutocomplete" [displayWith]="onDisplayEvent" (optionSelected)="onEventSelected($event)">
-            <mat-option *ngFor="let event of filteredEvents | async" [value]="event">
-              <div class="event-option-text">{{event.name}}</div>
-            </mat-option>
+            @for (event of (filteredEvents | async) ?? []; track event.id) {
+              <mat-option [value]="event">
+                <div class="event-option-text">{{event.name}}</div>
+              </mat-option>
+            }
           </mat-autocomplete>
-          <mat-error *ngIf="eventControl.hasError('required')">Event is required</mat-error>
+          @if (eventControl.hasError('required')) {
+            <mat-error>Event is required</mat-error>
+          }
         </mat-form-field>
       </div>
 
@@ -27,9 +31,11 @@
         <div class="mat-body-2">Export Format</div>
         <div class="export-format">
           <mat-chip-listbox [(ngModel)]="exportFormat" [hideSingleSelectionIndicator]="true">
-            <mat-chip-option *ngFor="let format of exportFormats" [value]="format.value" (click)="exportFormat = format.value">
-              {{format.text}}
-            </mat-chip-option>
+            @for (format of exportFormats; track format.value) {
+              <mat-chip-option [value]="format.value">
+                {{format.text}}
+              </mat-chip-option>
+            }
           </mat-chip-listbox>
         </div>
       </div>
@@ -38,27 +44,41 @@
         <div class="mat-body-2">What to Export</div>
         <div class="export-choices">
           <mat-chip-listbox multiple [hideSingleSelectionIndicator]="true">
-            <mat-chip-option [selected]="exportObservations" (click)="toggleExportObservations()">Observations</mat-chip-option>
-            <mat-chip-option [selected]="exportLocations" (click)="toggleExportLocations()">User Locations</mat-chip-option>
+            <mat-chip-option [selected]="exportObservations" (selectionChange)="onExportObservationsChange($event.selected)">Observations</mat-chip-option>
+            <mat-chip-option [selected]="exportLocations" (selectionChange)="onExportLocationsChange($event.selected)">User Locations</mat-chip-option>
           </mat-chip-listbox>
         </div>
-        <mat-error *ngIf="showTypeRequiredError" class="export-type-required-error">Select at least one type to export.</mat-error>
+        @if (showTypeRequiredError) {
+          <mat-error class="export-type-required-error">Select at least one type to export.</mat-error>
+        }
       </div>
 
       <mat-accordion multi class="export-sections">
-        <mat-expansion-panel *ngIf="exportObservations">
+        @if (exportObservations) {
+          <mat-expansion-panel>
           <mat-expansion-panel-header>
             <mat-panel-title>
-              <mat-icon *ngIf="preview?.totalCount > exportSizeWarningLimit" class="title-warning-icon" matTooltip="Large export, may take time">warning</mat-icon>
+              @if (preview()?.totalCount > exportSizeWarningLimit) {
+                <mat-icon class="title-warning-icon" matTooltip="Large export, may take time">warning</mat-icon>
+              }
               Observations
             </mat-panel-title>
-            <mat-panel-description *ngIf="!loadingPreview">
-              <span class="export-count-value" [matTooltip]="(preview?.totalCount ?? 0 | number) + ' Observation' + (preview?.totalCount === 1 ? '' : 's') + (preview?.totalCount > exportSizeWarningLimit ? ' · large export, may take time' : '')">{{(preview?.totalCount ?? 0) | number}}</span>
-              <span *ngIf="activeObservationFilters.length" class="filter-icons-separator">·</span>
-              <span *ngIf="activeObservationFilters.length" class="filter-icons">
-                <mat-icon *ngFor="let filter of activeObservationFilters; trackBy: trackByFilterIcon" class="filter-icon" [matTooltip]="filter.tooltip">{{filter.icon}}</mat-icon>
-              </span>
-            </mat-panel-description>
+            @if (!loadingPreview()) {
+              <mat-panel-description>
+                <span class="export-count-value" [matTooltip]="(preview()?.totalCount ?? 0 | number) + ' Observation' + (preview()?.totalCount === 1 ? '' : 's') + (preview()?.totalCount > exportSizeWarningLimit ? ' · large export, may take time' : '')">{{(preview()?.totalCount ?? 0) | number}}</span>
+                @let observationFilters = activeObservationFilters;
+                @if (observationFilters.length) {
+                  <span class="filter-icons-separator">·</span>
+                }
+                @if (observationFilters.length) {
+                  <span class="filter-icons">
+                    @for (filter of observationFilters; track filter.icon) {
+                      <mat-icon class="filter-icon" [matTooltip]="filter.tooltip">{{filter.icon}}</mat-icon>
+                    }
+                  </span>
+                }
+              </mat-panel-description>
+            }
           </mat-expansion-panel-header>
 
           <div class="section-body">
@@ -66,17 +86,21 @@
               <div class="mat-body-2">Time Range</div>
               <mat-form-field class="time-field" appearance="fill">
                 <mat-select [(ngModel)]="observationExportTime" (ngModelChange)="refreshPreview()">
-                  <mat-option *ngFor="let option of exportTimeOptions" [value]="option.filter">{{option.label}} </mat-option>
+                  @for (option of exportTimeOptions; track option.filter) {
+                    <mat-option [value]="option.filter">{{option.label}} </mat-option>
+                  }
                 </mat-select>
               </mat-form-field>
             </div>
 
-            <div *ngIf="observationExportTime === 'custom'">
-              <datetime-picker title="Start" required="true" [datetime]="defaultStartDate"
-                (dateTimeChange)="onObservationStartDate($event)"></datetime-picker>
-              <datetime-picker title="End" required="true" [datetime]="defaultEndDate" (dateTimeChange)="onObservationEndDate($event)">
-              </datetime-picker>
-            </div>
+            @if (observationExportTime === 'custom') {
+              <div>
+                <datetime-picker title="Start" required="true" [datetime]="defaultStartDate"
+                  (dateTimeChange)="onObservationStartDate($event)"></datetime-picker>
+                <datetime-picker title="End" required="true" [datetime]="defaultEndDate" (dateTimeChange)="onObservationEndDate($event)">
+                </datetime-picker>
+              </div>
+            }
 
             <mat-checkbox class="include-attachments-checkbox" [(ngModel)]="includeAttachments">Include attachment files (photos, videos, audio)</mat-checkbox>
 
@@ -98,8 +122,8 @@
             <event-member-filter [eventId]="exportEvent?.id" [teams]="exportEvent?.teams" [initialFilter]="memberFilter" (memberFilterChanged)="onMemberFilterChanged($event)"></event-member-filter>
 
             <mat-form-field appearance="fill" class="keyword-filter-field">
-              <mat-label>Keyword Filter</mat-label>
-              <input matInput [formControl]="keywordControl" placeholder="Enter keyword...">
+              <mat-label id="export-keyword-label">Keyword Filter</mat-label>
+              <input id="export-keyword-input" matInput [formControl]="keywordControl" placeholder="Enter keyword..." aria-labelledby="export-keyword-label">
               <mat-icon matSuffix class="keyword-hint-icon" matTooltip="All terms must match. Use quotes for exact phrases: &quot;bridge collapse&quot;">info_outline</mat-icon>
             </mat-form-field>
 
@@ -109,59 +133,88 @@
               <div class="mat-body-2 form-fields-title">Form Fields To Include</div>
               <div class="export-format">
                 <mat-accordion multi class="form-projections-accordion">
-                  <mat-expansion-panel *ngFor="let formProjection of formProjections" [hideToggle]="true">
-                    <mat-expansion-panel-header>
-                      <mat-panel-title>
-                        <span class="form-projection-title-row">
-                          <span class="form-projection-name" [matTooltip]="formProjection.form.name" matTooltipPosition="above">{{formProjection.form.name}}</span>
-                          <span class="form-projection-status">
-                            <mat-icon *ngIf="allFieldsSelected(formProjection)" class="material-symbols-outlined expansion-header-icon" matTooltip="All fields">check_box</mat-icon>
-                            <mat-icon *ngIf="someFieldsSelected(formProjection)" class="material-symbols-outlined expansion-header-icon" [matTooltip]="formProjection.selectedCount + '/' + formProjection.fieldProjections.length + ' fields'">indeterminate_check_box</mat-icon>
-                            <mat-icon *ngIf="noFieldsSelected(formProjection)" class="expansion-header-icon" matTooltip="No fields">check_box_outline_blank</mat-icon>
+                  @for (formProjection of formProjections; track formProjection.form.id) {
+                    <mat-expansion-panel [hideToggle]="true">
+                      <mat-expansion-panel-header>
+                        <mat-panel-title>
+                          <span class="form-projection-title-row">
+                            <span class="form-projection-name" [matTooltip]="formProjection.form.name" matTooltipPosition="above">{{formProjection.form.name}}</span>
+                            <span class="form-projection-status">
+                              @if (allFieldsSelected(formProjection)) {
+                                <mat-icon class="material-symbols-outlined expansion-header-icon" matTooltip="All fields">check_box</mat-icon>
+                              }
+                              @if (someFieldsSelected(formProjection)) {
+                                <mat-icon class="material-symbols-outlined expansion-header-icon" [matTooltip]="formProjection.selectedCount + '/' + formProjection.fieldProjections.length + ' fields'">indeterminate_check_box</mat-icon>
+                              }
+                              @if (noFieldsSelected(formProjection)) {
+                                <mat-icon class="expansion-header-icon" matTooltip="No fields">check_box_outline_blank</mat-icon>
+                              }
+                            </span>
                           </span>
-                        </span>
-                      </mat-panel-title>
-                    </mat-expansion-panel-header>
+                        </mat-panel-title>
+                      </mat-expansion-panel-header>
 
-                    <span>
-                      <mat-checkbox
-                        [(ngModel)]="formProjection.selected"
-                        [indeterminate]="someFieldsSelected(formProjection)"
-                        (change)="selectedAllFields(formProjection, $event.checked)">
-                        Select All
-                      </mat-checkbox>
-                    </span>
-                    <div *ngFor="let fieldProjection of formProjection.fieldProjections" class="form__field">
-                      <mat-checkbox *ngIf="!fieldProjection.field.archived" [(ngModel)]="fieldProjection.selected" (change)="fieldSelected(formProjection)">
-                        {{fieldProjection.field.title}}
-                      </mat-checkbox>
-                    </div>
-                  </mat-expansion-panel>
+                      <span>
+                        <mat-checkbox
+                          [(ngModel)]="formProjection.selected"
+                          [indeterminate]="someFieldsSelected(formProjection)"
+                          (change)="selectedAllFields(formProjection, $event.checked)">
+                          Select All
+                        </mat-checkbox>
+                      </span>
+                      @for (fieldProjection of formProjection.fieldProjections; track fieldProjection.field.id) {
+                        <div class="form__field">
+                          @if (!fieldProjection.field.archived) {
+                            <mat-checkbox [(ngModel)]="fieldProjection.selected" (change)="fieldSelected(formProjection)">
+                              {{fieldProjection.field.title}}
+                            </mat-checkbox>
+                          }
+                        </div>
+                      }
+                    </mat-expansion-panel>
+                  }
                 </mat-accordion>
               </div>
             </div>
 
-            <div *ngIf="!loadingPreview" class="export-count" [class.export-count--warning]="preview?.totalCount > exportSizeWarningLimit">
-              <mat-icon *ngIf="preview?.totalCount > exportSizeWarningLimit" class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>
-              <span>{{preview?.totalCount ?? 0 | number}} Observation{{preview?.totalCount === 1 ? '' : 's'}}</span>
-              <button matButton (click)="showPreview()">Show me</button>
-            </div>
+            @if (!loadingPreview()) {
+              <div class="export-count" [class.export-count--warning]="preview()?.totalCount > exportSizeWarningLimit">
+                @if (preview()?.totalCount > exportSizeWarningLimit) {
+                  <mat-icon class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>
+                }
+                <span>{{(preview()?.totalCount ?? 0) | number}} Observation{{preview()?.totalCount === 1 ? '' : 's'}}</span>
+                <button matButton (click)="showPreview()">Show me</button>
+              </div>
+            }
           </div>
-        </mat-expansion-panel>
+          </mat-expansion-panel>
+        }
 
-        <mat-expansion-panel *ngIf="exportLocations">
+        @if (exportLocations) {
+          <mat-expansion-panel>
           <mat-expansion-panel-header>
             <mat-panel-title>
-              <mat-icon *ngIf="locationPreview?.totalCount > exportSizeWarningLimit" class="title-warning-icon" matTooltip="Large export, may take time">warning</mat-icon>
+              @if (locationPreview()?.totalCount > exportSizeWarningLimit) {
+                <mat-icon class="title-warning-icon" matTooltip="Large export, may take time">warning</mat-icon>
+              }
               User Locations
             </mat-panel-title>
-            <mat-panel-description *ngIf="!loadingLocationPreview">
-              <span class="export-count-value" [matTooltip]="(locationPreview?.totalCount ?? 0 | number) + ' Location' + (locationPreview?.totalCount === 1 ? '' : 's') + (locationPreview?.totalCount > exportSizeWarningLimit ? ' · large export, may take time' : '')">{{(locationPreview?.totalCount ?? 0) | number}}</span>
-              <span *ngIf="activeLocationFilters.length" class="filter-icons-separator">·</span>
-              <span *ngIf="activeLocationFilters.length" class="filter-icons">
-                <mat-icon *ngFor="let filter of activeLocationFilters; trackBy: trackByFilterIcon" class="filter-icon" [matTooltip]="filter.tooltip">{{filter.icon}}</mat-icon>
-              </span>
-            </mat-panel-description>
+            @if (!loadingLocationPreview()) {
+              <mat-panel-description>
+                <span class="export-count-value" [matTooltip]="(locationPreview()?.totalCount ?? 0 | number) + ' Location' + (locationPreview()?.totalCount === 1 ? '' : 's') + (locationPreview()?.totalCount > exportSizeWarningLimit ? ' · large export, may take time' : '')">{{(locationPreview()?.totalCount ?? 0) | number}}</span>
+                @let locationFilters = activeLocationFilters;
+                @if (locationFilters.length) {
+                  <span class="filter-icons-separator">·</span>
+                }
+                @if (locationFilters.length) {
+                  <span class="filter-icons">
+                    @for (filter of locationFilters; track filter.icon) {
+                      <mat-icon class="filter-icon" [matTooltip]="filter.tooltip">{{filter.icon}}</mat-icon>
+                    }
+                  </span>
+                }
+              </mat-panel-description>
+            }
           </mat-expansion-panel-header>
 
           <div class="section-body">
@@ -169,29 +222,38 @@
               <div class="mat-body-2">Time Range</div>
               <mat-form-field class="time-field" appearance="fill">
                 <mat-select [(ngModel)]="locationExportTime" (ngModelChange)="refreshLocationPreview()">
-                  <mat-option *ngFor="let option of exportTimeOptions" [value]="option.filter">{{option.label}} </mat-option>
+                  @for (option of exportTimeOptions; track option.filter) {
+                    <mat-option [value]="option.filter">{{option.label}} </mat-option>
+                  }
                 </mat-select>
               </mat-form-field>
             </div>
 
-            <div *ngIf="locationExportTime === 'custom'">
-              <datetime-picker title="Start" required="true" [datetime]="defaultStartDate"
-                (dateTimeChange)="onLocationStartDate($event)"></datetime-picker>
-              <datetime-picker title="End" required="true" [datetime]="defaultEndDate" (dateTimeChange)="onLocationEndDate($event)">
-              </datetime-picker>
-            </div>
+            @if (locationExportTime === 'custom') {
+              <div>
+                <datetime-picker title="Start" required="true" [datetime]="defaultStartDate"
+                  (dateTimeChange)="onLocationStartDate($event)"></datetime-picker>
+                <datetime-picker title="End" required="true" [datetime]="defaultEndDate" (dateTimeChange)="onLocationEndDate($event)">
+                </datetime-picker>
+              </div>
+            }
 
             <div>
               <div class="mat-body-2">Filter by Team or Member</div>
               <event-member-filter [eventId]="exportEvent?.id" [teams]="exportEvent?.teams" [initialFilter]="locationMemberFilter" (memberFilterChanged)="onLocationMemberFilterChanged($event)"></event-member-filter>
             </div>
 
-            <div *ngIf="!loadingLocationPreview" class="export-count" [class.export-count--warning]="locationPreview?.totalCount > exportSizeWarningLimit">
-              <mat-icon *ngIf="locationPreview?.totalCount > exportSizeWarningLimit" class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>
-              <span>{{locationPreview?.totalCount ?? 0 | number}} Location{{locationPreview?.totalCount === 1 ? '' : 's'}}</span>
-            </div>
+            @if (!loadingLocationPreview()) {
+              <div class="export-count" [class.export-count--warning]="locationPreview()?.totalCount > exportSizeWarningLimit">
+                @if (locationPreview()?.totalCount > exportSizeWarningLimit) {
+                  <mat-icon class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>
+                }
+                <span>{{(locationPreview()?.totalCount ?? 0) | number}} Location{{locationPreview()?.totalCount === 1 ? '' : 's'}}</span>
+              </div>
+            }
           </div>
-        </mat-expansion-panel>
+          </mat-expansion-panel>
+        }
       </mat-accordion>
     </div>
   </div>
@@ -203,39 +265,47 @@
   </div>
 </div>
 
-<div *ngIf="showObservationPreview" @slideIn class="export-preview-overlay">
-  <mat-toolbar>
-    <button matIconButton (click)="hidePreview()">
-      <mat-icon>arrow_back</mat-icon>
-    </button>
-    <span>Observation Preview</span>
-  </mat-toolbar>
+@if (showObservationPreview) {
+  <div animate.enter="export-preview-overlay--enter" animate.leave="export-preview-overlay--leave" class="export-preview-overlay">
+    <mat-toolbar>
+      <button matIconButton (click)="hidePreview()">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <span>Observation Preview</span>
+    </mat-toolbar>
 
-  <div class="export-preview">
-    <div *ngIf="loadingPreview" class="export-preview__empty">
-      <mat-spinner diameter="48"></mat-spinner>
-      <div class="export-preview__empty-headline">Loading Preview</div>
-      <div class="export-preview__empty-subheader">Fetching observations that match your export criteria.</div>
-    </div>
-    <div *ngIf="!loadingPreview && preview?.totalCount === 0" class="export-preview__empty">
-      <span class="material-symbols-outlined icon">playlist_remove</span>
-      <div class="export-preview__empty-headline">No Results Found</div>
-      <div class="export-preview__empty-subheader">No observations match your current export options.</div>
-    </div>
-    <div *ngIf="!loadingPreview && preview?.totalCount" class="observations">
-      <mat-list class="observations-list">
-        <ng-container *ngFor="let observation of preview.items; trackBy: trackByObservationId">
-          <observation-preview-item [observation]="observation" [event]="exportEvent"></observation-preview-item>
-          <mat-divider></mat-divider>
-        </ng-container>
-      </mat-list>
-      <mat-paginator
-        [length]="preview.totalCount"
-        [pageSize]="pageSize"
-        [pageIndex]="pageIndex"
-        [pageSizeOptions]="[10, 25, 50]"
-        (page)="onPageChange($event)">
-      </mat-paginator>
+    <div class="export-preview">
+      @if (loadingPreview()) {
+        <div class="export-preview__empty">
+          <mat-spinner diameter="48"></mat-spinner>
+          <div class="export-preview__empty-headline">Loading Preview</div>
+          <div class="export-preview__empty-subheader">Fetching observations that match your export criteria.</div>
+        </div>
+      }
+      @if (!loadingPreview() && preview()?.totalCount === 0) {
+        <div class="export-preview__empty">
+          <span class="material-symbols-outlined icon">playlist_remove</span>
+          <div class="export-preview__empty-headline">No Results Found</div>
+          <div class="export-preview__empty-subheader">No observations match your current export options.</div>
+        </div>
+      }
+      @if (!loadingPreview() && preview()?.totalCount) {
+        <div class="observations">
+          <mat-list class="observations-list">
+            @for (observation of preview().items; track observation.id) {
+              <observation-preview-item [observation]="observation" [event]="exportEvent"></observation-preview-item>
+              <mat-divider></mat-divider>
+            }
+          </mat-list>
+          <mat-paginator
+            [length]="preview().totalCount"
+            [pageSize]="pageSize"
+            [pageIndex]="pageIndex"
+            [pageSizeOptions]="[10, 25, 50]"
+            (page)="onPageChange($event)">
+          </mat-paginator>
+        </div>
+      }
     </div>
   </div>
-</div>
+}
