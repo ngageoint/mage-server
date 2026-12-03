@@ -217,7 +217,13 @@ describe("device create tests", function () {
       userId: mockUser.id
     }
 
-    sinon.mock(DeviceModel).expects('createDevice').resolves(reqDevice);
+    const mockDeviceOps = sinon.mock(DeviceModel);
+    mockDeviceOps
+      .expects('getDeviceByUid').withArgs(uid.toHexString())
+      .resolves(reqDevice);
+    mockDeviceOps
+      .expects('createDevice')
+      .never();
 
     await localIdpService.createAccount({ username: 'test', password: 'test' });
 
@@ -233,6 +239,8 @@ describe("device create tests", function () {
         should.exist(reqDevice);
         device.should.have.property('uid').that.equals(uid.toHexString());
       });
+
+    mockDeviceOps.verify();
   });
 
   it("should fail to create registered device w/o uid", function (done) {
