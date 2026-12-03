@@ -50,17 +50,17 @@ export class AttachUploadComponent {
       const attachment = this.attachment()
       if (!attachment) return
 
-      if (/image/.exec(attachment.file.type)) {
+      if (attachment.file.type.startsWith('image/')) {
         this.preview.set(PreviewType.LOADING)
         this.previewImage(attachment)
           .then(() => { this.preview.set(PreviewType.IMAGE) })
           .catch(() => this.preview.set(PreviewType.UNKNOWN))
-      } else if (/video/.exec(attachment.file.type)) {
+      } else if (attachment.file.type.startsWith('video/')) {
         this.preview.set(PreviewType.LOADING)
         this.previewVideo(attachment)
           .then(() => { this.preview.set(PreviewType.VIDEO) })
           .catch(() => this.preview.set(PreviewType.UNKNOWN))
-      } else if (/audio/.exec(attachment.file.type)) {
+      } else if (attachment.file.type.startsWith('audio/')) {
         this.preview.set(PreviewType.AUDIO)
       } else {
         this.preview.set(PreviewType.UNKNOWN)
