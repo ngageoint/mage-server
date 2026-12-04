@@ -1,4 +1,4 @@
-<div class="carousel" #scrollContainer (scroll)="onScroll()">
+<div class="carousel" #scrollContainer>
   @for (attachment of orderedAttachments; track attachment.id) {
     <div class="carousel__slide">
       <observation-attachment [attachment]="attachment" [expandable]="false"></observation-attachment>
@@ -11,6 +11,7 @@
     <button
       mat-icon-button
       class="carousel__arrow carousel__arrow--prev"
+      (mousedown)="$event.stopPropagation()"
       (click)="goToPrevious($event)"
       aria-label="Previous attachment">
       <mat-icon>chevron_left</mat-icon>
@@ -21,6 +22,7 @@
     <button
       mat-icon-button
       class="carousel__arrow carousel__arrow--next"
+      (mousedown)="$event.stopPropagation()"
       (click)="goToNext($event)"
       aria-label="Next attachment">
       <mat-icon>chevron_right</mat-icon>
