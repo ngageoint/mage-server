@@ -1,20 +1,22 @@
 import {
   Component,
-  effect,
-  output,
   input,
+  linkedSignal,
+  computed,
+  output,
   viewChild,
   ElementRef,
   TemplateRef,
   ViewContainerRef
-} from '@angular/core';
+}
+from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { ColorWrap, RGBA, toState, SaturationModule, HueModule, AlphaModule, CheckboardModule } from 'ngx-color';
+import { simpleCheckForValidColor, toState, SaturationModule, HueModule, AlphaModule, CheckboardModule, RGBA } from 'ngx-color';
 import { TinyColor } from '@ctrl/tinycolor';
 
 export interface ColorEvent {
@@ -27,7 +29,7 @@ export interface ColorEvent {
     styleUrls: ['./color-picker.component.scss'],
     imports: [MatButtonModule, MatCardModule, MatFormFieldModule, MatInputModule, SaturationModule, HueModule, AlphaModule, CheckboardModule]
 })
-export class ColorPickerComponent extends ColorWrap {
+export class ColorPickerComponent {
   private static openInstance: ColorPickerComponent | null = null;
 
   readonly label = input<string>();
@@ -37,34 +39,29 @@ export class ColorPickerComponent extends ColorWrap {
   readonly swatchEl = viewChild.required<ElementRef>('swatchEl');
   readonly pickerTemplate = viewChild.required<TemplateRef<any>>('pickerTemplate');
 
-  background: string;
-  activeBackground: string;
+  readonly state = linkedSignal(() => toState(this.hexColor() || '#000000ff', 0));
+  readonly background = linkedSignal(() => this.getRGBAStyle(this.state().rgb));
+  readonly activeBackground = computed(() => this.getRGBAStyle(this.state().rgb));
 
-  private originalHexColor: string;
   private overlayRef: OverlayRef | null = null;
 
-  constructor(private readonly overlay: Overlay, private readonly viewContainerRef: ViewContainerRef) {
-    super();
+  constructor(private readonly overlay: Overlay, private readonly viewContainerRef: ViewContainerRef) {}
 
-    effect(() => {
-      this.updateColor();
-    });
+  handleValueChange({ data }): void {
+    if (simpleCheckForValidColor(data)) {
+      this.state.set(toState(data, data.h || this.state().oldHue));
+    }
   }
 
-  updateColor(): void {
-    const color = this.hexColor() || '#000000ff';
-    this.setState(toState(color, 0));
-    this.background = this.getRGBAStyle(this.rgb);
-    this.activeBackground = this.getRGBAStyle(this.rgb);
-    this.originalHexColor = color;
+  ok(): void {
+    this.background.set(this.activeBackground());
+    this.colorChanged.emit({ color: new TinyColor(this.state().rgb).toHex8String() });
+    this.closeOverlay();
   }
 
-  handleValueChange({ data, $event }): void {
-    this.handleChange(data, $event);
-  }
-
-  afterValidChange(): void {
-    this.activeBackground = this.getRGBAStyle(this.rgb);
+  cancel(): void {
+    this.state.set(toState(this.hexColor() || '#000000ff', 0));
+    this.closeOverlay();
   }
 
   open(): void {
@@ -73,8 +70,6 @@ export class ColorPickerComponent extends ColorWrap {
     }
 
     if (this.overlayRef) return;
-
-    this.originalHexColor = this.hexColor() || '#000000ff';
 
     const positionStrategy = this.overlay
       .position()
@@ -96,25 +91,8 @@ export class ColorPickerComponent extends ColorWrap {
     ColorPickerComponent.openInstance = this;
   }
 
-  ok(): void {
-    this.background = this.getRGBAStyle(this.rgb);
-    this.activeBackground = this.background;
-    this.colorChanged.emit({ color: new TinyColor(this.rgb).toHex8String() });
-    this.closeOverlay();
-  }
-
-  cancel(): void {
-    this.setState(toState(this.originalHexColor || this.hexColor() || '#000000ff', 0));
-    this.background = this.getRGBAStyle(this.rgb);
-    this.activeBackground = this.background;
-    this.closeOverlay();
-  }
-
   forceClose(): void {
-    this.setState(toState(this.originalHexColor || this.hexColor() || '#000000ff', 0));
-    this.background = this.getRGBAStyle(this.rgb);
-    this.activeBackground = this.background;
-    this.closeOverlay();
+    this.cancel()
   }
 
   private closeOverlay(): void {

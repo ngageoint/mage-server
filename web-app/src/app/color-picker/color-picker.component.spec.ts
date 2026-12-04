@@ -53,19 +53,19 @@ describe('ColorPickerComponent', () => {
 
   it('should restore original color on cancel', () => {
     component.open();
-    const originalBackground = component.background;
+    const originalBackground = component.background();
     component.cancel();
-    expect(component.background).toEqual(originalBackground);
+    expect(component.background()).toEqual(originalBackground);
   });
 
   it('should emit color on ok', () => {
     spyOn(component.colorChanged, 'emit');
     component.open();
-    component.rgb = { r: 1, g: 0, b: 1, a: 1 };
+    component.handleValueChange({ data: { r: 1, g: 0, b: 1, a: 1 } });
     component.ok();
-    expect(component.background).toEqual('rgba(1, 0, 1, 1)');
+    expect(component.background()).toEqual('rgba(1, 0, 1, 1)');
     expect(component.colorChanged.emit).toHaveBeenCalledWith({
-      color: new TinyColor(component.rgb).toHex8String()
+      color: new TinyColor(component.state().rgb).toHex8String()
     });
   });
 });
