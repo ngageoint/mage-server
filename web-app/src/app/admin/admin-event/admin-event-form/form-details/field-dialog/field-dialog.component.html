@@ -123,25 +123,30 @@
 
     @if (showAddOptions() && !data.isMemberField) {
     <div class="config-block">
-      <strong>Field Options</strong>
+      <div class="options-header">
+        <strong>Field Options</strong>
+        @if (field.choices && field.choices.length > 1) {
+        <button type="button" class="sort-options" (click)="sortOptionsAlphabetically()" matTooltip="Sort A–Z"
+          aria-label="Sort options alphabetically">
+          <mat-icon fontSet="material-symbols-outlined">sort_by_alpha</mat-icon>
+        </button>
+        }
+      </div>
       @if (field.choices && field.choices.length > 0) {
       <div class="options-list">
-        @for (option of field.choices; track option.id; let i = $index) {
+        @for (option of field.choices; track option.id; let first = $first, last = $last) {
         <div class="option-item">
-          @if (i > 0) {
-          <button matIconButton type="button" (click)="moveOptionUp(option)" title="Move up">
+          <button matIconButton type="button" (click)="moveOptionUp(option)" title="Move up"
+            [disabled]="first" [class.hidden-slot]="first">
             <mat-icon>arrow_upward</mat-icon>
           </button>
-          }
-          @if (i < field.choices.length - 1) {
-          <button matIconButton type="button" (click)="moveOptionDown(option)"
-            title="Move down">
+          <button matIconButton type="button" (click)="moveOptionDown(option)" title="Move down"
+            [disabled]="last" [class.hidden-slot]="last">
             <mat-icon>arrow_downward</mat-icon>
           </button>
-          }
           <span class="option-title">{{ option.title }}</span>
           <button matIconButton type="button" (click)="deleteOption(option)" title="Delete option">
-            <mat-icon>delete</mat-icon>
+            <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
           </button>
         </div>
         }

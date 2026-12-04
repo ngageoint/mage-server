@@ -28,6 +28,45 @@ mat-checkbox {
   strong {
     display: block;
     margin-bottom: 8px;
+    font: var(--mat-sys-title-small);
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.options-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+
+  strong {
+    margin-bottom: 0;
+  }
+}
+
+.sort-options {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--mat-sys-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
   }
 }
 
@@ -71,6 +110,10 @@ mat-checkbox {
 
   .option-title {
     flex: 1;
+  }
+
+  .hidden-slot {
+    visibility: hidden;
   }
 }
 
