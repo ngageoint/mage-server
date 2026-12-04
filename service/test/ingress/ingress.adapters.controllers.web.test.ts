@@ -229,6 +229,14 @@ describe('enrollment web controller', function() {
       enrollmentApp.didNotReceive().enrollLocalUserByProxy(Arg.all())
     })
 
+    it('responds 500 when the app layer throws an unexpected error', async function() {
+      enrollmentApp.enrollLocalUserByProxy(Arg.all()).rejects(new Error('unexpected'))
+
+      const res = await client.post(rootPath).send(fullForm)
+
+      expect(res.status).to.equal(500)
+    })
+
     describe('when the app layer returns an error', function() {
 
       const appErrors: [number, string, MageError<any, any>][] = [

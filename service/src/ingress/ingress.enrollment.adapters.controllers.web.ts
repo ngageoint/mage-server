@@ -104,11 +104,17 @@ export function EnrollmentRoutes(
           password: accountSpec.password,
         }
         const appReq: EnrollLocalUserByProxyRequest = createAppRequest(req, { account: enrollment })
-        const appRes = await app.enrollLocalUserByProxy(appReq)
-        if (appRes.error) {
-          return next(appRes.error)
+        try {
+          const appRes = await app.enrollLocalUserByProxy(appReq)
+          if (appRes.error) {
+            return next(appRes.error)
+          }
+          return res.json(legacyUserJsonForEnrollment(appRes.success!))
         }
-        return res.json(legacyUserJsonForEnrollment(appRes.success!))
+        catch (err) {
+          // express 4 does not handle rejected promises
+          next(err)
+        }
       }
     )
 
