@@ -145,7 +145,7 @@ export type AuthenticationBindingRepository = {
   //  * Save the given ingress binding to the bindings dictionary for the given user, creating or updating as necessary.
   //  * Return the modified ingress bindings.
   //  */
-  saveBindingIdentity(userId: UserId, identity: UserIdentity): Promise<AuthenticationBinding | Error>
+  saveBindingIdentity(userId: UserId, idp: Pick<IdentityProvider, 'id' | 'protocol'>, identity: Omit<UserIdentity, 'idpId'>): Promise<AuthenticationBinding | Error>
   /**
   //  * Return the binding that was deleted, or null if the user did not have a binding to the given IDP.
   //  */
