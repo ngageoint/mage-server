@@ -3,7 +3,7 @@ import zod from 'zod'
 import { mageAppErrorHandler, WebAppRequestFactory } from '../adapters/adapters.controllers.web'
 import { invalidInputErrorForZodError } from '../adapters/adapters.dto.zod'
 import { InvalidInputError } from '../app.api/app.api.errors'
-import { EnrollLocalUserByProxy, EnrollLocalUserByProxyRequest, LocalUserProxyEnrollmentAccount } from './ingress.enrollment.app.api'
+import { EnrollLocalUserByProxy, EnrollLocalUserByProxyRequest, ExoUserEnrollmentResult, LocalUserProxyEnrollmentAccount } from './ingress.enrollment.app.api'
 
 export type EnrollmentAppLayer = {
   enrollLocalUserByProxy: EnrollLocalUserByProxy
@@ -32,6 +32,51 @@ function parseEnrollmentFormFromBody(body: any): UserAccountForm | InvalidInputE
     return parsedAccount.data
   }
   return invalidInputErrorForZodError(parsedAccount.error)
+}
+
+/**
+ * Map the enrollment result to the flat user document that clients expect from the legacy user routes, with the role
+ * and authentication nested in the user.  Unlike the legacy routes, the authentication configuration includes only the
+ * attributes that identify the identity provider, and not its settings.
+ */
+function legacyUserJsonForEnrollment({ account, authentication, authorization }: ExoUserEnrollmentResult): object {
+  const { identityProvider: idp, local } = authentication
+  return {
+    id: account.id,
+    username: account.username,
+    displayName: account.displayName,
+    email: account.email,
+    phones: account.phones,
+    // newly enrolled users have no icon or avatar images
+    icon: { type: 'none' },
+    active: account.active,
+    enabled: account.enabled,
+    recentEventIds: [],
+    createdAt: account.createdAt,
+    lastUpdated: account.lastUpdated,
+    role: authorization.role,
+    authentication: {
+      id: account.authenticationId,
+      type: idp.protocol,
+      ...(local ? {
+        security: {
+          locked: local.security.locked,
+          invalidLoginAttempts: local.security.invalidLoginAttempts,
+          numberOfTimesLocked: local.security.numberOfTimesLocked,
+          ...(local.security.lockedUntil ? { lockedUntil: local.security.lockedUntil } : {}),
+        },
+        createdAt: local.createdAt,
+        lastUpdated: local.lastUpdated,
+      } : {}),
+      authenticationConfiguration: {
+        _id: idp.id,
+        id: idp.id,
+        name: idp.name,
+        type: idp.protocol,
+        title: idp.title,
+      },
+    },
+  }
 }
 
 export function EnrollmentRoutes(
@@ -63,8 +108,7 @@ export function EnrollmentRoutes(
         if (appRes.error) {
           return next(appRes.error)
         }
-        const account = appRes.success
-        return res.json(account)
+        return res.json(legacyUserJsonForEnrollment(appRes.success!))
       }
     )
 

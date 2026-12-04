@@ -48,7 +48,7 @@ describe('enrollment web controller', function() {
         active: true,
         enabled: true,
         roleId: 'cashier',
-        authenticationId: null,
+        authenticationId: 'auth1',
         createdAt: now,
         lastUpdated: now,
       },
@@ -82,6 +82,39 @@ describe('enrollment web controller', function() {
         role: { id: 'cashier', name: 'Cashier', permissions: [] }
       }
     })
+    // the flat user document that clients expect from the legacy user routes
+    const enrolledUserJson = Object.freeze({
+      id: 'user1',
+      username: 'squidward',
+      displayName: 'Squidward Tentacles',
+      email: 'squidward@krustykrab.com',
+      phones: [ { type: 'Main', number: '+13035551234' } ],
+      icon: { type: 'none' },
+      active: true,
+      enabled: true,
+      recentEventIds: [],
+      createdAt: now.toISOString(),
+      lastUpdated: now.toISOString(),
+      role: { id: 'cashier', name: 'Cashier', permissions: [] },
+      authentication: {
+        id: 'auth1',
+        type: 'local',
+        security: {
+          locked: false,
+          invalidLoginAttempts: 0,
+          numberOfTimesLocked: 0,
+        },
+        createdAt: now.toISOString(),
+        lastUpdated: now.toISOString(),
+        authenticationConfiguration: {
+          _id: 'idp:local',
+          id: 'idp:local',
+          name: 'local',
+          type: 'local',
+          title: 'Mage Username/Password',
+        },
+      },
+    })
     const minimalForm = Object.freeze({
       username: 'squidward',
       password: 'crabbypatty',
@@ -112,7 +145,7 @@ describe('enrollment web controller', function() {
 
           expect(res.status).to.equal(200)
           expect(res.type).to.match(jsonMimeType)
-          expect(res.body).to.deep.equal(JSON.parse(JSON.stringify(enrolled)))
+          expect(res.body).to.deep.equal(enrolledUserJson)
           expect(appReqs).to.have.length(1)
           expect(appReqs[0].context).to.equal(context)
           expect(appReqs[0].account).to.deep.equal(fullForm)
