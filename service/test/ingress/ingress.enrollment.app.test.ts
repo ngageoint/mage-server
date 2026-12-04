@@ -108,6 +108,7 @@ describe('user enrollment', function() {
       })
       assert(enrollResult.success === null)
       expect(enrollResult.error.code).to.equal(ErrEntityNotUnique)
+      localIdpService.received(1).deleteAccount('squidward')
     })
 
     it('creates and enrolls a local idp account with the requested role', async function() {
@@ -173,6 +174,7 @@ describe('user enrollment', function() {
         authorization: { role }
       }
       expect(enrollResult.success).to.deep.equal(expectedResult)
+      localIdpService.didNotReceive().deleteAccount(Arg.any())
       localIdpService.received(1).createAccount(Arg.deepEquals({
         username: 'smith',
         password: 'mranderson'
@@ -186,7 +188,7 @@ describe('user enrollment', function() {
           email: 'smith@matrix.net',
           phones: [],
         }),
-        Arg.deepEquals<Partial<UserEnrollmentPolicy>>({ assignRole: role.id })
+        Arg.deepEquals<Partial<UserEnrollmentPolicy>>({ assignRole: role.id, accountApprovalRequired: false })
       )
     })
 
