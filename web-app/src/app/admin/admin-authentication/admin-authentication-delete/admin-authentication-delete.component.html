@@ -1,12 +1,19 @@
 <h2 mat-dialog-title>Delete {{ strategy.title }} Authentication?</h2>
 
 <mat-dialog-content>
-  By deleting this authentication strategy, {{ userCount() }} users will no longer be able to access Mage.
+  @if (errorMessage()) {
+    <span data-testid="error-message">{{ errorMessage() }}</span>
+  } @else if (userCount() > 0) {
+    You cannot delete this authentication strategy because {{ userCount() }} {{ userCount() === 1 ? 'user authenticates' : 'users authenticate' }} with it.
+    Disable it instead to prevent them from signing in.
+  } @else {
+    No users authenticate with this authentication strategy.
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions>
   <button matButton type="button" (click)="close()" cdkFocusInitial data-testid="cancel-button">Cancel</button>
-  <button matButton type="button" class="delete-button" (click)="delete()" data-testid="delete-button">
+  <button matButton type="button" class="delete-button" (click)="delete()" [disabled]="userCount() > 0 || !!errorMessage()" data-testid="delete-button">
     <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
     Delete Authentication
   </button>
