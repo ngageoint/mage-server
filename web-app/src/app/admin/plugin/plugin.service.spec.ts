@@ -56,6 +56,7 @@ describe('PluginService', () => {
     const sharedLibs = [
       '@angular/animations',
       '@angular/core',
+      '@angular/core/rxjs-interop',
       '@angular/common',
       '@angular/common/http',
       '@angular/forms',
