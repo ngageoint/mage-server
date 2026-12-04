@@ -19,8 +19,8 @@ const UserProxyEnrollmentFormSchema = zod.object({
   password: zod.string().nonempty(),
   displayName: zod.string().optional(),
   email: zod.preprocess(blankToUndefined, zod.email().optional()).optional(),
-  // TODO: test this for existing phone numbers
-  phone: zod.preprocess(blankToUndefined, zod.e164().optional()).optional(),
+  // allow any format, because existing clients and bulk import files do not use a standard format
+  phone: zod.preprocess(blankToUndefined, zod.string().trim().optional()).optional(),
   roleId: zod.string().trim().nonempty(),
 })
 

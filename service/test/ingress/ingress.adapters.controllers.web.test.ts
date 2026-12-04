@@ -188,6 +188,16 @@ describe('enrollment web controller', function() {
         expect(appReqs[0].account).to.include({ username: 'squidward', password: ' crabby patty ', roleId: 'cashier' })
       })
 
+      for (const phone of [ '303-555-1234', '(303) 555-1234 x56', '+13035551234' ]) {
+        it(`accepts phone number ${phone}`, async function() {
+          const res = await client.post(rootPath).send({ ...fullForm, phone })
+
+          expect(res.status).to.equal(200)
+          expect(appReqs).to.have.length(1)
+          expect(appReqs[0].account.phone).to.equal(phone)
+        })
+      }
+
       it('does not pass unknown form fields to the app layer', async function() {
         const res = await client.post(rootPath)
           .send({ ...fullForm, passwordconfirm: 'crabbypatty', active: false, id: 'user666' })
@@ -209,7 +219,7 @@ describe('enrollment web controller', function() {
         [ 'role id is missing', { ...fullForm, roleId: undefined } ],
         [ 'role id is blank', { ...fullForm, roleId: '  ' } ],
         [ 'email is invalid', { ...fullForm, email: 'squidward' } ],
-        [ 'phone is invalid', { ...fullForm, phone: 'clarinet' } ],
+        [ 'phone is not a string', { ...fullForm, phone: { number: '303-555-1234' } } ],
       ]
 
       for (const [ condition, form ] of invalidForms) {
