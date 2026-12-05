@@ -114,7 +114,7 @@
         @for (plugin of pluginTabs; track plugin.id) {
         <a class="nav-item nav-item--child" [routerLink]="['./plugins', plugin.id]" routerLinkActive="active">
           @if (plugin.icon?.path) {
-          <img class="nav-plugin-icon" [src]="'/ui_plugins/' + plugin.id + '/' + plugin.icon.path" [alt]="plugin.title" />
+          <img class="nav-plugin-icon" [src]="pluginIconUrl(plugin)" [alt]="plugin.title" />
           } @else if (plugin.icon?.matIconName) {
           <mat-icon fontSet="material-symbols-outlined">{{ plugin.icon.matIconName }}</mat-icon>
           } @else {
