@@ -38,6 +38,22 @@ export declare const Schema: mongoose.Schema<UserDocument>
 
 export function getUserById(id: mongoose.Types.ObjectId): Promise<UserModelInstance | null>
 export function getUserById(id: mongoose.Types.ObjectId, callback: (err: null | any, result: UserModelInstance | null) => any): void
+/**
+ * Find the user whose authentication references the given identity provider, the strategy, and account ID.
+ */
+export function getUserByAuthenticationStrategy(strategy: { _id: mongoose.Types.ObjectId }, idpAccountId: string, callback: (err: null | any, result: UserModelInstance | null) => any): void
+/**
+ * Create the user, and then the authentication that references the user.
+ */
+export function createUser(user: UserCreateAttrs, callback: (err: null | any, result?: UserModelInstance) => any): void
+export function deleteUser(user: UserModelInstance, callback: (err: null | any, result?: UserModelInstance) => any): void
+
+export type UserCreateAttrs = Pick<UserDocument, 'username' | 'displayName'>
+  & Partial<Pick<UserDocument, 'email' | 'phones' | 'active' | 'avatar' | 'icon'>>
+  & {
+    roleId: mongoose.Types.ObjectId | string,
+    authentication: { idpAccountId: string, idpId?: mongoose.Types.ObjectId | null },
+  }
 
 type RoleReferenced = {
   roleId: string,
