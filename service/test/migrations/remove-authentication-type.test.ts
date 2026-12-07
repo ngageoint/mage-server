@@ -2,7 +2,7 @@ import { describe, it, before, after } from 'mocha'
 import { expect } from 'chai'
 import { Db, Document, ObjectId } from 'mongodb'
 import * as mongoTest from '../mongo.test'
-import * as migration from '../../lib/migrations/036-remove-authentication-type'
+import * as migration from '../../lib/migrations/037-remove-authentication-type'
 
 describe('remove authentication type migration', function() {
 
@@ -72,21 +72,21 @@ describe('remove authentication type migration', function() {
 
     it('removes the type from authentications that reference an identity provider', async function() {
 
-      const local = await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', authenticationConfigurationId: localIdpId })
-      const oidc = await insertUserWithAuth('oidc', { type: 'google', id: 'oidc1', authenticationConfigurationId: oidcIdpId })
+      const local = await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', idpId: localIdpId })
+      const oidc = await insertUserWithAuth('oidc', { type: 'google', idpAccountId: 'oidc1', idpId: oidcIdpId })
 
       await migrateUp()
 
       const localAuth = await auths().findOne({ _id: local.authId })
-      expect(localAuth).to.deep.equal({ _id: local.authId, idpAccountId: 'local1', authenticationConfigurationId: localIdpId })
+      expect(localAuth).to.deep.equal({ _id: local.authId, idpAccountId: 'local1', idpId: localIdpId })
       const oidcAuth = await auths().findOne({ _id: oidc.authId })
-      expect(oidcAuth).to.deep.equal({ _id: oidc.authId, id: 'oidc1', authenticationConfigurationId: oidcIdpId })
+      expect(oidcAuth).to.deep.equal({ _id: oidc.authId, idpAccountId: 'oidc1', idpId: oidcIdpId })
       expect(await unmatchedCollectionExists()).to.be.false
     })
 
     it('moves an authentication that references no identity provider', async function() {
 
-      const { authId, userId } = await insertUserWithAuth('oidc', { type: 'google', id: 'oidc1', authenticationConfigurationId: null })
+      const { authId, userId } = await insertUserWithAuth('oidc', { type: 'google', idpAccountId: 'oidc1', idpId: null })
 
       await migrateUp()
 
@@ -94,8 +94,8 @@ describe('remove authentication type migration', function() {
       expect(await unmatched().findOne({ _id: authId })).to.deep.equal({
         _id: authId,
         type: 'google',
-        id: 'oidc1',
-        authenticationConfigurationId: null,
+        idpAccountId: 'oidc1',
+        idpId: null,
         unmatched: { reason: 'no-identity-provider', userId },
       })
       expect((await users().findOne({ _id: userId }))?.authenticationId).to.be.null
@@ -103,7 +103,7 @@ describe('remove authentication type migration', function() {
 
     it('moves an authentication without an identity provider reference', async function() {
 
-      const { authId, userId } = await insertUserWithAuth('oauth', { type: 'oauth', id: 'oauth1' })
+      const { authId, userId } = await insertUserWithAuth('oauth', { type: 'oauth', idpAccountId: 'oauth1' })
 
       await migrateUp()
 
@@ -115,41 +115,56 @@ describe('remove authentication type migration', function() {
     it('moves an authentication that references an identity provider that does not exist', async function() {
 
       const missingIdpId = new ObjectId()
-      const { authId, userId } = await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', authenticationConfigurationId: missingIdpId })
+      const { authId, userId } = await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', idpId: missingIdpId })
 
       await migrateUp()
 
       expect(await auths().countDocuments()).to.equal(0)
-      expect(await unmatched().findOne({ _id: authId })).to.deep.include({ authenticationConfigurationId: missingIdpId, unmatched: { reason: 'no-identity-provider', userId } })
+      expect(await unmatched().findOne({ _id: authId })).to.deep.include({ idpId: missingIdpId, unmatched: { reason: 'no-identity-provider', userId } })
       expect((await users().findOne({ _id: userId }))?.authenticationId).to.be.null
     })
 
     it('moves an authentication that no user references', async function() {
 
-      const authId = (await auths().insertOne({ type: 'oauth', id: 'oauth1', authenticationConfigurationId: oauthIdpId })).insertedId
-      const linked = await insertUserWithAuth('oauth', { type: 'oauth', id: 'oauth1', authenticationConfigurationId: oauthIdpId })
+      const authId = (await auths().insertOne({ type: 'oauth', idpAccountId: 'oauth1', idpId: oauthIdpId })).insertedId
+      const linked = await insertUserWithAuth('oauth', { type: 'oauth', idpAccountId: 'oauth1', idpId: oauthIdpId })
 
       await migrateUp()
 
       expect(await unmatched().findOne({ _id: authId })).to.deep.include({ type: 'oauth', unmatched: { reason: 'no-user', userId: null } })
-      expect(await auths().find().toArray()).to.deep.equal([ { _id: linked.authId, id: 'oauth1', authenticationConfigurationId: oauthIdpId } ])
+      expect(await auths().find().toArray()).to.deep.equal([ { _id: linked.authId, idpAccountId: 'oauth1', idpId: oauthIdpId } ])
     })
 
     it('does not change users with authentications that reference an identity provider', async function() {
 
-      const { authId, userId } = await insertUserWithAuth('oauth', { type: 'oauth', id: 'oauth1', authenticationConfigurationId: oauthIdpId })
-      await insertUserWithAuth('saml', { type: 'deleted-saml', id: 'saml1' })
+      const { authId, userId } = await insertUserWithAuth('oauth', { type: 'oauth', idpAccountId: 'oauth1', idpId: oauthIdpId })
+      await insertUserWithAuth('saml', { type: 'deleted-saml', idpAccountId: 'saml1' })
 
       await migrateUp()
 
       expect((await users().findOne({ _id: userId }))?.authenticationId).to.deep.equal(authId)
     })
 
+    it('moves authentications that reference the same identity provider account', async function() {
+
+      const first = await insertUserWithAuth('first', { type: 'oauth', idpAccountId: 'shared', idpId: oauthIdpId })
+      const second = await insertUserWithAuth('second', { type: 'oauth', idpAccountId: 'shared', idpId: oauthIdpId })
+      const other = await insertUserWithAuth('other', { type: 'google', idpAccountId: 'shared', idpId: oidcIdpId })
+
+      await migrateUp()
+
+      expect(await auths().find().toArray()).to.deep.equal([ { _id: other.authId, idpAccountId: 'shared', idpId: oidcIdpId } ])
+      for (const { authId, userId } of [ first, second ]) {
+        expect(await unmatched().findOne({ _id: authId })).to.deep.include({ type: 'oauth', unmatched: { reason: 'duplicate-identity', userId } })
+        expect((await users().findOne({ _id: userId }))?.authenticationId).to.be.null
+      }
+    })
+
     it('moves the authentication again when running again after a failure', async function() {
 
-      const { authId, userId } = await insertUserWithAuth('saml', { type: 'deleted-saml', id: 'saml1' })
+      const { authId, userId } = await insertUserWithAuth('saml', { type: 'deleted-saml', idpAccountId: 'saml1' })
       // a previous run copied the authentication but failed before removing it
-      await unmatched().insertOne({ _id: authId, type: 'deleted-saml', id: 'saml1', unmatched: { reason: 'no-identity-provider', userId } })
+      await unmatched().insertOne({ _id: authId, type: 'deleted-saml', idpAccountId: 'saml1', unmatched: { reason: 'no-identity-provider', userId } })
 
       await migrateUp()
 
@@ -160,30 +175,40 @@ describe('remove authentication type migration', function() {
 
   describe('index', function() {
 
+    it('allows only one authentication for an identity provider account', async function() {
+
+      await insertUserWithAuth('first', { type: 'oauth', idpAccountId: 'oauth1', idpId: oauthIdpId })
+      await migrateUp()
+
+      const duplicate = await auths().insertOne({ idpAccountId: 'oauth1', idpId: oauthIdpId }).catch(err => err)
+
+      expect(duplicate).to.have.property('code', 11000)
+    })
+
     it('adds an index to find authentications by identity provider account', async function() {
 
-      await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', authenticationConfigurationId: localIdpId })
+      await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', idpId: localIdpId })
 
       await migrateUp()
 
-      expect(await indexKeys(auths())).to.deep.equal([ { authenticationConfigurationId: 1, id: 1 } ])
+      expect(await indexKeys(auths())).to.deep.equal([ { idpId: 1, idpAccountId: 1 } ])
       expect(await indexKeys(users())).to.be.empty
     })
 
     it('uses the index to find an authentication by identity provider account and count users of an identity provider', async function() {
 
-      await insertUserWithAuth('oidc', { type: 'google', id: 'oidc1', authenticationConfigurationId: oidcIdpId })
+      await insertUserWithAuth('oidc', { type: 'google', idpAccountId: 'oidc1', idpId: oidcIdpId })
       await migrateUp()
 
-      const authPlan = await auths().find({ id: 'oidc1', authenticationConfigurationId: oidcIdpId }).explain('queryPlanner')
-      expect(JSON.stringify(authPlan.queryPlanner.winningPlan)).to.include('authenticationConfigurationId_1_id_1')
-      const countPlan = await auths().find({ authenticationConfigurationId: oidcIdpId }).explain('queryPlanner')
-      expect(JSON.stringify(countPlan.queryPlanner.winningPlan)).to.include('authenticationConfigurationId_1_id_1')
+      const authPlan = await auths().find({ idpAccountId: 'oidc1', idpId: oidcIdpId }).explain('queryPlanner')
+      expect(JSON.stringify(authPlan.queryPlanner.winningPlan)).to.include('idpId_1_idpAccountId_1')
+      const countPlan = await auths().find({ idpId: oidcIdpId }).explain('queryPlanner')
+      expect(JSON.stringify(countPlan.queryPlanner.winningPlan)).to.include('idpId_1_idpAccountId_1')
     })
 
     it('drops the index', async function() {
 
-      await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', authenticationConfigurationId: localIdpId })
+      await insertUserWithAuth('local', { type: 'local', idpAccountId: 'local1', idpId: localIdpId })
       await migrateUp()
 
       await migrateDown()
@@ -193,7 +218,7 @@ describe('remove authentication type migration', function() {
 
     it('migrates down without the index', async function() {
 
-      await insertUserWithAuth('local', { idpAccountId: 'local1', authenticationConfigurationId: localIdpId })
+      await insertUserWithAuth('local', { idpAccountId: 'local1', idpId: localIdpId })
 
       await migrateDown()
 
@@ -205,9 +230,9 @@ describe('remove authentication type migration', function() {
 
     it('restores the legacy type from the identity provider', async function() {
 
-      const local = await insertUserWithAuth('local', { idpAccountId: 'local1', authenticationConfigurationId: localIdpId })
-      const oauth = await insertUserWithAuth('oauth', { id: 'oauth1', authenticationConfigurationId: oauthIdpId })
-      const oidc = await insertUserWithAuth('oidc', { id: 'oidc1', authenticationConfigurationId: oidcIdpId })
+      const local = await insertUserWithAuth('local', { idpAccountId: 'local1', idpId: localIdpId })
+      const oauth = await insertUserWithAuth('oauth', { idpAccountId: 'oauth1', idpId: oauthIdpId })
+      const oidc = await insertUserWithAuth('oidc', { idpAccountId: 'oidc1', idpId: oidcIdpId })
 
       await migrateDown()
 
@@ -219,9 +244,9 @@ describe('remove authentication type migration', function() {
 
     it('restores the unmatched authentications and the user references, and drops the collection', async function() {
 
-      const unlinked = { type: 'oauth', id: 'oauth1', authenticationConfigurationId: null }
+      const unlinked = { type: 'oauth', idpAccountId: 'oauth1', idpId: null }
       const { authId, userId } = await insertUserWithAuth('oauth', unlinked)
-      const orphan = { type: 'google', id: 'oidc1', authenticationConfigurationId: oidcIdpId }
+      const orphan = { type: 'google', idpAccountId: 'oidc1', idpId: oidcIdpId }
       const orphanId = (await auths().insertOne({ ...orphan })).insertedId
       await migrateUp()
 

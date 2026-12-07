@@ -30,7 +30,7 @@ exports.getToken = function (token, callback) {
     populate: {
       path: 'authenticationId',
       model: 'Authentication',
-      populate: { path: 'authenticationConfigurationId' }
+      populate: { path: 'idpId' }
     }
   }).exec().then(
     async function (token) {

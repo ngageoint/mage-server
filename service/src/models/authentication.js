@@ -6,13 +6,16 @@ const Schema = mongoose.Schema;
 
 const AuthenticationSchema = new Schema(
   {
-    id: { type: String, required: false },
     /**
      * The identifier of the account native to the identity provider, which corresponds to `idpAccountId` of the
-     * `UserIdentity` entity, such as the ID of a local identity provider account
+     * `UserIdentity` entity, such as the profile ID from an OAuth provider, or the ID of a local identity provider
+     * account
      */
-    idpAccountId: { type: String, required: false },
-    authenticationConfigurationId: { type: Schema.Types.ObjectId, ref: 'AuthenticationConfiguration', required: false }
+    idpAccountId: { type: String, required: true },
+    /**
+     * The identity provider, which corresponds to `idpId` of the `UserIdentity` entity
+     */
+    idpId: { type: Schema.Types.ObjectId, ref: 'AuthenticationConfiguration', required: false }
   },
   {
     timestamps: {
@@ -24,23 +27,30 @@ const AuthenticationSchema = new Schema(
   }
 );
 
-// the migration 036-remove-authentication-type creates this index, because the app disables automatic indexing
-AuthenticationSchema.index({ authenticationConfigurationId: 1, id: 1 });
+// the migration 037-remove-authentication-type creates this index, because the app disables automatic indexing
+AuthenticationSchema.index({ idpId: 1, idpAccountId: 1 }, { unique: true });
 
+/**
+ * Clients expect the legacy attribute names for the identity provider, so map `idpId` to `authenticationConfiguration`
+ * when populated, or to `authenticationConfigurationId` otherwise.
+ */
 function DbAuthenticationToObject(authIn, authOut, options) {
   delete authOut._id
   authOut.id = authIn._id
-  if (authIn.populated('authenticationConfigurationId') && authIn.authenticationConfigurationId) {
-    delete authOut.authenticationConfigurationId;
-    authOut.authenticationConfiguration = authIn.authenticationConfigurationId.toObject(options);
+  delete authOut.idpId;
+  if (authIn.populated('idpId') && authIn.idpId) {
+    authOut.authenticationConfiguration = authIn.idpId.toObject(options);
     // clients read the type from the authentication
-    authOut.type = authIn.authenticationConfigurationId.type;
+    authOut.type = authIn.idpId.type;
+  }
+  else {
+    authOut.authenticationConfigurationId = authIn.idpId || null;
   }
   return authOut;
 }
 
 AuthenticationSchema.virtual('authenticationConfiguration').get(function () {
-  return this.populated('authenticationConfigurationId') ? this.authenticationConfigurationId : null;
+  return this.populated('idpId') ? this.idpId : null;
 });
 
 const Authentication = mongoose.model('Authentication', AuthenticationSchema);
@@ -59,11 +69,11 @@ exports.identityProviderTypeOf = function (authentication) {
  * authentication configuration.
  */
 exports.getAuthenticationByStrategy = function (strategy, uid) {
-  return Authentication.findOne({ id: uid, authenticationConfigurationId: strategy._id }).exec();
+  return Authentication.findOne({ idpId: strategy._id, idpAccountId: uid }).exec();
 };
 
 exports.countAuthenticationsByAuthConfigId = function (authConfigId) {
-  return Authentication.countDocuments({ authenticationConfigurationId: authConfigId }).exec();
+  return Authentication.countDocuments({ idpId: authConfigId }).exec();
 };
 
 /**
@@ -73,9 +83,8 @@ exports.countAuthenticationsByAuthConfigId = function (authConfigId) {
  */
 exports.createAuthentication = function (authentication) {
   const document = {
-    id: authentication.id,
     idpAccountId: authentication.idpAccountId,
-    authenticationConfigurationId: authentication.authenticationConfigurationId,
+    idpId: authentication.idpId,
   }
   return Authentication.create(document);
 };

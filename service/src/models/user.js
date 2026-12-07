@@ -196,7 +196,7 @@ exports.Model = User;
 exports.Schema = UserSchema;
 
 exports.getUserById = function (id, callback) {
-  let result = User.findById(id).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } });
+  let result = User.findById(id).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } });
   if (typeof callback === 'function') {
     result = result.then(
       user => {
@@ -210,11 +210,11 @@ exports.getUserById = function (id, callback) {
 };
 
 exports.getUserByUsername = function (username, callback) {
-  User.findOne({ username: username.toLowerCase() }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
+  User.findOne({ username: username.toLowerCase() }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec().then(r => callback(null, r), e => callback(e));
 };
 
 exports.getUserByAuthenticationId = function (id, callback) {
-  User.findOne({ authenticationId: id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
+  User.findOne({ authenticationId: id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec().then(r => callback(null, r), e => callback(e));
 }
 
 /**
@@ -226,7 +226,7 @@ exports.getUserByAuthenticationStrategy = function (strategy, uid, callback) {
     if (!authentication) {
       return null;
     }
-    return await User.findOne({ authenticationId: authentication._id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec();
+    return await User.findOne({ authenticationId: authentication._id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec();
   };
   findUser().then(user => callback(null, user), err => callback(err));
 }
@@ -286,7 +286,7 @@ exports.createUser = function (user, callback) {
       };
 
       User.create(newUser).then(async user => {
-        await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } } ]);
+        await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'idpId' } } ]);
         callback(null, user);
       }).catch(err => {
         Authentication.removeAuthenticationById(authentication._id, () => callback(err));
@@ -297,7 +297,7 @@ exports.createUser = function (user, callback) {
 
 exports.updateUser = function (user, callback) {
   user.save().then(async user => {
-    await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } } ]);
+    await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'idpId' } } ]);
     callback(null, user);
   }).catch(err => callback(err));
 };

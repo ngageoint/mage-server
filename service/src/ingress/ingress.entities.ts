@@ -68,11 +68,10 @@ export type UserIdentity = {
   // verified: boolean
   // enabled: boolean
   /**
-   * The identity provider account ID is the identifier of the account native to the owning identity provider.  This is
-   * only necessary if the identifier differs from the Mage account's username, especially if a Mage account has
-   * multiple bindings for different identity providers with different account identifiers.
+   * The identity provider account ID is the identifier of the account native to the owning identity provider, which is
+   * commonly, but not necessarily, the same as the Mage account's username.
    */
-  idpAccountId?: string
+  idpAccountId: string
   // TODO: unused for now
   // idpAccountAttrs?: Record<string, any>
 }

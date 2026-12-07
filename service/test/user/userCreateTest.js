@@ -162,7 +162,7 @@ describe('user create tests', function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -192,7 +192,7 @@ describe('user create tests', function () {
       .chain('populate', 'roleId')
       .chain('populate', {
         path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -228,7 +228,7 @@ describe('user create tests', function () {
 
     const localAccount = await localIdp.repo.readLocalAccount('test');
     expect(localAccount).to.exist;
-    sinon.assert.calledWithMatch(createAuthentication, { authenticationConfigurationId: mockUser.authentication.authenticationConfiguration._id, idpAccountId: localAccount.id });
+    sinon.assert.calledWithMatch(createAuthentication, { idpId: mockUser.authentication.authenticationConfiguration._id, idpAccountId: localAccount.id });
   });
 
   it('should create user and default admin approval to true', async function () {
@@ -242,7 +242,7 @@ describe('user create tests', function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -270,7 +270,7 @@ describe('user create tests', function () {
       .chain('populate', 'roleId')
       .chain('populate', {
         path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -317,7 +317,7 @@ describe('user create tests', function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -348,7 +348,7 @@ describe('user create tests', function () {
       .chain('populate', 'roleId')
       .chain('populate', {
         path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -430,7 +430,7 @@ describe('user create tests', function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -461,7 +461,7 @@ describe('user create tests', function () {
       .chain('populate', 'roleId')
       .chain('populate', {
         path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 

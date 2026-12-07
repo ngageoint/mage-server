@@ -43,8 +43,8 @@ describe('local idp migration', function() {
 
   async function findAccountForAuth(authId: ObjectId): Promise<Document | null> {
     const auth = await db.collection('authentications').findOne({ _id: authId })
-    expect(auth?.idpAccountId).to.be.a('string')
-    return await db.collection('local-idp.accounts').findOne({ _id: new ObjectId(auth?.idpAccountId as string) })
+    expect(auth?.id).to.be.a('string')
+    return await db.collection('local-idp.accounts').findOne({ _id: new ObjectId(auth?.id as string) })
   }
 
   it('has a migration id', function() {
@@ -95,8 +95,7 @@ describe('local idp migration', function() {
       })
       const auth = await db.collection('authentications').findOne({ _id: authId })
       expect(auth).to.not.have.any.keys('password', 'previousPasswords', 'security')
-      expect(auth).to.not.have.property('id')
-      expect(auth).to.include({ type: 'local', idpAccountId: account?._id.toHexString() })
+      expect(auth).to.include({ type: 'local', id: account?._id.toHexString() })
       const samlAuth = await db.collection('authentications').findOne({ _id: samlAuthId })
       expect(samlAuth).to.deep.equal({ _id: samlAuthId, type: 'saml', id: 'saml.user' })
     })
@@ -288,12 +287,12 @@ describe('local idp migration', function() {
         previousPasswords: [],
         security: { locked: false, lockedUntil: null, invalidLoginAttempts: 0, numberOfTimesLocked: 0 },
       })
-      const { authId } = await insertLocalUser('signup', { idpAccountId: accountId.toHexString() })
+      const { authId } = await insertLocalUser('signup', { id: accountId.toHexString() })
 
       await migrateDown()
 
       const auth = await db.collection('authentications').findOne({ _id: authId })
-      expect(auth).to.not.have.property('idpAccountId')
+      expect(auth).to.not.have.property('id')
       expect(auth).to.include({ password: 'current' })
       expect(auth?.previousPasswords).to.deep.equal([ 'current' ])
       expect(await db.collection('local-idp.accounts').countDocuments()).to.equal(0)

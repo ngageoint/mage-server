@@ -45,7 +45,7 @@ function configure(strategy) {
             active: false,
             roleId: role.id,
             authentication: {
-              id: profileId,
+              idpAccountId: profileId,
               authenticationConfiguration: {
                 name: strategy.name
               }
@@ -88,7 +88,7 @@ function configure(strategy) {
         return next();
       }
 
-      if (!user.authentication.authenticationConfigurationId) {
+      if (!user.authentication.idpId) {
         log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
         return next();
       }

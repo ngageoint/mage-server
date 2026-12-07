@@ -155,7 +155,7 @@ describe("user update tests", function () {
       authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -168,7 +168,7 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } })
+      .chain('populate', { path: 'authenticationId', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
@@ -203,7 +203,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -216,7 +216,7 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } })
+      .chain('populate', { path: 'authenticationId', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
@@ -253,7 +253,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -266,7 +266,7 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } })
+      .chain('populate', { path: 'authenticationId', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
@@ -404,7 +404,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
@@ -448,7 +448,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
@@ -482,7 +482,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
@@ -752,7 +752,7 @@ describe("user update tests", function () {
       authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     }
 
@@ -792,7 +792,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',

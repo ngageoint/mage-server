@@ -212,7 +212,7 @@ async function queryUsersAndDevicesThenPage(options, conditions) {
     delete conditions.registered;
   }
   const count = await User.Model.countDocuments(conditions);
-  return User.Model.find(conditions, "_id").populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(data => {
+  return User.Model.find(conditions, "_id").populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec().then(data => {
     const ids = [];
     for (let i = 0; i < data.length; i++) {
       const user = data[i];

@@ -51,7 +51,7 @@ const passwordRequirementsKeys = Object.freeze([
  *
  * Each local account has a new `_id`, and the username of the user that references the authentication document.  The
  * authentication document retains its own `_id` and remains as the binding between the user and the local identity
- * provider, with its `idpAccountId` referencing the local account `_id`.
+ * provider, with its `id` referencing the local account `_id`.
  *
  * | legacy authentication                    | local identity provider account                 |
  * | ---------------------------------------- | ----------------------------------------------- |
@@ -227,7 +227,7 @@ async function migrateAccounts(db, log) {
     await authsCollection.updateOne(
       { _id: legacyAuth._id },
       {
-        $set: { idpAccountId: accountId.toHexString() },
+        $set: { id: accountId.toHexString() },
         $unset: { password: '', previousPasswords: '', security: '' },
       }
     );
@@ -268,7 +268,7 @@ function nonNegativeIntegerOrZero(value) {
 
 /**
  * Restore the credentials and security status of local identity provider accounts to the local authentication
- * documents that reference them by `idpAccountId`, and delete those accounts.  Leave accounts that have no
+ * documents that reference them by `id`, and delete those accounts.  Leave accounts that have no
  * corresponding local authentication, such as accounts that local identity provider enrollment created.
  */
 async function revertAccounts(db, log) {
@@ -277,7 +277,7 @@ async function revertAccounts(db, log) {
   const accounts = accountsCollection.find({});
   let revertedCount = 0;
   for await (const account of accounts) {
-    const legacyAuth = await authsCollection.findOne({ type: 'local', idpAccountId: account._id.toHexString() });
+    const legacyAuth = await authsCollection.findOne({ type: 'local', id: account._id.toHexString() });
     if (!legacyAuth) {
       log(`leaving local account ${account._id} of user ${account.username} that has no corresponding local authentication`);
       continue;
@@ -291,7 +291,7 @@ async function revertAccounts(db, log) {
           previousPasswords: [ account.password, ...previousPasswords ],
           security: account.security || {},
         },
-        $unset: { idpAccountId: '' },
+        $unset: { id: '' },
       }
     );
     await accountsCollection.deleteOne({ _id: account._id });

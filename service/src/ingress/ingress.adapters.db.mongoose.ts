@@ -125,17 +125,20 @@ export class MongooseAuthenticationBindingRepository implements AuthenticationBi
     }
     const existingAuth = user.authenticationId ? await this.#authModel.findById(user.authenticationId) : null
     if (existingAuth) {
-      if (String(existingAuth.authenticationConfigurationId) !== idp.id) {
+      if (String(existingAuth.idpId) !== idp.id) {
         return new Error(`user ${userId} already has a binding to another identity provider`)
       }
       existingAuth.idpAccountId = idpAccountId
-      await existingAuth.save()
-      return bindingForAuthentication(userId, idp.id, existingAuth)
+      const saved = await existingAuth.save().catch(errorForDuplicateIdentity(idp, idpAccountId))
+      return saved instanceof Error ? saved : bindingForAuthentication(userId, idp.id, saved)
     }
     const auth = await this.#authModel.create({
       idpAccountId,
-      authenticationConfigurationId: idp.id,
-    })
+      idpId: idp.id,
+    }).catch(errorForDuplicateIdentity(idp, idpAccountId))
+    if (auth instanceof Error) {
+      return auth
+    }
     try {
       const linked = await this.#userModel.updateOne({ _id: user._id }, { authenticationId: auth._id })
       if (linked.matchedCount === 1) {
@@ -151,13 +154,26 @@ export class MongooseAuthenticationBindingRepository implements AuthenticationBi
   }
 }
 
+/**
+ * The unique index on the identity provider and account ID allows only one user to authenticate with an identity
+ * provider account.
+ */
+function errorForDuplicateIdentity(idp: Pick<IdentityProvider, 'id'>, idpAccountId: string): (err: any) => Error {
+  return err => {
+    if (err?.code === 11000) {
+      return new Error(`account ${idpAccountId} of identity provider ${idp.id} already has a binding to another user`)
+    }
+    throw err
+  }
+}
+
 function bindingForAuthentication(userId: UserId, idpId: IdentityProviderId, auth: InstanceType<LegacyAuthenticationModel>): AuthenticationBinding {
   const { createdAt, lastUpdated } = auth as unknown as { createdAt: Date, lastUpdated: Date }
   const identity: UserIdentity = {
     idpId,
     created: createdAt,
     updated: lastUpdated,
-    ...(auth.idpAccountId ? { idpAccountId: auth.idpAccountId } : {}),
+    idpAccountId: auth.idpAccountId,
   }
   return { userId, identities: new Map([ [ idpId, identity ] ]) }
 }

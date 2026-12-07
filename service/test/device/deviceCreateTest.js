@@ -108,7 +108,7 @@ describe("device create tests", function () {
     const auth = new AuthenticationModel.Model({
       _id: new mongoose.Types.ObjectId(),
       type: 'local',
-      authenticationConfigurationId: authConfig
+      idpId: authConfig
     });
 
     const user = new UserModel({
@@ -184,7 +184,7 @@ describe("device create tests", function () {
     const auth = new AuthenticationModel.Model({
       _id: new mongoose.Types.ObjectId(),
       type: 'local',
-      authenticationConfigurationId: authConfig
+      idpId: authConfig
     });
 
     const userId = new mongoose.Types.ObjectId();

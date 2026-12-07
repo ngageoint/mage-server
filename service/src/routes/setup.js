@@ -77,7 +77,7 @@ module.exports = function (app, security) {
         },
         function (done) {
           AuthenticationConfiguration.getConfiguration('local', 'local').then(config => {
-            req.user.authentication.authenticationConfigurationId = config._id;
+            req.user.authentication.idpId = config._id;
             done();
           }).catch(err => {
             done(err);

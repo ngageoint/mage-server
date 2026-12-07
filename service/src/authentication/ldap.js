@@ -161,7 +161,7 @@ function initialize(strategy) {
         active: false,
         roleId: role.id,
         authentication: {
-          id: username,
+          idpAccountId: username,
           authenticationConfiguration: { name: strategy.name }
         }
       };
@@ -192,7 +192,7 @@ function initialize(strategy) {
       return res.status(401).send('Your account has been disabled, please contact a MAGE administrator for assistance.');
     }
 
-    if (!user.authentication.authenticationConfigurationId) {
+    if (!user.authentication.idpId) {
       log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
       return res.status(401).send(strategy.title + ' authentication is not configured, please contact a MAGE administrator for assistance.');
     }

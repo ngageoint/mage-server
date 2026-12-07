@@ -261,7 +261,7 @@ describe('mongoose authentication binding repository', function() {
       const [ auth ] = auths
       expect(auth).not.to.have.property('type')
       expect(auth.idpAccountId).to.equal('account1')
-      expect(auth.authenticationConfigurationId.toHexString()).to.equal(localIdp.id)
+      expect(auth.idpId.toHexString()).to.equal(localIdp.id)
       expect(await authenticationIdOfUser(userId)).to.equal(auth._id.toHexString())
       expect(binding).to.deep.equal({
         userId,
@@ -271,13 +271,29 @@ describe('mongoose authentication binding repository', function() {
       })
     })
 
-    it('omits the identity provider account id when the identity has none', async function() {
+    it('returns an error and saves nothing when another user has a binding to the same account', async function() {
 
-      const binding = await repo.saveBindingIdentity(userId, oidcIdp, { created: now, updated: now })
+      await authModel.init()
+      const otherUserId = await createUser('patrick')
+      await repo.saveBindingIdentity(otherUserId, oidcIdp, { idpAccountId: 'shared', created: now, updated: now })
 
-      assert(!(binding instanceof Error))
-      expect(binding.identities.get(oidcIdp.id)).to.have.all.keys('idpId', 'created', 'updated')
-      expect(await authModel.findOne().lean()).not.to.have.property('idpAccountId')
+      const binding = await repo.saveBindingIdentity(userId, oidcIdp, { idpAccountId: 'shared', created: now, updated: now })
+
+      expect(binding).to.be.instanceOf(Error)
+      expect(await authModel.countDocuments()).to.equal(1)
+      expect(await authenticationIdOfUser(userId)).to.be.null
+    })
+
+    it('saves the same account id for different identity providers', async function() {
+
+      await authModel.init()
+      const otherUserId = await createUser('patrick')
+      await repo.saveBindingIdentity(otherUserId, oidcIdp, { idpAccountId: 'shared', created: now, updated: now })
+
+      const binding = await repo.saveBindingIdentity(userId, localIdp, { idpAccountId: 'shared', created: now, updated: now })
+
+      expect(binding).not.to.be.instanceOf(Error)
+      expect(await authModel.countDocuments()).to.equal(2)
     })
 
     it('does not change other users', async function() {
@@ -338,13 +354,13 @@ describe('mongoose authentication binding repository', function() {
       expect(await authModel.countDocuments()).to.equal(1)
       const auth = await authModel.findById(authId)
       expect(auth?.idpAccountId).to.equal('account1')
-      expect(String(auth?.authenticationConfigurationId)).to.equal(localIdp.id)
+      expect(String(auth?.idpId)).to.equal(localIdp.id)
     })
 
     it('returns an error when the authentication does not reference an identity provider', async function() {
 
       // as when an admin deleted the identity provider
-      await authModel.updateOne({ _id: authId }, { authenticationConfigurationId: null })
+      await authModel.updateOne({ _id: authId }, { idpId: null })
 
       const binding = await repo.saveBindingIdentity(userId, localIdp, { idpAccountId: 'account2', created: now, updated: now })
 
@@ -360,7 +376,7 @@ describe('mongoose authentication binding repository', function() {
 
       const missingId = new mongoose.Types.ObjectId().toHexString()
 
-      const binding = await repo.saveBindingIdentity(missingId, localIdp, { created: now, updated: now })
+      const binding = await repo.saveBindingIdentity(missingId, localIdp, { idpAccountId: 'account1', created: now, updated: now })
 
       expect(binding).to.be.instanceOf(Error)
       expect(await authModel.countDocuments()).to.equal(0)
@@ -371,7 +387,7 @@ describe('mongoose authentication binding repository', function() {
       const failure = new Error('update failed')
       sinon.stub(userModel, 'updateOne').rejects(failure)
 
-      const result = await repo.saveBindingIdentity(userId, localIdp, { created: now, updated: now }).catch(err => ({ thrown: err }))
+      const result = await repo.saveBindingIdentity(userId, localIdp, { idpAccountId: 'account1', created: now, updated: now }).catch(err => ({ thrown: err }))
 
       expect(result).to.deep.equal({ thrown: failure })
       expect(await authModel.countDocuments()).to.equal(0)
@@ -387,7 +403,7 @@ describe('mongoose authentication binding repository', function() {
         return auth
       }) as any)
 
-      const binding = await repo.saveBindingIdentity(userId, localIdp, { created: now, updated: now })
+      const binding = await repo.saveBindingIdentity(userId, localIdp, { idpAccountId: 'account1', created: now, updated: now })
 
       expect(create.calledOnce).to.be.true
       expect(binding).to.be.instanceOf(Error)

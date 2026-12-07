@@ -53,7 +53,7 @@ describe("device provision tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
