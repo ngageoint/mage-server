@@ -1,9 +1,9 @@
 import environment from './environment/env';
-import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository, LegacyAuthenticationConfigurationModel } from './ingress/ingress.adapters.db.mongoose'
+import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository, LegacyAuthenticationConfigurationModel, LegacyAuthenticationModel } from './ingress/ingress.adapters.db.mongoose'
 import { EnrollmentAppLayer, EnrollmentRoutes } from './ingress/ingress.enrollment.adapters.controllers.web'
 import { createEnrollLocalUserByProxyOperation } from './ingress/ingress.enrollment.app.impl'
 import { IdentityProviderRepository, AuthenticationBindingRepository } from './ingress/ingress.entities'
-import { AssignTeamMember, createEnrollmentService, AssignEventParticipant } from './ingress/ingress.services.impl'
+import { AssignTeamMember, createEnrollmentService, AssignEventParticipant, RemoveUser } from './ingress/ingress.services.impl'
 import {
   createLocalIdpModels,
   LocalIdpAccountModel,
@@ -150,6 +150,7 @@ import { EnvironmentServiceImpl } from './adapters/systemInfo/adapters.systemInf
 import { ApiVersion, SystemInfoAppLayer } from './app.api/systemInfo/app.api.systemInfo';
 import { CreateReadSystemInfo } from './app.impl/systemInfo/app.impl.systemInfo';
 import Settings from './models/setting';
+import Authentication from './models/authentication';
 import AuthenticationConfiguration from './models/authenticationconfiguration';
 import AuthenticationConfigurationTransformer from './transformers/authenticationconfiguration';
 import { SystemInfoRoutes } from './adapters/systemInfo/adapters.systemInfo.controllers.web';
@@ -430,6 +431,7 @@ type DatabaseLayer = {
   connectionFactoryForPlugin: (pluginId: string) => GetDbConnection
   ingress: {
     identityProvider: LegacyAuthenticationConfigurationModel
+    authentication: LegacyAuthenticationModel
   }
   localIdp: {
     securityPolicy: LocalIdpSecurityPolicyModel
@@ -596,7 +598,8 @@ async function initDatabase(): Promise<DatabaseLayer> {
     conn,
     connectionFactoryForPlugin: PluginConnectionFactory,
     ingress: {
-      identityProvider: AuthenticationConfiguration.Model
+      identityProvider: AuthenticationConfiguration.Model,
+      authentication: Authentication.Model
     },
     localIdp: createLocalIdpModels(conn),
     devices: {
@@ -798,7 +801,7 @@ async function initRepositories(
     },
     ingress: {
       idpRepo: new MongooseIdentityProviderRepository(models.ingress.identityProvider),
-      authBindingRepo: new MongooseAuthenticationBindingRepository()
+      authBindingRepo: new MongooseAuthenticationBindingRepository(models.ingress.authentication, models.users.user)
     },
     localIdpRepo: new MongooseLocalIdpRepository(models.localIdp.securityPolicy, models.localIdp.account),
     users: {
@@ -1041,6 +1044,8 @@ async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories, lo
         console.warn(`failed to assign user ${userId} to event ${eventId} - event team not found`)
         return false
       })
+  // deleting the document, as opposed to a query, runs the legacy middleware that also removes the user's references
+  const removeUser: RemoveUser = async (userId: UserId) => (await db.users.user.findById(userId))?.deleteOne()
   const userPermissions = new RoleBasedUsersPermissionService()
   const enrollmentService = createEnrollmentService(
     repos.users.userRepo,
@@ -1049,6 +1054,7 @@ async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories, lo
     repos.ingress.authBindingRepo,
     assignEventParticipant,
     assignTeamMember,
+    removeUser,
   )
   const enrollLocalUserByProxy = createEnrollLocalUserByProxyOperation(
     localIdpService,

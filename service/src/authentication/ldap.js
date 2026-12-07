@@ -123,7 +123,7 @@ function initialize(strategy) {
     let user;
     try {
       user = await new Promise((resolve, reject) => {
-        User.getUserByAuthenticationStrategy(strategy.name, username, (err, u) => {
+        User.getUserByAuthenticationStrategy(strategy, username, (err, u) => {
           if (err)
             reject(err);
           else
@@ -161,7 +161,6 @@ function initialize(strategy) {
         active: false,
         roleId: role.id,
         authentication: {
-          type: strategy.name,
           id: username,
           authenticationConfiguration: { name: strategy.name }
         }
@@ -194,8 +193,8 @@ function initialize(strategy) {
     }
 
     if (!user.authentication.authenticationConfigurationId) {
-      log.warn('Failed user login attempt: ' + user.authentication.type + ' is not configured');
-      return res.status(401).send(user.authentication.type + ' authentication is not configured, please contact a MAGE administrator for assistance.');
+      log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
+      return res.status(401).send(strategy.title + ' authentication is not configured, please contact a MAGE administrator for assistance.');
     }
 
     if (!user.authentication.authenticationConfiguration?.enabled) {

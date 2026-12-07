@@ -79,6 +79,10 @@ exports.getConfiguration = function (type, name) {
   return AuthenticationConfiguration.findOne({ type: type, name: name }).exec();
 };
 
+exports.getConfigurationByName = function (name) {
+  return AuthenticationConfiguration.findOne({ name }).exec();
+};
+
 exports.getConfigurationsByType = function (type) {
   return AuthenticationConfiguration.find({ type: type }).exec();
 };

@@ -15,7 +15,10 @@ export interface UserDocument {
   active: boolean
   enabled: boolean
   roleId: mongoose.Types.ObjectId
-  authenticationId: mongoose.Types.ObjectId
+  /**
+   * This is null until an authentication binding exists for the user.
+   */
+  authenticationId: mongoose.Types.ObjectId | null
   status?: string
   recentEventIds: number[]
   createdAt: Date

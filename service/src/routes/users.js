@@ -10,6 +10,7 @@ module.exports = function(app, security) {
     fs = require('fs-extra'),
     Role = require('../models/role'),
     Token = require('../models/token'),
+    Authentication = require('../models/authentication'),
     { createLocalAccountForUser } = require('../authentication/local'),
     api = require('../api'),
     access = require('../access'),
@@ -298,7 +299,6 @@ module.exports = function(app, security) {
           return new api.User().create({
             ...user,
             authentication: {
-              type: 'local',
               idpAccountId: localAccount.id,
               authenticationConfiguration: {
                 name: 'local'
@@ -428,7 +428,7 @@ module.exports = function(app, security) {
     '/api/users/myself/password',
     passport.authenticate('local', { session: false }),
     function(req, res, next) {
-      if (req.user.authentication.type !== 'local') {
+      if (Authentication.identityProviderTypeOf(req.user.authentication) !== 'local') {
         return res.sendStatus(404);
       }
 
@@ -601,7 +601,7 @@ module.exports = function(app, security) {
     function(req, res, next) {
       const user = req.userParam;
 
-      if (user.authentication.type !== 'local') {
+      if (Authentication.identityProviderTypeOf(user.authentication) !== 'local') {
         return res.sendStatus(404);
       }
 
@@ -640,7 +640,7 @@ module.exports = function(app, security) {
           deletedTime: new Date().toISOString()
         });
 
-        const isLocal = user.authentication && user.authentication.type === 'local';
+        const isLocal = Authentication.identityProviderTypeOf(user.authentication) === 'local';
         const deleteLocalAccount = isLocal ?
           security.authentication.localIdpService.deleteAccount(user.username) :
           Promise.resolve();

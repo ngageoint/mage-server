@@ -470,7 +470,8 @@ module.exports = function (app, security) {
       }).then(response => {
         // Attach any "dangling" authentications to the new config
         const config = response[0];
-        const authentications = response[1];
+        // do not take authentications from another config
+        const authentications = response[1].filter(x => !x.authenticationConfigurationId);
 
         const promises = [];
         promises.push(config);
@@ -502,30 +503,36 @@ module.exports = function (app, security) {
     function (req, res, next) {
 
       lock.acquire(enabledKey, async function (done) {
-        const config = await AuthenticationConfiguration.getById(req.params.id);
-        const allowed = await isAllowed(config, true);
-        if (!allowed) {
-          log.error('Cannot delete ' + config.name + ', since this would leave no enabled authentications');
+        try {
+          const config = await AuthenticationConfiguration.getById(req.params.id);
+          if (!config) {
+            done();
+            return res.sendStatus(404);
+          }
+          if (config.type === 'local') {
+            done();
+            return res.status(403).send('Removal of local authentication is not allowed');
+          }
+          const allowed = await isAllowed(config, true);
+          if (!allowed) {
+            log.error('Cannot delete ' + config.name + ', since this would leave no enabled authentications');
+            done();
+            return res.status(403).send('At least 1 authentication must be enabled');
+          }
+          const userCount = await Authentication.countAuthenticationsByAuthConfigId(config._id);
+          if (userCount > 0) {
+            log.warn(`Cannot delete ${config.name}, since ${userCount} users authenticate with it`);
+            done();
+            return res.status(409).send(`Cannot delete ${config.title || config.name} because ${userCount} ${userCount === 1 ? 'user authenticates' : 'users authenticate'} with it. Disable it instead.`);
+          }
+        }
+        catch (err) {
           done();
-          return res.status(403).send('At least 1 authentication must be enabled');
+          return next(err);
         }
 
-        Authentication.getAuthenticationsByAuthConfigId(req.params.id)
-          .then(authentications => {
-            //Set config to null for any attached authentications
-            const authUpdatePromises = [];
-            authentications.forEach(authentication => {
-              if (authentication.type === 'local') {
-                throw new Error('Removal of local authentication is not allowed');
-              }
-              authentication.authenticationConfigurationId = null;
-              authUpdatePromises.push(Authentication.updateAuthentication(authentication));
-            });
-            return Promise.all(authUpdatePromises);
-          }).then(() => {
-            //Remove config
-            return AuthenticationConfiguration.remove(req.params.id);
-          }).then(config => {
+        AuthenticationConfiguration.remove(req.params.id)
+          .then(config => {
             //Remove any secure properties
             const response = [];
             response.push(Promise.resolve(config));

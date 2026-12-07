@@ -217,14 +217,23 @@ exports.getUserByAuthenticationId = function (id, callback) {
   User.findOne({ authenticationId: id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
 }
 
+/**
+ * The strategy is an authentication configuration with `_id`, `type`, and `name`.  The result can be a user whose
+ * authentication does not reference any authentication configuration.  Callers must not sign in such a user, but finding
+ * the user prevents attempting to create another account for the same person.
+ */
 exports.getUserByAuthenticationStrategy = function (strategy, uid, callback) {
-  // Make sure we handle any orphaned authentication documents that may cause a login error
-  Authentication.getAuthenticationsByStrategy(strategy, uid).then(authentications => {
-    if (!authentications || !authentications.length) return callback(null, null);
-
-    const authenticationIds = authentications.map(authentication => authentication._id);
-    User.findOne({ authenticationId: { $in: authenticationIds } }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
-  }, err => callback(err));
+  const findUser = async () => {
+    // There is normally only one authentication, but previous versions could leave authentications that no user references
+    for (const authentication of await Authentication.getAuthenticationsByStrategy(strategy, uid)) {
+      const user = await User.findOne({ authenticationId: authentication._id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec();
+      if (user) {
+        return user;
+      }
+    }
+    return null;
+  };
+  findUser().then(user => callback(null, user), err => callback(err));
 }
 
 function createQueryConditions(filter) {

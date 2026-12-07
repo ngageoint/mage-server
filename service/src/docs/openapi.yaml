@@ -245,25 +245,40 @@ paths:
       tags: [ Authentication Configuration ]
       summary: Delete  an authentication configuration
       description: >
-        Delete the authentiction configuration document by `id`.
-        The client must have `UPDATE_AUTH_CONFIG` permission.
-      operationId: deleteAutheConfig
+        Delete the identity provider with the given `id`.
+        The client must have `UPDATE_AUTH_CONFIG` permission.  The server does
+        not delete an identity provider that still has authentication bindings
+        to user accounts.  Disable the identity provider instead to prevent
+        those users from accessing Mage.
+      operationId: deleteAuthConfig
       responses:
-        204:
-          description: Success - authentication configuration
+        200:
+          description: The deleted identity provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthenticationConfiguration'
+        403:
+          description: >
+            The identity provider is the local identity provider or the
+            only enabled identity provider.
+        404:
+          description: The identity provider does not exist.
+        409:
+          description: Users have authentication bindings to the identity provider.
   /api/authentication/configuration/count/{id}:
     parameters:
       - { $ref: '#/components/parameters/authenticationConfigurationIdInPath' }
     get:
       tags: [ Authentication Configuration ]
-      summary: Count the number of users for a given configuration
+      summary: Count the number of users for a given identity provider
       description: >
-        Count the number of users for a given configuration.
+        Count the number of users for a given identity provider.
         The client must have `READ_AUTH_CONFIG` permission.
       operationId: countUsersByAuthConfig
       responses:
         200:
-          description: The number of users created from the provided authentication.
+          description: The number of users that authenticate with the identity provider.
 
   /api/users:
     post:

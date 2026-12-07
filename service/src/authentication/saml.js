@@ -78,7 +78,7 @@ function configure(strategy) {
       return done('Failed to load user id from SAML profile');
     }
 
-    User.getUserByAuthenticationStrategy(strategy.type, uid, function (err, user) {
+    User.getUserByAuthenticationStrategy(strategy, uid, function (err, user) {
       if (err) return done(err);
 
       if (!user) {
@@ -93,7 +93,6 @@ function configure(strategy) {
             active: false,
             roleId: role.id,
             authentication: {
-              type: strategy.name,
               id: uid,
               authenticationConfiguration: {
                 name: strategy.name
@@ -111,6 +110,8 @@ function configure(strategy) {
         });
       } else if (!user.active) {
         return done(null, user, { message: "User is not approved, please contact your MAGE administrator to approve your account." });
+      } else if (!user.authentication.authenticationConfiguration) {
+        return done(null, user, { message: 'Authentication method is not configured, please contact a MAGE administrator for assistance.' });
       } else if (!user.authentication.authenticationConfiguration.enabled) {
         log.warn(user.authentication.authenticationConfiguration.title + " authentication is not enabled");
         return done(null, user, { message: 'Authentication method is not enabled, please contact a MAGE administrator for assistance.' });
@@ -136,7 +137,7 @@ function configure(strategy) {
       }
 
       if (!user.authentication.authenticationConfigurationId) {
-        log.warn('Failed user login attempt: ' + user.authentication.type + ' is not configured');
+        log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
         return next();
       }
 

@@ -90,10 +90,9 @@ User.prototype.getById = function (id, callback) {
 
 User.prototype.create = async function (user, options = {}) {
 
-  const authType = user.authentication.type;
   const authName = user.authentication.authenticationConfiguration.name;
 
-  const authenticationConfig = await AuthenticationConfiguration.getConfiguration(authType, authName);
+  const authenticationConfig = await AuthenticationConfiguration.getConfigurationByName(authName);
 
   delete user.authentication.authenticationConfiguration;
 
@@ -101,6 +100,7 @@ User.prototype.create = async function (user, options = {}) {
   let defaultEvents
   if (authenticationConfig) {
     user.authentication.authenticationConfigurationId = authenticationConfig._id;
+    user.authentication.type = authenticationConfig.type;
     const enrollmentPolicy = authenticationConfig.userEnrollmentPolicy || {};
     // require approval unless the policy explicitly does not
     user.active = user.active || enrollmentPolicy.accountApprovalRequired === false;
@@ -108,7 +108,7 @@ User.prototype.create = async function (user, options = {}) {
     defaultTeams = enrollmentPolicy.assignToTeams;
     defaultEvents = enrollmentPolicy.assignToEvents;
   } else {
-    throw new Error('No configuration defined for ' + user.authentication.type);
+    throw new Error('No configuration defined for ' + authName);
   }
 
   const newUser = await util.promisify(UserModel.createUser)(user);

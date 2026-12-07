@@ -2,6 +2,7 @@ const log = require('../logger').child({ component: 'authentication' })
   , LocalStrategy = require('passport-local').Strategy
   , TokenAssertion = require('./verification').TokenAssertion
   , User = require('../models/user')
+  , Authentication = require('../models/authentication')
   , userTransformer = require('../transformers/user')
   , AuthInit = require('./index')
   , { LocalIdpErrorCode } = require('../local-idp/local-idp.entities');
@@ -38,7 +39,7 @@ function configure() {
           return failedLogin('account disabled', 'Your account has been disabled, please contact a Mage administrator for assistance.');
         }
 
-        if (!user.authentication || user.authentication.type !== 'local') {
+        if (Authentication.identityProviderTypeOf(user.authentication) !== 'local') {
           return failedLogin('not a local account', 'You do not have a local account, please contact a Mage administrator for assistance.');
         }
 

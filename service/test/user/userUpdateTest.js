@@ -404,6 +404,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
+        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
@@ -447,6 +448,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
+        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
@@ -480,6 +482,7 @@ describe("user update tests", function () {
       authenticationId: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
+        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
@@ -749,6 +752,7 @@ describe("user update tests", function () {
       authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
+        authenticationConfigurationId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     }
 

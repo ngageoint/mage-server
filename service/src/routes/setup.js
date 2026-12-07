@@ -55,12 +55,7 @@ module.exports = function (app, security) {
       username: username,
       displayName: username,
       active: true,
-      authentication: {
-        type: 'local',
-        authenticationConfiguration: {
-          name: 'local'
-        }
-      }
+      authentication: {}
     };
     next();
   }
@@ -83,6 +78,7 @@ module.exports = function (app, security) {
         function (done) {
           AuthenticationConfiguration.getConfiguration('local', 'local').then(config => {
             req.user.authentication.authenticationConfigurationId = config._id;
+            req.user.authentication.type = config.type;
             done();
           }).catch(err => {
             done(err);

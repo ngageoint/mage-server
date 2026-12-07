@@ -403,6 +403,30 @@ describe('authentication configuration routes', function () {
       });
     });
 
+    it('attaches only authentications that have no configuration', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
+      const otherConfigId = new mongoose.Types.ObjectId();
+      const dangling = new Authentication.Model({ type: 'local', id: 'dangling', authenticationConfigurationId: null });
+      const attached = new Authentication.Model({ type: 'local', id: 'attached', authenticationConfigurationId: otherConfigId });
+      sinon.stub(Authentication, 'getAuthenticationsByType').resolves([ dangling, attached ]);
+      const updateAuthentication = sinon.stub(Authentication, 'updateAuthentication').callsFake(x => Promise.resolve(x));
+      const create = stubCreate();
+
+      await request(app)
+        .post('/api/authentication/configuration/')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .send(postBody)
+        .expect(200);
+
+      const created = await create.firstCall.returnValue;
+      sinon.assert.calledOnceWithExactly(updateAuthentication, dangling);
+      expect(String(dangling.authenticationConfigurationId)).to.equal(created.id);
+      expect(String(attached.authenticationConfigurationId)).to.equal(otherConfigId.toHexString());
+    });
+
     it('fails when the default role does not exist', async function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
@@ -469,7 +493,7 @@ describe('authentication configuration routes', function () {
       configs.push(deleted, newConfig({ name: 'local', type: 'local', settings: {} }));
       sinon.stub(AuthenticationConfiguration, 'getById').resolves(deleted);
       sinon.stub(AuthenticationConfiguration, 'remove').resolves(deleted);
-      sinon.stub(Authentication, 'getAuthenticationsByAuthConfigId').resolves([]);
+      sinon.stub(Authentication, 'countAuthenticationsByAuthConfigId').withArgs(deleted._id).resolves(0);
 
       const res = await request(app)
         .delete(`/api/authentication/configuration/${deleted._id}`)
@@ -484,6 +508,62 @@ describe('authentication configuration routes', function () {
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 1 ],
       });
+    });
+
+    function deleteConfig(id) {
+      return request(app)
+        .delete(`/api/authentication/configuration/${id}`)
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345');
+    }
+
+    it('refuses to delete a configuration that users authenticate with', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      const google = newConfig({ name: 'google', title: 'Google', type: 'openidconnect', settings: {} });
+      configs.push(google, newConfig({ name: 'local', type: 'local', settings: {} }));
+      sinon.stub(AuthenticationConfiguration, 'getById').resolves(google);
+      sinon.stub(Authentication, 'countAuthenticationsByAuthConfigId').withArgs(google._id).resolves(2);
+      const remove = sinon.stub(AuthenticationConfiguration, 'remove');
+      const updateAuthentication = sinon.stub(Authentication, 'updateAuthentication');
+
+      const res = await deleteConfig(google._id).expect(409);
+
+      expect(res.text).to.equal('Cannot delete Google because 2 users authenticate with it. Disable it instead.');
+      sinon.assert.notCalled(remove);
+      sinon.assert.notCalled(updateAuthentication);
+    });
+
+    it('refuses to delete the local configuration', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      const local = newConfig({ name: 'local', type: 'local', settings: {} });
+      configs.push(local, newConfig({ name: 'google', type: 'openidconnect', settings: {} }));
+      sinon.stub(AuthenticationConfiguration, 'getById').resolves(local);
+      const remove = sinon.stub(AuthenticationConfiguration, 'remove');
+
+      await deleteConfig(local._id).expect(403);
+
+      sinon.assert.notCalled(remove);
+    });
+
+    it('responds 404 when the configuration does not exist', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      sinon.stub(AuthenticationConfiguration, 'getById').resolves(null);
+
+      await deleteConfig(new mongoose.Types.ObjectId()).expect(404);
+    });
+
+    it('allows another request after a failure', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      sinon.stub(AuthenticationConfiguration, 'getById')
+        .onFirstCall().rejects(new Error('database error'))
+        .onSecondCall().resolves(null);
+
+      await deleteConfig(new mongoose.Types.ObjectId()).expect(500);
+      await deleteConfig(new mongoose.Types.ObjectId()).expect(404);
     });
   });
 });
