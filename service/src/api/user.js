@@ -100,7 +100,6 @@ User.prototype.create = async function (user, options = {}) {
   let defaultEvents
   if (authenticationConfig) {
     user.authentication.authenticationConfigurationId = authenticationConfig._id;
-    user.authentication.type = authenticationConfig.type;
     const enrollmentPolicy = authenticationConfig.userEnrollmentPolicy || {};
     // require approval unless the policy explicitly does not
     user.active = user.active || enrollmentPolicy.accountApprovalRequired === false;

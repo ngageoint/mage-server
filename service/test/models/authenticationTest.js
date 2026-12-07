@@ -13,7 +13,7 @@ describe("authentication model", function () {
 
   describe('local auth model', function () {
 
-    it('validates local auth model without credentials', async function () {
+    it('does not store a type, which the identity provider stores', function () {
 
       const authentication = new Authentication.Model({
         type: 'local',
@@ -21,21 +21,12 @@ describe("authentication model", function () {
         authenticationConfigurationId: new mongoose.Types.ObjectId()
       });
 
-      await authentication.validate();
-      authentication.type = null;
-
-      try {
-        await authentication.validate();
-        expect.fail('Expected validation to fail when type is null');
-      } catch (err) {
-        expect(err).to.be.instanceOf(mongoose.Error.ValidationError);
-      }
+      expect(authentication.toObject()).to.not.have.property('type');
     });
 
     it('does not store credentials, which the local identity provider stores', function () {
 
       const authentication = new Authentication.Model({
-        type: 'local',
         password: 'password now',
         previousPasswords: ['password before'],
         security: { locked: true },

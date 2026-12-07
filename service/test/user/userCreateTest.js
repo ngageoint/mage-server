@@ -228,7 +228,7 @@ describe('user create tests', function () {
 
     const localAccount = await localIdp.repo.readLocalAccount('test');
     expect(localAccount).to.exist;
-    sinon.assert.calledWithMatch(createAuthentication, { type: 'local', idpAccountId: localAccount.id });
+    sinon.assert.calledWithMatch(createAuthentication, { authenticationConfigurationId: mockUser.authentication.authenticationConfiguration._id, idpAccountId: localAccount.id });
   });
 
   it('should create user and default admin approval to true', async function () {

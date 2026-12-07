@@ -259,7 +259,7 @@ describe('mongoose authentication binding repository', function() {
       const auths = await authModel.find().lean<any[]>()
       expect(auths).to.have.length(1)
       const [ auth ] = auths
-      expect(auth.type).to.equal('local')
+      expect(auth).not.to.have.property('type')
       expect(auth.idpAccountId).to.equal('account1')
       expect(auth.authenticationConfigurationId.toHexString()).to.equal(localIdp.id)
       expect(await authenticationIdOfUser(userId)).to.equal(auth._id.toHexString())
@@ -306,23 +306,6 @@ describe('mongoose authentication binding repository', function() {
       expect(String(auth._id)).not.to.equal(missingAuthId.toHexString())
       expect(await authenticationIdOfUser(userId)).to.equal(String(auth._id))
     })
-
-    const legacyTypes: [ AuthenticationProtocolId, string ][] = [
-      [ AuthenticationProtocolId.Local, 'local' ],
-      [ AuthenticationProtocolId.LDAP, 'ldap' ],
-      [ AuthenticationProtocolId.OAuth, 'oauth' ],
-      [ AuthenticationProtocolId.OIDC, 'openidconnect' ],
-      [ AuthenticationProtocolId.SAML, 'saml' ],
-    ]
-    for (const [ protocol, legacyType ] of legacyTypes) {
-
-      it(`saves legacy type ${legacyType} for protocol ${protocol}`, async function() {
-
-        await repo.saveBindingIdentity(userId, { id: oidcIdp.id, protocol }, { created: now, updated: now })
-
-        expect((await authModel.findOne())?.type).to.equal(legacyType)
-      })
-    }
   })
 
   describe('saving a binding for a user that already has one', function() {

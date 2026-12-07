@@ -54,14 +54,6 @@ const protocolForLegacyType: Record<string, AuthenticationProtocolId> = {
   saml: AuthenticationProtocolId.SAML,
 }
 
-const legacyTypeForProtocol: Record<AuthenticationProtocolId, string> = {
-  [AuthenticationProtocolId.Local]: 'local',
-  [AuthenticationProtocolId.LDAP]: 'ldap',
-  [AuthenticationProtocolId.OAuth]: 'oauth',
-  [AuthenticationProtocolId.OIDC]: 'openidconnect',
-  [AuthenticationProtocolId.SAML]: 'saml',
-}
-
 export class MongooseIdentityProviderRepository implements IdentityProviderRepository {
 
   readonly #model: LegacyAuthenticationConfigurationModel
@@ -125,7 +117,7 @@ export class MongooseAuthenticationBindingRepository implements AuthenticationBi
     this.#userModel = userModel
   }
 
-  async saveBindingIdentity(userId: UserId, idp: Pick<IdentityProvider, 'id' | 'protocol'>, identity: Omit<UserIdentity, 'idpId'>): Promise<AuthenticationBinding | Error> {
+  async saveBindingIdentity(userId: UserId, idp: Pick<IdentityProvider, 'id'>, identity: Omit<UserIdentity, 'idpId'>): Promise<AuthenticationBinding | Error> {
     const { idpAccountId } = identity
     const user = await this.#userModel.findById(userId)
     if (!user) {
@@ -141,7 +133,6 @@ export class MongooseAuthenticationBindingRepository implements AuthenticationBi
       return bindingForAuthentication(userId, idp.id, existingAuth)
     }
     const auth = await this.#authModel.create({
-      type: legacyTypeForProtocol[idp.protocol],
       idpAccountId,
       authenticationConfigurationId: idp.id,
     })

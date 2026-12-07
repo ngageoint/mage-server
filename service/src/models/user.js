@@ -218,20 +218,15 @@ exports.getUserByAuthenticationId = function (id, callback) {
 }
 
 /**
- * The strategy is an authentication configuration with `_id`, `type`, and `name`.  The result can be a user whose
- * authentication does not reference any authentication configuration.  Callers must not sign in such a user, but finding
- * the user prevents attempting to create another account for the same person.
+ * The strategy is an authentication configuration.
  */
 exports.getUserByAuthenticationStrategy = function (strategy, uid, callback) {
   const findUser = async () => {
-    // There is normally only one authentication, but previous versions could leave authentications that no user references
-    for (const authentication of await Authentication.getAuthenticationsByStrategy(strategy, uid)) {
-      const user = await User.findOne({ authenticationId: authentication._id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec();
-      if (user) {
-        return user;
-      }
+    const authentication = await Authentication.getAuthenticationByStrategy(strategy, uid);
+    if (!authentication) {
+      return null;
     }
-    return null;
+    return await User.findOne({ authenticationId: authentication._id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec();
   };
   findUser().then(user => callback(null, user), err => callback(err));
 }

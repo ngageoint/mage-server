@@ -455,33 +455,6 @@ module.exports = function (app, security) {
         }
         return Promise.all(response);
       }).then(response => {
-        // Read any authentications that could be attached to this config
-        // For example:
-        // 1. authentications attached to saml
-        // 2. saml removed
-        // 3. Authentications attached to saml no longer have a config
-        // 3. saml recreated
-        // 4. Authentications are then atteched to this new config
-        const config = response[0];
-        const promises = [];
-        promises.push(Promise.resolve(config))
-        promises.push(Authentication.getAuthenticationsByType(config.name));
-        return Promise.all(promises);
-      }).then(response => {
-        // Attach any "dangling" authentications to the new config
-        const config = response[0];
-        // do not take authentications from another config
-        const authentications = response[1].filter(x => !x.authenticationConfigurationId);
-
-        const promises = [];
-        promises.push(config);
-
-        authentications.forEach(authentication => {
-          authentication.authenticationConfigurationId = config._id;
-          promises.push(Authentication.updateAuthentication(authentication));
-        });
-        return Promise.all(promises);
-      }).then(response => {
         // Append secure data to config for the purposes of configuring passport
         const config = response[0];
         return SecurePropertyAppender.appendToConfig(config);

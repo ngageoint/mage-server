@@ -6,7 +6,6 @@ const Schema = mongoose.Schema;
 
 const AuthenticationSchema = new Schema(
   {
-    type: { type: String, required: true },
     id: { type: String, required: false },
     /**
      * The identifier of the account native to the identity provider, which corresponds to `idpAccountId` of the
@@ -25,13 +24,16 @@ const AuthenticationSchema = new Schema(
   }
 );
 
+// the migration 036-remove-authentication-type creates this index, because the app disables automatic indexing
+AuthenticationSchema.index({ authenticationConfigurationId: 1, id: 1 });
+
 function DbAuthenticationToObject(authIn, authOut, options) {
   delete authOut._id
   authOut.id = authIn._id
   if (authIn.populated('authenticationConfigurationId') && authIn.authenticationConfigurationId) {
     delete authOut.authenticationConfigurationId;
     authOut.authenticationConfiguration = authIn.authenticationConfigurationId.toObject(options);
-    // clients still read the type from the authentication, but the stored type is inconsistent across protocols
+    // clients read the type from the authentication
     authOut.type = authIn.authenticationConfigurationId.type;
   }
   return authOut;
@@ -46,32 +48,18 @@ exports.Model = Authentication;
 
 /**
  * Return the type of the identity provider the given authentication references, e.g., `local`, or null if the
- * authentication does not reference an identity provider.  The authentication configuration must be populated.  Do not
- * read the `type` the authentication document stores, because that is the provider type for some protocols and the
- * provider name for others.
+ * authentication does not reference an identity provider.  The authentication configuration must be populated.
  */
 exports.identityProviderTypeOf = function (authentication) {
   return authentication && authentication.authenticationConfiguration ? authentication.authenticationConfiguration.type : null;
 };
 
 /**
- * Find the authentications for the given account ID, native to the identity provider, that reference the given
- * authentication configuration, followed by those that do not reference any configuration, such as after an admin
- * deleted it.  Only the `type` remains to associate the latter with a configuration, and depending on the protocol, that
- * is either the type or the name of the configuration.
+ * Find the authentication for the given account ID, native to the identity provider, that references the given
+ * authentication configuration.
  */
-exports.getAuthenticationsByStrategy = function (strategy, uid) {
-  return Authentication.find({
-    id: uid,
-    $or: [
-      { authenticationConfigurationId: strategy._id },
-      { authenticationConfigurationId: null, type: { $in: [ strategy.type, strategy.name ] } }
-    ]
-  }).sort({ authenticationConfigurationId: -1 }).exec();
-};
-
-exports.getAuthenticationsByType = function (type) {
-  return Authentication.find({ type: type }).exec();
+exports.getAuthenticationByStrategy = function (strategy, uid) {
+  return Authentication.findOne({ id: uid, authenticationConfigurationId: strategy._id }).exec();
 };
 
 exports.countAuthenticationsByAuthConfigId = function (authConfigId) {
@@ -87,7 +75,6 @@ exports.createAuthentication = function (authentication) {
   const document = {
     id: authentication.id,
     idpAccountId: authentication.idpAccountId,
-    type: authentication.type,
     authenticationConfigurationId: authentication.authenticationConfigurationId,
   }
   return Authentication.create(document);

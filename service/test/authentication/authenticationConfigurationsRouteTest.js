@@ -374,7 +374,6 @@ describe('authentication configuration routes', function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
       sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
-      sinon.stub(Authentication, 'getAuthenticationsByType').resolves([]);
       const create = stubCreate();
 
       const res = await request(app)
@@ -403,35 +402,10 @@ describe('authentication configuration routes', function () {
       });
     });
 
-    it('attaches only authentications that have no configuration', async function () {
-
-      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
-      sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
-      const otherConfigId = new mongoose.Types.ObjectId();
-      const dangling = new Authentication.Model({ type: 'local', id: 'dangling', authenticationConfigurationId: null });
-      const attached = new Authentication.Model({ type: 'local', id: 'attached', authenticationConfigurationId: otherConfigId });
-      sinon.stub(Authentication, 'getAuthenticationsByType').resolves([ dangling, attached ]);
-      const updateAuthentication = sinon.stub(Authentication, 'updateAuthentication').callsFake(x => Promise.resolve(x));
-      const create = stubCreate();
-
-      await request(app)
-        .post('/api/authentication/configuration/')
-        .set('Accept', 'application/json')
-        .set('Authorization', 'Bearer 12345')
-        .send(postBody)
-        .expect(200);
-
-      const created = await create.firstCall.returnValue;
-      sinon.assert.calledOnceWithExactly(updateAuthentication, dangling);
-      expect(String(dangling.authenticationConfigurationId)).to.equal(created.id);
-      expect(String(attached.authenticationConfigurationId)).to.equal(otherConfigId.toHexString());
-    });
-
     it('fails when the default role does not exist', async function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
       sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, null);
-      sinon.stub(Authentication, 'getAuthenticationsByType').resolves([]);
       const create = stubCreate();
 
       await request(app)
@@ -448,7 +422,6 @@ describe('authentication configuration routes', function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
       sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
-      sinon.stub(Authentication, 'getAuthenticationsByType').resolves([]);
       const create = stubCreate();
 
       await request(app)
