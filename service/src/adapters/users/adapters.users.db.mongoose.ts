@@ -42,7 +42,6 @@ function entityForDocument(doc: UserDocument): User {
     avatar: avatarEntityForDocument(doc.avatar),
     phones: doc.phones.map(phoneEntityForDocument),
     roleId: idString(doc.roleId),
-    authenticationId: doc.authenticationId ? idString(doc.authenticationId) : null
   }
 }
 

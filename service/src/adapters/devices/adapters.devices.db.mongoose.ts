@@ -41,7 +41,6 @@ export class MongooseDeviceRepository extends BaseMongooseRepository<DeviceDocum
               ...userJson,
               id: userId,
               roleId: userJson.role ? userJson.role.id : userJson.roleId,
-              authenticationId: userJson.authentication ? userJson.authentication.id : userJson.authenticationId
             }
           }
           else {

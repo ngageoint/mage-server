@@ -217,7 +217,6 @@ describe('MongooseRecentUserLocationsRepository', function() {
         username: 'populateuser',
         displayName: 'Populate User',
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId(),
         active: true,
         enabled: true,
       })
@@ -242,7 +241,6 @@ describe('MongooseRecentUserLocationsRepository', function() {
         displayName: 'Icon User',
         icon: { type: 'upload', text: '', color: '', relativePath: 'icons/iconuser.png' },
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId(),
         active: true,
         enabled: true,
       })
@@ -264,7 +262,6 @@ describe('MongooseRecentUserLocationsRepository', function() {
         displayName: 'Icon Plain User',
         icon: { type: 'upload', text: '', color: '', relativePath: 'icons/plain.png' },
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId(),
         active: true,
         enabled: true,
       })
@@ -284,7 +281,6 @@ describe('MongooseRecentUserLocationsRepository', function() {
         displayName: 'No Icon User',
         icon: { type: 'none', text: '', color: '' },
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId(),
         active: true,
         enabled: true,
       })
@@ -303,7 +299,6 @@ describe('MongooseRecentUserLocationsRepository', function() {
         username: 'nopopulateuser',
         displayName: 'No Populate User',
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId(),
         active: true,
         enabled: true,
       })

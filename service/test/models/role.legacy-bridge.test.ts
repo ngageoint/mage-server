@@ -122,7 +122,6 @@ describe('User.removeRoleFromUsers', function() {
       displayName: 'Remove Role Test',
       active: true,
       roleId,
-      authenticationId: new mongoose.Types.ObjectId()
     })
 
     await new Promise<void>((resolve, reject) => {
@@ -143,7 +142,6 @@ describe('User.removeRoleFromUsers', function() {
       displayName: 'Remove Role Test',
       active: true,
       roleId: otherRoleId,
-      authenticationId: new mongoose.Types.ObjectId()
     })
 
     await new Promise<void>((resolve, reject) => {

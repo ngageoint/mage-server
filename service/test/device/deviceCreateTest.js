@@ -61,7 +61,6 @@ describe("device create tests", function () {
       .expects('getUserById').withArgs(userId.toHexString())
       .resolves({
         _id: userId,
-        authenticationId: new mongoose.Types.ObjectId()
       });
 
     const reqDevice = {
@@ -117,7 +116,7 @@ describe("device create tests", function () {
       displayName: 'Unregistered Device Test',
       roleId: new mongoose.Types.ObjectId(),
       active: true,
-      authenticationId: auth
+      authentication: auth
     });
 
     const reqDevice = {
@@ -194,7 +193,7 @@ describe("device create tests", function () {
       displayName: 'test',
       active: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: auth
+      authentication: auth
     });
 
     sinon.mock(AuthenticationConfigurationModel)

@@ -159,7 +159,7 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
         idpId: new AuthenticationConfiguration.Model({
@@ -191,7 +191,7 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
+        path: 'authentication',
         populate: { path: 'idpId' }
       })
       .resolves(mockUser);
@@ -239,7 +239,7 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
         idpId: new AuthenticationConfiguration.Model({
@@ -269,7 +269,7 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
+        path: 'authentication',
         populate: { path: 'idpId' }
       })
       .resolves(mockUser);
@@ -314,7 +314,7 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
         idpId: new AuthenticationConfiguration.Model({
@@ -347,7 +347,7 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
+        path: 'authentication',
         populate: { path: 'idpId' }
       })
       .resolves(mockUser);
@@ -427,7 +427,7 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
         idpId: new AuthenticationConfiguration.Model({
@@ -460,7 +460,7 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
+        path: 'authentication',
         populate: { path: 'idpId' }
       })
       .resolves(mockUser);

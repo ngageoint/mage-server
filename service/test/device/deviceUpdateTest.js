@@ -40,7 +40,6 @@ describe("device update tests", function () {
       .expects('getUserById').withArgs(userId)
       .resolves({
         _id: userId,
-        authenticationId: new mongoose.Types.ObjectId()
       });
   });
 

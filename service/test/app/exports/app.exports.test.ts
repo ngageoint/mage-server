@@ -666,7 +666,6 @@ describe('export use case interactions', function() {
       const user: UserJson = {
         id: new mongoose.Types.ObjectId(),
         roleId: '',
-        authenticationId: '',
         username: '',
         displayName: '',
         email: '',
@@ -729,7 +728,6 @@ describe('export use case interactions', function() {
       const user: UserJson = {
         id: new mongoose.Types.ObjectId(),
         roleId: '',
-        authenticationId: '',
         username: '',
         displayName: '',
         email: '',

@@ -48,7 +48,6 @@ describe('enrollment web controller', function() {
         active: true,
         enabled: true,
         roleId: 'cashier',
-        authenticationId: 'auth1',
         createdAt: now,
         lastUpdated: now,
       },
@@ -97,7 +96,6 @@ describe('enrollment web controller', function() {
       lastUpdated: now.toISOString(),
       role: { id: 'cashier', name: 'Cashier', permissions: [] },
       authentication: {
-        id: 'auth1',
         type: 'local',
         security: {
           locked: false,

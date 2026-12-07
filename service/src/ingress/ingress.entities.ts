@@ -119,7 +119,6 @@ export function createEnrollmentCandidateUser(idpAccount: IdentityProviderAccoun
     active: !policy.accountApprovalRequired,
     roleId: policy.assignRole,
     enabled: true,
-    authenticationId: null,
   }
 }
 

@@ -41,7 +41,6 @@ const mockUserWithRole = ({
     id: 'mockRoleId',
     permissions: [SystemInfoPermission.READ_SYSTEM_INFO] // Given the role the necessary permission.
   },
-  authenticationId: 'mockAuthId',
   recentEventIds: [],
   createdAt: new Date(),
   lastUpdated: new Date()
@@ -60,7 +59,6 @@ const mockUserWithoutPermission = ({
     id: 'mockNoPermissionRoleId',
     permissions: [] // No permissions.
   },
-  authenticationId: 'mockAuthId2',
   recentEventIds: [],
   createdAt: new Date(),
   lastUpdated: new Date()

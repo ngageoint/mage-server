@@ -124,7 +124,6 @@ describe('user enrollment', function() {
         avatar: null,
         icon: null,
         roleId: 'guest',
-        authenticationId: null,
         createdAt: new Date(now),
         lastUpdated: new Date(now),
       })

@@ -154,7 +154,7 @@ describe("user update tests", function () {
       roleId: new mongoose.Types.ObjectId(),
       authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId,
         idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
@@ -168,7 +168,7 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'idpId' } })
+      .chain('populate', { path: 'authentication', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
@@ -200,9 +200,9 @@ describe("user update tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId,
         idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
@@ -216,7 +216,7 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'idpId' } })
+      .chain('populate', { path: 'authentication', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
@@ -250,9 +250,9 @@ describe("user update tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId,
         idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
@@ -266,7 +266,7 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'idpId' } })
+      .chain('populate', { path: 'authentication', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
@@ -304,13 +304,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(mockUser)
@@ -355,13 +354,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -401,9 +399,9 @@ describe("user update tests", function () {
       displayName: 'test',
       active: true,
       enabled: true,
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId: id,
         idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
@@ -411,7 +409,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const removeTokens = sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
@@ -445,9 +443,9 @@ describe("user update tests", function () {
       displayName: 'test',
       active: true,
       enabled: true,
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId: id,
         idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
@@ -455,7 +453,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)
@@ -479,9 +477,9 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId: id,
         idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
@@ -489,7 +487,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -518,19 +516,18 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     mockUser.authentication = {
-      _id: mockUser.authenticationId,
-      type: 'local',
-      security: {}
+      _id: new mongoose.Types.ObjectId(),
+      userId: id,
+      idpId: new mongoose.Types.ObjectId(),
     }
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -570,13 +567,12 @@ describe("user update tests", function () {
       _id: id,
       username: 'test',
       displayName: 'test',
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -604,13 +600,12 @@ describe("user update tests", function () {
       _id: id,
       username: 'test',
       displayName: 'test',
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -641,7 +636,6 @@ describe("user update tests", function () {
       active: false,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     // mock variable used by mongoose to determine if this is a create or update
@@ -654,7 +648,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserModel.collection)
@@ -696,7 +690,6 @@ describe("user update tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     // mock variable used by mongoose to determine if this is a create or update
@@ -709,7 +702,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserModel.collection)
@@ -759,7 +752,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)
@@ -789,9 +782,9 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new Authentication.Model({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
+        userId: id,
         idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
@@ -804,7 +797,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     localIdp.service.createAccount({ username: 'test', password: 'password' }).then(() => {
@@ -980,13 +973,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const mockEvent = {
@@ -1024,7 +1016,6 @@ describe("user update tests", function () {
       displayName: 'test',
       active: true,
       recentEventIds: [5, 4, 3, 2, 1],
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     const token = {
@@ -1048,7 +1039,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const eventAcl = {};
@@ -1090,13 +1081,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const eventAcl = {};
@@ -1138,13 +1128,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById')
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const mockEvent1 = {
@@ -1190,13 +1179,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const mockEvent = new EventModel({

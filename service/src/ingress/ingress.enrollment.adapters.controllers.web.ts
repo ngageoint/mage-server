@@ -56,7 +56,6 @@ function legacyUserJsonForEnrollment({ account, authentication, authorization }:
     lastUpdated: account.lastUpdated,
     role: authorization.role,
     authentication: {
-      id: account.authenticationId,
       type: idp.protocol,
       ...(local ? {
         security: {

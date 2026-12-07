@@ -15,10 +15,6 @@ export interface UserDocument {
   active: boolean
   enabled: boolean
   roleId: mongoose.Types.ObjectId
-  /**
-   * This is null until an authentication binding exists for the user.
-   */
-  authenticationId: mongoose.Types.ObjectId | null
   status?: string
   recentEventIds: number[]
   createdAt: Date
@@ -27,14 +23,14 @@ export interface UserDocument {
 
 
 // TODO: this probably needs an update now with new authentication changes
-export type UserJson = Omit<UserDocument, '_id' | 'avatar' | 'roleId' | 'authenticationId'>
+export type UserJson = Omit<UserDocument, '_id' | 'avatar' | 'roleId'>
   & {
     id: mongoose.Types.ObjectId,
     icon: Omit<UserIcon, 'relativePath'>,
     avatarUrl?: string,
   }
   & (RolePopulated | RoleReferenced)
-  & (AuthenticationPopulated | AuthenticationReferenced)
+  & AuthenticationPopulated
 
 export declare const Model: mongoose.Model<UserDocument>
 export type UserModelInstance = mongoose.HydratedDocument<UserDocument>
@@ -53,14 +49,11 @@ type RolePopulated = {
   role: RoleJson
 }
 
+/**
+ * The authentication is present only if the user document populated the authentication and the authentication exists.
+ */
 type AuthenticationPopulated = {
-  authenticationId?: never,
-  authentication: Authentication
-}
-
-type AuthenticationReferenced = {
-  authenticationId: string,
-  authentication?: never
+  authentication?: Authentication
 }
 
 

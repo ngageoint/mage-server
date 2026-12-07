@@ -39,16 +39,9 @@ export interface User {
    */
   status?: string | null | undefined
   roleId: string
-  /**
-   * TODO: Invert this relationship key to keep the user account entity clean and
-   * separate from the authentication/identity provider protocol.  That will also
-   * allow the potential for multiple identity providers to map to one Mage account,
-   * and facilitate migrating accounts from one identity provider to another.
-   */
-  authenticationId: string | null
 }
 
-export type UserExpanded = Omit<User, 'roleId' | 'authenticationId'>
+export type UserExpanded = Omit<User, 'roleId'>
   & {
     role: Role
     authentication: Authentication | null
@@ -128,7 +121,6 @@ export class UserAccountSeed implements Readonly<UserAccountSeedSpec> {
   get icon(): UserIcon | null | undefined { return this.#seed.icon }
   get avatar(): Avatar | null | undefined { return this.#seed.avatar }
   get roleId(): string { return this.#seed.roleId }
-  get authenticationId(): string | null { return this.#seed.authenticationId }
 
   #seed: UserAccountSeedSpec
 
@@ -139,7 +131,6 @@ export class UserAccountSeed implements Readonly<UserAccountSeedSpec> {
       username: spec.username.toLowerCase(),
       displayName: spec.displayName,
       roleId: spec.roleId,
-      authenticationId: spec.authenticationId,
       active: spec.active,
       enabled: spec.enabled,
       email: spec.email,
@@ -160,7 +151,6 @@ export class UserAccountSeed implements Readonly<UserAccountSeedSpec> {
       ...(this.avatar ? { avatar: { ...this.avatar } }: {}),
       ...(this.icon ? { icon: copyIcon(this.icon) } : {}),
       roleId: this.roleId,
-      authenticationId: this.authenticationId,
     }
   }
 }

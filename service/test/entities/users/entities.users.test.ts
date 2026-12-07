@@ -21,7 +21,6 @@ describe('user entities', function() {
           icon: { type: UserIconType.None },
           avatar: { size: 1000, contentType: 'image/png', relativePath: 'third cousin' },
           roleId: 'deity',
-          authenticationId: '1234',
           junk: new Date(),
         }
         const seed = UserAccountSeed.prepare(spec)
@@ -36,7 +35,6 @@ describe('user entities', function() {
           icon: { type: UserIconType.None },
           avatar: { size: 1000, contentType: 'image/png', relativePath: 'third cousin' },
           roleId: 'deity',
-          authenticationId: '1234',
         })
       })
     })

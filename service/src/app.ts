@@ -801,7 +801,7 @@ async function initRepositories(
     },
     ingress: {
       idpRepo: new MongooseIdentityProviderRepository(models.ingress.identityProvider),
-      authBindingRepo: new MongooseAuthenticationBindingRepository(models.ingress.authentication, models.users.user)
+      authBindingRepo: new MongooseAuthenticationBindingRepository(models.ingress.authentication)
     },
     localIdpRepo: new MongooseLocalIdpRepository(models.localIdp.securityPolicy, models.localIdp.account),
     users: {

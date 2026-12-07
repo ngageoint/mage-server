@@ -63,7 +63,6 @@ export function createEnrollmentService(userRepo: UserRepository, roleRepo: Role
     const userId = created.user.id
     const now = new Date()
     let authBinding: AuthenticationBinding | Error
-    let mageAccount: User | null
     try {
       authBinding = await authBindingRepo.saveBindingIdentity(
         userId,
@@ -74,8 +73,6 @@ export function createEnrollmentService(userRepo: UserRepository, roleRepo: Role
           updated: now,
         }
       )
-      // saving the binding changes the user's authentication reference
-      mageAccount = authBinding instanceof Error ? null : await userRepo.findById(userId)
     }
     catch (err) {
       await removeIncompleteUser(created.user)
@@ -85,9 +82,6 @@ export function createEnrollmentService(userRepo: UserRepository, roleRepo: Role
       console.error(`error creating authentication binding for user ${idpAccount.username}`, authBinding)
       await removeIncompleteUser(created.user)
       return { enrolled: false, error: infrastructureError('error creating authentication binding') }
-    }
-    if (!mageAccount) {
-      return { enrolled: false, error: entityNotFound(idpAccount.username, 'UserIdentity', `enrolled user ${idpAccount.username} no longer exists`) }
     }
     const { assignToTeams, assignToEvents } = enrollmentPolicy
     const assignEnrolledToTeam = (teamId: TeamId): Promise<{ teamId: TeamId, assigned: boolean }> => {
@@ -109,7 +103,7 @@ export function createEnrollmentService(userRepo: UserRepository, roleRepo: Role
     const assignments = await Promise.all([ ...assignToTeams.map(assignEnrolledToTeam), ...assignToEvents.map(assignEnrolledToEvent) ])
     console.info(`enrolled user with membership assignments`, assignments)
     return {
-      enrolled: { mageAccount, role, authBinding, idp },
+      enrolled: { mageAccount: created.user, role, authBinding, idp },
       error: false
     }
   }

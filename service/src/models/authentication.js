@@ -15,7 +15,11 @@ const AuthenticationSchema = new Schema(
     /**
      * The identity provider, which corresponds to `idpId` of the `UserIdentity` entity
      */
-    idpId: { type: Schema.Types.ObjectId, ref: 'AuthenticationConfiguration', required: false }
+    idpId: { type: Schema.Types.ObjectId, ref: 'AuthenticationConfiguration', required: false },
+    /**
+     * The user that authenticates with the identity provider account
+     */
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true }
   },
   {
     timestamps: {
@@ -29,6 +33,8 @@ const AuthenticationSchema = new Schema(
 
 // the migration 037-remove-authentication-type creates this index, because the app disables automatic indexing
 AuthenticationSchema.index({ idpId: 1, idpAccountId: 1 }, { unique: true });
+// the migration 038-authentication-user-reference creates this index
+AuthenticationSchema.index({ userId: 1 }, { unique: true });
 
 /**
  * Clients expect the legacy attribute names for the identity provider, so map `idpId` to `authenticationConfiguration`
@@ -38,6 +44,8 @@ function DbAuthenticationToObject(authIn, authOut, options) {
   delete authOut._id
   authOut.id = authIn._id
   delete authOut.idpId;
+  // the authentication is part of the user document clients receive
+  delete authOut.userId;
   if (authIn.populated('idpId') && authIn.idpId) {
     authOut.authenticationConfiguration = authIn.idpId.toObject(options);
     // clients read the type from the authentication
@@ -85,6 +93,7 @@ exports.createAuthentication = function (authentication) {
   const document = {
     idpAccountId: authentication.idpAccountId,
     idpId: authentication.idpId,
+    userId: authentication.userId,
   }
   return Authentication.create(document);
 };
@@ -93,8 +102,8 @@ exports.updateAuthentication = function (authentication) {
   return authentication.save();
 };
 
-exports.removeAuthenticationById = function (authenticationId, done) {
-  Authentication.findByIdAndDelete(authenticationId).then(
+exports.removeAuthenticationsForUser = function (userId, done) {
+  Authentication.deleteMany({ userId }).then(
     r => done(null, r),
     e => done(e)
   );

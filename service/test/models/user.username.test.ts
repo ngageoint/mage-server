@@ -20,7 +20,6 @@ describe('user model username', function() {
       displayName: 'Username Test',
       active: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     })
   }
 

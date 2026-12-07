@@ -1,7 +1,6 @@
 import mongoose from 'mongoose'
 import * as LegacyAuthentication from '../models/authentication'
 import * as LegacyAuthenticationConfiguration from '../models/authenticationconfiguration'
-import { UserDocument } from '../models/user'
 import { UserId } from '../entities/users/entities.users'
 import {
   IdentityProvider,
@@ -103,67 +102,51 @@ export class MongooseIdentityProviderRepository implements IdentityProviderRepos
 
 /**
  * Authentication bindings persist as legacy authentication documents from `models/authentication.js`, which the legacy
- * sign-in routes require.  The `authenticationId` of the user document references the authentication document, so a
- * user can have a binding to only one identity provider.
- * TODO: users-next: replace with a dedicated schema that supports multiple identity providers per user
+ * sign-in routes require.  Each authentication document references its user by `userId`, and the unique index on
+ * `userId` allows a user to have a binding to only one identity provider.
+ * TODO: users-next: relax the unique index to support multiple identity providers per user
  */
 export class MongooseAuthenticationBindingRepository implements AuthenticationBindingRepository {
 
   readonly #authModel: LegacyAuthenticationModel
-  readonly #userModel: mongoose.Model<UserDocument>
 
-  constructor(authModel: LegacyAuthenticationModel, userModel: mongoose.Model<UserDocument>) {
+  constructor(authModel: LegacyAuthenticationModel) {
     this.#authModel = authModel
-    this.#userModel = userModel
   }
 
   async saveBindingIdentity(userId: UserId, idp: Pick<IdentityProvider, 'id'>, identity: Omit<UserIdentity, 'idpId'>): Promise<AuthenticationBinding | Error> {
     const { idpAccountId } = identity
-    const user = await this.#userModel.findById(userId)
-    if (!user) {
-      return new Error(`user ${userId} does not exist`)
-    }
-    const existingAuth = user.authenticationId ? await this.#authModel.findById(user.authenticationId) : null
+    const existingAuth = await this.#authModel.findOne({ userId })
     if (existingAuth) {
       if (String(existingAuth.idpId) !== idp.id) {
         return new Error(`user ${userId} already has a binding to another identity provider`)
       }
       existingAuth.idpAccountId = idpAccountId
-      const saved = await existingAuth.save().catch(errorForDuplicateIdentity(idp, idpAccountId))
+      const saved = await existingAuth.save().catch(errorForDuplicateBinding(userId, idp, idpAccountId))
       return saved instanceof Error ? saved : bindingForAuthentication(userId, idp.id, saved)
     }
-    const auth = await this.#authModel.create({
-      idpAccountId,
-      idpId: idp.id,
-    }).catch(errorForDuplicateIdentity(idp, idpAccountId))
+    const auth = await this.#authModel.create({ userId, idpId: idp.id, idpAccountId })
+      .catch(errorForDuplicateBinding(userId, idp, idpAccountId))
     if (auth instanceof Error) {
       return auth
     }
-    try {
-      const linked = await this.#userModel.updateOne({ _id: user._id }, { authenticationId: auth._id })
-      if (linked.matchedCount === 1) {
-        return bindingForAuthentication(userId, idp.id, auth)
-      }
-    }
-    catch (err) {
-      await this.#authModel.deleteOne({ _id: auth._id })
-      throw err
-    }
-    await this.#authModel.deleteOne({ _id: auth._id })
-    return new Error(`user ${userId} does not exist`)
+    return bindingForAuthentication(userId, idp.id, auth)
   }
 }
 
 /**
- * The unique index on the identity provider and account ID allows only one user to authenticate with an identity
- * provider account.
+ * The unique indexes allow only one user to authenticate with an identity provider account, and only one binding for
+ * each user.
  */
-function errorForDuplicateIdentity(idp: Pick<IdentityProvider, 'id'>, idpAccountId: string): (err: any) => Error {
+function errorForDuplicateBinding(userId: UserId, idp: Pick<IdentityProvider, 'id'>, idpAccountId: string): (err: any) => Error {
   return err => {
-    if (err?.code === 11000) {
-      return new Error(`account ${idpAccountId} of identity provider ${idp.id} already has a binding to another user`)
+    if (err?.code !== 11000) {
+      throw err
     }
-    throw err
+    if (err.keyPattern?.userId) {
+      return new Error(`user ${userId} already has a binding`)
+    }
+    return new Error(`account ${idpAccountId} of identity provider ${idp.id} already has a binding to another user`)
   }
 }
 

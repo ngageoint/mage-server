@@ -45,7 +45,6 @@ const UserSchema = new Schema(
     roleId: { type: Schema.Types.ObjectId, ref: 'Role', required: true },
     status: { type: String, required: false, index: 'sparse' },
     recentEventIds: [{ type: Number, ref: 'Event' }],
-    authenticationId: { type: Schema.Types.ObjectId, ref: 'Authentication', required: false, default: null },
   },
   {
     versionKey: false,
@@ -61,8 +60,14 @@ const UserSchema = new Schema(
   }
 );
 
-UserSchema.virtual('authentication').get(function () {
-  return this.populated('authenticationId') ? this.authenticationId : null;
+/**
+ * The authentication references the user, so populate the authentication of a user through this virtual.
+ */
+UserSchema.virtual('authentication', {
+  ref: 'Authentication',
+  localField: '_id',
+  foreignField: 'userId',
+  justOne: true,
 });
 
 // Lowercase the username we store, this will allow for case insensitive usernames
@@ -137,7 +142,7 @@ UserSchema.pre('deleteOne', { document: true, query: false }, function (next) {
       Team.removeUserFromAllAcls(user, done);
     },
     authentication: function (done) {
-      Authentication.removeAuthenticationById(user.authenticationId, done);
+      Authentication.removeAuthenticationsForUser(user._id, done);
     }
   },
     function (err) {
@@ -161,18 +166,9 @@ function DbUserToObject(user, userOut, options) {
     delete userOut.roleId;
   }
 
-  /*
-  TODO: this used to use user.populated('authenticationId'), but when paging
-  and using the cursor(), mongoose was not setting the populated flag on the
-  cursor documents, so this condition was never met and paged user documents
-  erroneously retained the authenticationId key with the populated
-  authentication object.  this occurs in mage server 6.2.x with mongoose 4.x.
-  this might be fixed in mongoose 5+, so revisit on mage server 6.3.x.
-  */
-  if (!!user.authenticationId && typeof user.authenticationId.toObject === 'function') {
-    const authPlain = user.authenticationId.toObject({ virtuals: true });
-    delete userOut.authenticationId;
-    userOut.authentication = authPlain;
+  // the authentication is a virtual, so it is only present when populated
+  if (!!user.authentication && typeof user.authentication.toObject === 'function') {
+    userOut.authentication = user.authentication.toObject({ virtuals: true });
   }
 
   if (user.avatar && user.avatar.relativePath) {
@@ -196,7 +192,7 @@ exports.Model = User;
 exports.Schema = UserSchema;
 
 exports.getUserById = function (id, callback) {
-  let result = User.findById(id).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } });
+  let result = User.findById(id).populate('roleId').populate({ path: 'authentication', populate: { path: 'idpId' } });
   if (typeof callback === 'function') {
     result = result.then(
       user => {
@@ -210,12 +206,8 @@ exports.getUserById = function (id, callback) {
 };
 
 exports.getUserByUsername = function (username, callback) {
-  User.findOne({ username: username.toLowerCase() }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec().then(r => callback(null, r), e => callback(e));
+  User.findOne({ username: username.toLowerCase() }).populate('roleId').populate({ path: 'authentication', populate: { path: 'idpId' } }).exec().then(r => callback(null, r), e => callback(e));
 };
-
-exports.getUserByAuthenticationId = function (id, callback) {
-  User.findOne({ authenticationId: id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec().then(r => callback(null, r), e => callback(e));
-}
 
 /**
  * The strategy is an authentication configuration.
@@ -226,7 +218,7 @@ exports.getUserByAuthenticationStrategy = function (strategy, uid, callback) {
     if (!authentication) {
       return null;
     }
-    return await User.findOne({ authenticationId: authentication._id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'idpId' } }).exec();
+    return await User.findById(authentication.userId).populate('roleId').populate({ path: 'authentication', populate: { path: 'idpId' } }).exec();
   };
   findUser().then(user => callback(null, user), err => callback(err));
 }
@@ -261,43 +253,44 @@ exports.count = function (options, callback) {
   );
 };
 
+/**
+ * Create the user, and then the authentication that references the user.  If creating the authentication fails, remove
+ * the user, so a failed attempt does not leave a user who cannot sign in.
+ */
 exports.createUser = function (user, callback) {
-  // Fail fast if the username is already taken so we don't create an
-  // Authentication document that would be orphaned by the duplicate-username
-  // guard in the User pre('save') hook.
-  User.findOne({ username: user.username.toLowerCase() }).then(existing => {
+  // Fail fast with a conflict status if the username is already taken.
+  User.findOne({ username: user.username.toLowerCase() }).then(async existing => {
     if (existing) {
       const error = new Error('username already exists');
       error.status = 409;
       return callback(error);
     }
-
-    Authentication.createAuthentication(user.authentication).then(authentication => {
-      const newUser = {
-        username: user.username,
-        displayName: user.displayName,
-        email: user.email,
-        phones: user.phones,
-        active: user.active,
-        roleId: user.roleId,
-        avatar: user.avatar,
-        icon: user.icon,
-        authenticationId: authentication._id
-      };
-
-      User.create(newUser).then(async user => {
-        await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'idpId' } } ]);
-        callback(null, user);
-      }).catch(err => {
-        Authentication.removeAuthenticationById(authentication._id, () => callback(err));
-      });
-    }).catch(err => callback(err));
-  }, err => callback(err));
+    const newUser = await User.create({
+      username: user.username,
+      displayName: user.displayName,
+      email: user.email,
+      phones: user.phones,
+      active: user.active,
+      roleId: user.roleId,
+      avatar: user.avatar,
+      icon: user.icon,
+    });
+    try {
+      await Authentication.createAuthentication({ ...user.authentication, userId: newUser._id });
+    }
+    catch (err) {
+      // delete without the document middleware, because the user has no related data yet
+      await User.deleteOne({ _id: newUser._id }).catch(() => {});
+      throw err;
+    }
+    await newUser.populate([ { path: 'roleId' }, { path: 'authentication', populate: { path: 'idpId' } } ]);
+    callback(null, newUser);
+  }).catch(err => callback(err));
 };
 
 exports.updateUser = function (user, callback) {
   user.save().then(async user => {
-    await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'idpId' } } ]);
+    await user.populate([ { path: 'roleId' }, { path: 'authentication', populate: { path: 'idpId' } } ]);
     callback(null, user);
   }).catch(err => callback(err));
 };

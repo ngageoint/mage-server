@@ -31,7 +31,6 @@ describe('users mongoose repository', function () {
         username: 'doc2entity',
         displayName: 'Doc 2 Entity',
         roleId: new mongoose.Types.ObjectId().toHexString(),
-        authenticationId: new mongoose.Types.ObjectId().toHexString(),
         active: true,
         enabled: true,
       }
@@ -50,7 +49,6 @@ describe('users mongoose repository', function () {
         username: 'doc2entity',
         displayName: 'Doc 2 Entity',
         roleId: (new mongoose.Types.ObjectId()).toHexString(),
-        authenticationId: (new mongoose.Types.ObjectId()).toHexString(),
         active: true,
         enabled: true,
       }
@@ -78,7 +76,6 @@ describe('users mongoose repository', function () {
         email: 'jeff@lanes.net',
         phones: [ { type: 'main', number: '111-111-1111' } ],
         roleId: new mongoose.Types.ObjectId().toHexString(),
-        authenticationId: new mongoose.Types.ObjectId().toHexString(),
         avatar: null,
         icon: null,
       })
@@ -111,7 +108,6 @@ describe('users mongoose repository', function () {
         email: 'unique@never.duplicated',
         phones: [ { type: 'main', number: '111-111-1111' } ],
         roleId: new mongoose.Types.ObjectId().toHexString(),
-        authenticationId: new mongoose.Types.ObjectId().toHexString(),
         avatar: null,
         icon: null,
       })
@@ -124,7 +120,6 @@ describe('users mongoose repository', function () {
         email: 'imposter@never.duplicated',
         phones: [ { type: 'main', number: '999-111-1111' } ],
         roleId: new mongoose.Types.ObjectId().toHexString(),
-        authenticationId: new mongoose.Types.ObjectId().toHexString(),
         avatar: null,
         icon: null,
       })
@@ -143,7 +138,6 @@ describe('users mongoose repository', function () {
 
   describe('finding users', function () {
 
-    const authenticationId = new mongoose.Types.ObjectId().toHexString()
     const roleId = new mongoose.Types.ObjectId().toHexString()
     let allUsers: User[]
 
@@ -159,7 +153,6 @@ describe('users mongoose repository', function () {
           phones: [{ number: `${String(pos - 1).padStart(3, '0')}-9999`, type: 'test' }],
           active: pos % 2 === 0,
           enabled: pos % 4 === 0,
-          authenticationId: new mongoose.Types.ObjectId(authenticationId),
           roleId: new mongoose.Types.ObjectId(roleId),
           avatar: null,
           icon: null,
@@ -306,7 +299,6 @@ describe('users mongoose repository', function () {
             ],
             active: true,
             enabled: true,
-            authenticationId: new mongoose.Types.ObjectId(authenticationId),
             roleId: new mongoose.Types.ObjectId(roleId),
             recentEventIds: [],
             avatar: null,
@@ -322,7 +314,6 @@ describe('users mongoose repository', function () {
             ],
             active: true,
             enabled: true,
-            authenticationId: new mongoose.Types.ObjectId(authenticationId),
             roleId: new mongoose.Types.ObjectId(roleId),
             recentEventIds: [],
             avatar: null,

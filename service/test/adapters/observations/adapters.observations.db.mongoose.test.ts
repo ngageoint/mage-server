@@ -847,14 +847,12 @@ describe('mongoose observation repository', function () {
         displayName: 'User A',
         active: true,
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId()
       })
       userB = await UserModel.create({
         username: `finding-observations-b-${uniqid()}`,
         displayName: 'User B',
         active: true,
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId()
       })
 
       const idA = await repo.allocateObservationId()
