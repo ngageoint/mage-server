@@ -1,46 +1,36 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, input, computed, inject } from '@angular/core';
 import { Feature } from 'geojson';
 import { SidebarService } from 'src/app/sidebar/sidebar.service';
 import { Feed } from '@ngageoint/mage.web-core-lib/feed';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MomentModule } from 'src/app/moment/moment.module';
+import { getFeedItemContent } from '../feed-item.component.utils';
 
 @Component({
     selector: 'feed-item-map-popup',
     templateUrl: './feed-item-map-popup.component.html',
     styleUrls: ['./feed-item-map-popup.component.scss'],
-    standalone: false
+    imports: [
+      MatIconModule,
+      MatButtonModule,
+      MomentModule,
+    ]
 })
-export class FeedItemMapPopupComponent implements OnInit {
-  @Input() feed: Feed;
-  @Input() item: Feature;
+export class FeedItemMapPopupComponent{
+  readonly feed = input.required<Feed>();
+  readonly item = input.required<Feature>();
 
-  hasContent = false;
-  timestamp: number;
-  primary: string;
-  secondary: string;
-
-  constructor(private sidebarService: SidebarService) { }
-
-  ngOnInit(): void {
-    if (!this.item || !this.item.properties) return;
-
-    if (this.feed.itemTemporalProperty && this.item.properties[this.feed.itemTemporalProperty] != null) {
-      this.timestamp = this.item.properties[this.feed.itemTemporalProperty];
-      this.hasContent = true;
-    }
-
-    if (this.feed.itemPrimaryProperty && this.item.properties[this.feed.itemPrimaryProperty] != null) {
-      this.primary = this.item.properties[this.feed.itemPrimaryProperty];
-      this.hasContent = true;
-    }
-
-    if (this.feed.itemSecondaryProperty && this.item.properties[this.feed.itemSecondaryProperty] != null) {
-      this.secondary = this.item.properties[this.feed.itemSecondaryProperty];
-      this.hasContent = true;
-    }
-  }
+  readonly content = computed(() => getFeedItemContent(this.feed(), this.item()))
+  
+  readonly timestamp = computed(() => this.content().timestamp);
+  readonly primary = computed(() => this.content().primary);
+  readonly secondary = computed(() => this.content().secondary);
+  readonly hasContent = computed(() => this.content().hasContent);
+  
+  private readonly sidebarService = inject(SidebarService)
 
   onInfo(): void {
-    this.sidebarService.selectFeedItem(this.feed, this.item);
+    this.sidebarService.selectFeedItem(this.feed(), this.item());
   }
-
 }

@@ -1,90 +1,93 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, input, inject, computed } from '@angular/core';
 import { Feed, StyledFeature } from '@ngageoint/mage.web-core-lib/feed';
 import { SidebarService } from 'src/app/sidebar/sidebar.service';
 import { contentPathOfIcon } from '@ngageoint/mage.web-core-lib/static-icon';
 import { SessionService } from 'mage-web-app/http/session.service';
 import { MapService } from '../../map/map.service';
 import { MomentPipe } from '../../moment/moment.pipe';
+import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatCardModule } from '@angular/material/card';
+import { MatListModule } from '@angular/material/list';
+import { getFeedItemContent } from './feed-item.component.utils';
+import { GeometryModule } from '../../geometry/geometry.module';
+import { FeedIconModule } from '@ngageoint/mage.web-core-lib/feed/feed-icon'
+import { MapClipComponent } from '../../map/clip/clip.component';
+import { MomentModule } from 'mage-web-app/moment/moment.module';
 
 @Component({
     selector: 'feed-item',
     templateUrl: './feed-item.component.html',
     styleUrls: ['./feed-item.component.scss'],
-    standalone: false
+    imports: [
+      MatToolbarModule,
+      MatIconModule,
+      MatButtonModule,
+      MatCardModule,
+      MatListModule,
+      GeometryModule,
+      FeedIconModule,
+      MapClipComponent,
+      MomentModule
+    ]
 })
-export class FeedItemComponent implements OnChanges {
-  @Input() feed: Feed;
-  @Input() item: StyledFeature;
+export class FeedItemComponent {
+  readonly feed = input.required<Feed>();
+  readonly item = input.required<StyledFeature>();
 
-  hasContent = false
-  date: string
-  primary: string
-  secondary: string
-  mapFeature: StyledFeature
-  properties = []
+  readonly content = computed(() => getFeedItemContent(this.feed(), this.item()));
 
-  constructor(
-    private sidebarService: SidebarService,
-    private momentPipe: MomentPipe,
-    private mapService: MapService,
-    private sessionService: SessionService
-    ) {}
+  readonly timestamp = computed(() => this.content().timestamp); // replacing original 'date'
+  readonly primary = computed(() => this.content().primary);
+  readonly secondary = computed(() => this.content().secondary);
+  readonly hasContent = computed(() => this.content().hasContent);
 
-  ngOnChanges(_changes: SimpleChanges): void {
-    this.updateItem()
-  }
+  readonly mapFeature = computed(() => {
+    const feed = this.feed();
+    const item = this.item();
 
-  private updateItem(): void {
-    if (!this.feed || !this.item) {
-      return
-    }
+    if (!feed || !item) return undefined;
 
-    const mapStyle = this.feed.mapStyle?.icon ? {
-      iconUrl: `${contentPathOfIcon(this.feed.mapStyle.icon)}?access_token=${this.sessionService.getToken()}`
-    } : null
-    this.mapFeature = { style: mapStyle, ...this.item }
+    const icon = feed.mapStyle?.icon;
+    const mapStyle = icon? { iconUrl: `${contentPathOfIcon(icon)}?access_token=${this.sessionService.getToken()}` }
+    : null;
 
-    if (!this.item.properties) {
-      return
-    }
+    return { style: mapStyle, ...item };
+   });
 
-    if (this.feed.itemTemporalProperty && this.item.properties[this.feed.itemTemporalProperty] != null) {
-      this.date = this.momentPipe.transform(this.item.properties[this.feed.itemTemporalProperty]);
-      this.hasContent = true;
-    }
+  readonly properties = computed(() => {
+    const feed = this.feed();
+    const itemProperties = this.item()?.properties;
 
-    if (this.feed.itemPrimaryProperty && this.item.properties[this.feed.itemPrimaryProperty] != null) {
-      this.primary = this.item.properties[this.feed.itemPrimaryProperty];
-      this.hasContent = true;
-    }
+    if (!feed || !itemProperties) return [];
 
-    if (this.feed.itemSecondaryProperty && this.item.properties[this.feed.itemSecondaryProperty] != null) {
-      this.secondary = this.item.properties[this.feed.itemSecondaryProperty];
-      this.hasContent = true;
-    }
+    const schemaProperties = feed.itemPropertiesSchema?.properties;
 
-    if (this.item.properties) {
-      const schemaProperties = this.feed?.itemPropertiesSchema?.properties
-
-      this.properties = Object.keys(this.item.properties).map(key => {
-        let value = this.item.properties[key]
-        if (key === this.feed.itemTemporalProperty) {
-          value = this.momentPipe.transform(value)
+    return Object.keys(itemProperties).map(
+      key => {
+        let value = itemProperties[key];
+        if (key === feed.itemTemporalProperty) {
+          value = this.momentPipe.transform(value);
         }
-
         return {
-          key: schemaProperties[key]?.title || key,
-          value: value
-        }
-      }).filter(property => property.value != null && property.value !== '');
-    }
-  }
+          key: schemaProperties?.[key]?.title || key,
+          value,
+        };
+      }
+    ).filter(property => property.value != null && property.value !== '')
+  })
+
+  private readonly sidebarService = inject(SidebarService);
+  private readonly momentPipe = inject(MomentPipe);
+  private readonly mapService = inject(MapService);
+  private readonly sessionService = inject(SessionService);
 
   close(): void {
-    this.sidebarService.deselectFeedItem(this.feed, this.item);
+    this.sidebarService.deselectFeedItem(this.feed(), this.item());
   }
 
   onLocationClick(): void {
-    this.mapService.zoomToFeatureInLayer(this.item, `feed-${this.feed.id}`);
+    this.mapService.zoomToFeatureInLayer(this.item(), `feed-${this.feed().id}`);
   }
 }

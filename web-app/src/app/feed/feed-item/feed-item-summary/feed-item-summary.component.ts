@@ -1,60 +1,56 @@
-import { Component, Input, OnChanges, SimpleChanges, ViewChild } from '@angular/core';
-import { MatRipple } from '@angular/material/core';
+import { Component, input, viewChild, inject, computed } from '@angular/core';
+import { MatRipple, MatRippleModule } from '@angular/material/core';
 import { Feed } from '@ngageoint/mage.web-core-lib/feed';
 import { Feature } from 'geojson';
 import { SidebarService } from '../../../sidebar/sidebar.service';
 import { MapService } from '../../../map/map.service';
 import { SessionService } from 'mage-web-app/http/session.service';
+import { MatIconModule } from '@angular/material/icon';
+import { MatCardModule } from '@angular/material/card';
+import { getFeedItemContent } from '../feed-item.component.utils';
+import { MomentModule } from 'mage-web-app/moment/moment.module';
+import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
+
 
 @Component({
     selector: 'feed-item-summary',
     templateUrl: './feed-item-summary.component.html',
     styleUrls: ['./feed-item-summary.component.scss'],
-    standalone: false
+    imports: [
+      MatIconModule,
+      MatRippleModule,
+      MatCardModule,
+      MomentModule,
+      StaticIconModule
+    ]
 })
-export class FeedItemSummaryComponent implements OnChanges {
-  @Input() feed: Feed;
-  @Input() item: Feature;
+export class FeedItemSummaryComponent {
+  readonly feed = input.required<Feed>();
+  readonly item = input.required<Feature>();
 
-  @ViewChild(MatRipple) ripple: MatRipple;
+  readonly ripple = viewChild.required(MatRipple);
+  readonly content = computed(() => getFeedItemContent(this.feed(), this.item()))
+  
+  readonly timestamp = computed(() => this.content().timestamp);
+  readonly primary = computed(() => this.content().primary);
+  readonly secondary = computed(() => this.content().secondary);
+  readonly hasContent = computed(() => this.content().hasContent);
 
-  hasContent = false;
-  timestamp: number;
-  primary: string;
-  secondary: string;
-
-  constructor(private sidebarService: SidebarService, private mapService: MapService, private sessionService: SessionService) { }
+  private readonly sidebarService = inject(SidebarService);
+  private readonly mapService = inject(MapService);
+  private readonly sessionService = inject(SessionService);
 
   get accessToken(): string | null {
     return this.sessionService.getToken();
   }
 
-  ngOnChanges(_changes: SimpleChanges): void {
-    if (!this.feed || !this.item.properties) return;
-
-    if (this.feed.itemTemporalProperty && this.item.properties[this.feed.itemTemporalProperty] != null) {
-      this.timestamp = this.item.properties[this.feed.itemTemporalProperty];
-      this.hasContent = true;
-    }
-
-    if (this.feed.itemPrimaryProperty && this.item.properties[this.feed.itemPrimaryProperty] != null) {
-      this.primary = this.item.properties[this.feed.itemPrimaryProperty];
-      this.hasContent = true;
-    }
-
-    if (this.feed.itemSecondaryProperty && this.item.properties[this.feed.itemSecondaryProperty] != null) {
-      this.secondary = this.item.properties[this.feed.itemSecondaryProperty];
-      this.hasContent = true;
-    }
-  }
-
   onItemSelect(): void {
-    this.sidebarService.selectFeedItem(this.feed, this.item);
-    this.mapService.zoomToFeatureInLayer(this.item, `feed-${this.feed.id}`);
+    this.sidebarService.selectFeedItem(this.feed(), this.item());
+    this.mapService.zoomToFeatureInLayer(this.item(), `feed-${this.feed().id}`);
   }
 
   onRipple(): void {
-    this.ripple.launch({
+    this.ripple().launch({
       centered: true
     })
   }

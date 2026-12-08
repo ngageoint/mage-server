@@ -8,7 +8,7 @@ import { MomentModule } from '../../../moment/moment.module'
 import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
 
 @NgModule({
-  declarations: [FeedItemSummaryComponent],
+  declarations: [],
   exports: [FeedItemSummaryComponent],
   imports: [
     CommonModule,
@@ -16,7 +16,8 @@ import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
     MatCardModule,
     MatRippleModule,
     MomentModule,
-    StaticIconModule
+    StaticIconModule,
+    FeedItemSummaryComponent
   ]
 })
 export class FeedItemSummaryModule { }

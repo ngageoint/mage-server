@@ -1,29 +1,29 @@
-import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, input, inject } from '@angular/core';
 import { Feed, FeedService } from '@ngageoint/mage.web-core-lib/feed';
 import { Feature } from 'geojson';
-import { Subscription } from 'rxjs'
+import { switchMap, of } from 'rxjs'
+import { MatToolbarModule } from '@angular/material/toolbar'
+import { FeedItemSummaryModule } from '../../feed/feed-item/feed-item-summary/feed-item-summary.module';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
     selector: 'feed-list',
     templateUrl: './feed-list.component.html',
     styleUrls: ['./feed-list.component.scss'],
-    standalone: false
+    imports: [
+      MatToolbarModule,
+      FeedItemSummaryModule
+    ]
 })
-export class FeedListComponent implements OnChanges {
-  @Input() feed: Feed
+export class FeedListComponent {
+  private readonly feedService = inject(FeedService)
+  readonly feed = input<Feed>();
 
-  items: Array<Feature> = []
-  feedSubscription: Subscription | null = null
-
-  constructor(private feedService: FeedService) {}
-
-  ngOnChanges(changes: SimpleChanges): void {
-    const feed: Feed = changes.feed.currentValue;
-    this.feedSubscription?.unsubscribe()
-    if (feed) {
-      this.feedSubscription = this.feedService.feedItems(feed.id).subscribe(items => {
-        this.items = items;
-      });
-    }
-  }
+  // allows the stream to be subscribed and unsubscribed to automatically, while also destroying old streams and starting new ones
+  readonly items = toSignal(
+    toObservable(this.feed).pipe(
+      switchMap(feed => feed ? this.feedService.feedItems(feed.id) : of([]))
+    ),
+    { initialValue: [] as Feature[] }
+  );
 }

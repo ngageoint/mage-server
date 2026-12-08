@@ -1,9 +1,11 @@
 <div class="feed">
   <mat-toolbar>
-    <span class="feed__title">{{feed?.title}}</span>
+    <span class="feed__title">{{ feed()?.title }}</span>
   </mat-toolbar>
 
   <div class="items">
-    <feed-item-summary *ngFor="let item of items" [item]="item" [feed]="feed"></feed-item-summary>
+    @for (item of items(); track item.id) {
+      <feed-item-summary [item]="item" [feed]="feed()"></feed-item-summary>
+    }
   </div>
 </div>

@@ -190,7 +190,7 @@ const routes: Routes = [{
     MatListModule,
     NgxMatSelectSearchModule,
     ScrollingModule,
-    SaturationModule
+    SaturationModule,
   ]
 })
 class AngularModule { }
@@ -205,14 +205,10 @@ class AngularModule { }
     ExportListComponent,
     ExportListItemComponent,
     ExportViewComponent,
-    FeedItemComponent,
-    FeedItemMapPopupComponent,
-    FeedListComponent,
     HomeComponent,
     LayersControlComponent,
     LocationComponent,
     MapComponent,
-
     NavigationComponent,
     PasswordResetSuccessDialog,
     PollingIntervalComponent,
@@ -270,7 +266,10 @@ class AngularModule { }
     StaticIconModule,
     UserAvatarModule,
     InputMaskModule.forRoot(),
-    RouterModule.forChild(routes)
+    RouterModule.forChild(routes),
+    FeedItemComponent,
+    FeedItemMapPopupComponent,
+    FeedListComponent,
   ],
   exports: [RouterModule]
 })
