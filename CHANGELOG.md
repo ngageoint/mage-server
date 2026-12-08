@@ -17,18 +17,20 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 ### Plugins
 
-## Pending on [6.7.2](https://github.com/ngageoint/mage-server/releases/tag/6.7.2)
+## [6.7.3](https://github.com/ngageoint/mage-server/releases/tag/6.7.3)
 ### Service
-#### Features
-#### Bug Fixes
 #### Security
-* Package updates for latest security scans
+* Resolved `glob` and `minimatch` audit findings from the `archiver` dependency used for exports
 
 ### Web App
-#### Features
 #### Bug Fixes
+* Admin team member search now filters by the search term, and paging keeps the total count past the first page
+* Admin team lists now apply their members and event-team filters, so user details no longer lists every team, and the team dashboard and bulk import no longer include event-only teams
 
-### Plugins
+## [6.7.2](https://github.com/ngageoint/mage-server/releases/tag/6.7.2)
+### Service
+#### Security
+* Package updates for latest security scans
 
 ## [6.7.1](https://github.com/ngageoint/mage-server/releases/tag/6.7.1)
 ### Service

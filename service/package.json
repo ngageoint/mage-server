@@ -183,6 +183,9 @@
     "mage.service": "bin/mage.service.js"
   },
   "overrides": {
-    "commander": "12.0.0"
+    "commander": "12.0.0",
+    "archiver-utils": {
+      "glob": "^14.0.6"
+    }
   }
 }
