@@ -1,7 +1,7 @@
 import { Component, Inject, OnInit, OnDestroy } from '@angular/core';
 import { MatDialogRef as MatDialogRef, MAT_DIALOG_DATA as MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { Subject, Observable } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Subject, Observable, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs/operators';
 import { MatTableDataSource as MatTableDataSource } from '@angular/material/table';
 import { PageEvent as PageEvent } from '@angular/material/paginator';
 
@@ -52,6 +52,8 @@ export class SearchModalComponent implements OnInit, OnDestroy {
     currentSearchTerm = '';
 
     private destroy$ = new Subject<void>();
+    private readonly searches = new Subject<void>();
+    private readonly searchTermChanges = new Subject<string>();
 
     /**
      * Component constructor. Initializes the modal with provided data and sets up columns.
@@ -68,6 +70,29 @@ export class SearchModalComponent implements OnInit, OnDestroy {
 
         this.columns = data.columns;
         this.displayedColumns = data.columns.map(col => col.key);
+
+        this.searches
+            .pipe(
+                switchMap(() => this.data.searchFunction(this.currentSearchTerm || '', this.pageIndex, this.pageSize).pipe(
+                    catchError((error) => {
+                        console.error('Search error:', error);
+                        return of({ items: [], totalCount: 0 });
+                    })
+                )),
+                takeUntil(this.destroy$)
+            )
+            .subscribe((results) => {
+                this.loading = false;
+                this.dataSource.data = results.items || results || [];
+                this.totalCount = results.totalCount || this.dataSource.data.length;
+            });
+
+        this.searchTermChanges
+            .pipe(debounceTime(300), distinctUntilChanged(), takeUntil(this.destroy$))
+            .subscribe(() => {
+                this.pageIndex = 0;
+                this.search();
+            });
     }
 
     /**
@@ -89,24 +114,8 @@ export class SearchModalComponent implements OnInit, OnDestroy {
      * Executes a search using the provided search function.
      */
     search(): void {
-        const searchTerm = this.currentSearchTerm || '';
         this.loading = true;
-
-        this.data.searchFunction(searchTerm, this.pageIndex, this.pageSize)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (results) => {
-                    this.loading = false;
-                    this.dataSource.data = results.items || results || [];
-                    this.totalCount = results.totalCount || this.dataSource.data.length;
-                },
-                error: (error) => {
-                    this.loading = false;
-                    console.error('Search error:', error);
-                    this.dataSource.data = [];
-                    this.totalCount = 0;
-                }
-            });
+        this.searches.next();
     }
 
     /**
@@ -206,22 +215,19 @@ export class SearchModalComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Updates the current search term, resets pagination, and triggers a new search.
+     * Updates the current search term. After the debounce, resets pagination and triggers a new search.
      * @param searchTerm - The new search term to filter results by
      */
     onSearchTermChanged(searchTerm: string): void {
         this.currentSearchTerm = searchTerm;
-        this.pageIndex = 0;
-        this.search();
+        this.searchTermChanges.next(searchTerm);
     }
 
     /**
-     * Resets the search term to empty, resets pagination, and triggers a new search.
+     * Clears the search term. Goes through the same debounce so a pending search cannot overwrite the clear.
      */
     onSearchCleared(): void {
-        this.currentSearchTerm = '';
-        this.pageIndex = 0;
-        this.search();
+        this.onSearchTermChanged('');
     }
 
     /**

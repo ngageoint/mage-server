@@ -27,7 +27,7 @@
     </div>
 </mat-dialog-content>
 
-<mat-paginator *ngIf="totalCount > 0" [length]="totalCount" [pageSize]="pageSize" [pageSizeOptions]="[]"
+<mat-paginator *ngIf="totalCount > 0" [length]="totalCount" [pageSize]="pageSize" [pageIndex]="pageIndex" [pageSizeOptions]="[]"
     (page)="onPageChange($event)" data-testid="paginator">
 </mat-paginator>
 
