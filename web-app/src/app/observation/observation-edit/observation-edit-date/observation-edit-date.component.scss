@@ -22,6 +22,13 @@
   width: 100%;
 }
 
+:host ::ng-deep .mat-mdc-form-field .mdc-floating-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.2;
+}
+
 button[matSuffix] {
   color: var(--mat-sys-on-surface-variant);
 }
