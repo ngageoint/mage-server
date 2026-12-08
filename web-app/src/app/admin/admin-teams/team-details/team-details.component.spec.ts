@@ -1,9 +1,9 @@
-import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick, waitForAsync } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { MatDialog as MatDialog } from '@angular/material/dialog';
 import { MatSnackBarModule as MatSnackBarModule } from '@angular/material/snack-bar';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 
 import { TeamDetailsComponent } from './team-details.component';
 import { TeamMemberRole, TeamService } from '@ngageoint/mage.web-core-lib/team'
@@ -188,7 +188,8 @@ describe('TeamDetailsComponent', () => {
         teamId: mockTeam.id,
         term: component.memberSearchTerm,
         pageIndex: component.membersPageIndex,
-        pageSize: component.membersPageSize
+        pageSize: component.membersPageSize,
+        includeTotalCount: true
       });
       expect(component.loadingMembers).toBeFalse();
       expect(component.membersDataSource.data).toEqual([mockMember]);
@@ -211,6 +212,21 @@ describe('TeamDetailsComponent', () => {
       component.team = null;
       component.getMembers();
       expect(mockTeamsService.getMembers).not.toHaveBeenCalled();
+    });
+
+    it('should ignore an older response that arrives after a newer load starts', () => {
+      const first = new Subject<any>();
+      const second = new Subject<any>();
+      mockTeamsService.getMembers.and.returnValues(first, second);
+      const otherMember = { ...mockMember, id: 'user456' };
+
+      component.getMembers();
+      component.getMembers();
+      second.next({ items: [otherMember], totalCount: 1 });
+      first.next({ items: [mockMember], totalCount: 1 });
+
+      expect(first.observed).toBeFalse();
+      expect(component.membersDataSource.data).toEqual([otherMember]);
     });
   });
 
@@ -240,6 +256,33 @@ describe('TeamDetailsComponent', () => {
       component.getTeamEvents();
       expect(mockEventsService.getEvents).not.toHaveBeenCalled();
     });
+
+    it('should handle error fetching events by resetting data', () => {
+      component.teamId = 'team123';
+      mockEventsService.getEvents.and.returnValue(throwError(() => new Error('fail')));
+
+      component.getTeamEvents();
+
+      expect(component.loadingEvents).toBeFalse();
+      expect(component.eventsDataSource.data).toEqual([]);
+      expect(component.totalEvents).toBe(0);
+    });
+
+    it('should ignore an older response that arrives after a newer load starts', () => {
+      component.teamId = 'team123';
+      const first = new Subject<any>();
+      const second = new Subject<any>();
+      mockEventsService.getEvents.and.returnValues(first, second);
+      const otherEvent = { ...mockEvent, id: 'event456' };
+
+      component.getTeamEvents();
+      component.getTeamEvents();
+      second.next({ items: [otherEvent], totalCount: 1 });
+      first.next({ items: [mockEvent], totalCount: 1 });
+
+      expect(first.observed).toBeFalse();
+      expect(component.eventsDataSource.data).toEqual([otherEvent]);
+    });
   });
 
   describe('pagination + search', () => {
@@ -257,13 +300,20 @@ describe('TeamDetailsComponent', () => {
       expect(component.getMembers).toHaveBeenCalled();
     });
 
-    it('onMembersSearchChange should reset page and reload', () => {
+    it('onMembersSearchChange should debounce, then reset page and reload once', fakeAsync(() => {
       component.membersPageIndex = 5;
+      component.onMembersSearchChange('a');
+      component.onMembersSearchChange('ab');
       component.onMembersSearchChange('abc');
-      expect(component.membersPageIndex).toBe(0);
       expect(component.memberSearchTerm).toBe('abc');
-      expect(component.getMembers).toHaveBeenCalled();
-    });
+      tick(299);
+      expect(component.getMembers).not.toHaveBeenCalled();
+
+      tick(1);
+
+      expect(component.membersPageIndex).toBe(0);
+      expect(component.getMembers).toHaveBeenCalledTimes(1);
+    }));
 
     it('onEventsPageChange should update pagination and reload', () => {
       component.onEventsPageChange({ pageIndex: 1, pageSize: 25 } as any);
@@ -272,13 +322,20 @@ describe('TeamDetailsComponent', () => {
       expect(component.getTeamEvents).toHaveBeenCalled();
     });
 
-    it('onTeamEventSearchChange should reset page and reload', () => {
+    it('onTeamEventSearchChange should debounce, then reset page and reload once', fakeAsync(() => {
       component.teamEventsPage = 3;
+      component.onTeamEventSearchChange('z');
+      component.onTeamEventSearchChange('zz');
       component.onTeamEventSearchChange('zzz');
-      expect(component.teamEventsPage).toBe(0);
       expect(component.teamEventSearch).toBe('zzz');
-      expect(component.getTeamEvents).toHaveBeenCalled();
-    });
+      tick(299);
+      expect(component.getTeamEvents).not.toHaveBeenCalled();
+
+      tick(1);
+
+      expect(component.teamEventsPage).toBe(0);
+      expect(component.getTeamEvents).toHaveBeenCalledTimes(1);
+    }));
   });
 
   describe('editing team details', () => {

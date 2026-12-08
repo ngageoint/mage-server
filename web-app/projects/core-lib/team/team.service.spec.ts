@@ -85,5 +85,37 @@ describe('team service', () => {
       expect(receivedParams.get('page')).toEqual('10')
       expect(receivedParams.get('page_size')).toEqual('12')
     })
+
+    it('sends the member and event team filters', () => {
+
+      service.search({ pageIndex: 0, pageSize: 5, members: [ 'user1', 'user2' ], omitEventTeams: true }).subscribe(() => {})
+
+      const testReq = httpTest.expectOne(req => {
+        return req.method === 'GET' && req.url === `${BASE_URL}/search`
+      })
+      testReq.flush({ pageIndex: 0, pageSize: 5, items: [] })
+
+      const receivedParams = testReq.request.params
+      expect(receivedParams.getAll('with_members')).toEqual([ 'user1', 'user2' ])
+      expect(receivedParams.get('omit_event_teams')).toEqual('true')
+    })
+  })
+
+  describe('member searching', () => {
+
+    it('sends the term and total count parameters', () => {
+
+      service.getNonMembers({ teamId: 'team1', term: 'abc', pageIndex: 1, pageSize: 5, includeTotalCount: true }).subscribe(() => {})
+
+      const testReq = httpTest.expectOne(req => {
+        return req.method === 'GET' && req.url === '/api/teams/team1/nonMembers'
+      })
+      testReq.flush({ pageIndex: 1, pageSize: 5, items: [] })
+
+      const receivedParams = testReq.request.params
+      expect(receivedParams.keys().sort()).toEqual([ 'page', 'page_size', 'term', 'total' ])
+      expect(receivedParams.get('term')).toEqual('abc')
+      expect(receivedParams.get('total')).toEqual('true')
+    })
   })
 })

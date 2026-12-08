@@ -114,6 +114,7 @@
     <mat-paginator
       [length]="totalMembers"
       [pageSize]="membersPageSize"
+      [pageIndex]="membersPageIndex"
       [pageSizeOptions]="pageSizeOptions"
       (page)="onMembersPageChange($event)"
     ></mat-paginator>
@@ -173,7 +174,7 @@
 
     <mat-paginator
       [length]="totalEvents"
-      [pageSize]="eventsPageSize"
+      [pageSize]="eventsPerPage"
       [pageIndex]="teamEventsPage"
       [pageSizeOptions]="pageSizeOptions"
       (page)="onEventsPageChange($event)"

@@ -6,7 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Team, TeamService } from '@ngageoint/mage.web-core-lib/team'
-import { take } from 'rxjs';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, take } from 'rxjs';
 
 import { UserService } from '../../../../user/user.service';
 import { AdminEventsService } from '../../../services/admin-events.service';
@@ -58,6 +58,11 @@ export class UserDetailsViewComponent implements OnInit, OnChanges, OnDestroy {
   private userTeams: any[] = [];
   private userEvents: any[] = [];
 
+  private readonly teamLoads = new Subject<string>();
+  private readonly teamSearchChanges = new Subject<string>();
+  private readonly eventLoads = new Subject<string>();
+  private readonly eventSearchChanges = new Subject<string>();
+
   constructor(
     private userService: UserService,
     private sessionService: SessionService,
@@ -69,7 +74,80 @@ export class UserDetailsViewComponent implements OnInit, OnChanges, OnDestroy {
     private route: ActivatedRoute,
     private destroyRef: DestroyRef,
     private breadcrumbService: AdminBreadcrumbService
-  ) {}
+  ) {
+    // switchMap drops the load in flight when a new one starts, so a slow,
+    // older response cannot replace newer results.
+    this.teamLoads
+      .pipe(
+        switchMap((userId) => this.teamsService
+          .search({
+            members: [userId],
+            term: this.userTeamSearch || undefined,
+            pageSize: this.userTeamsPageSize,
+            pageIndex: this.userTeamsPageIndex,
+            includeTotalCount: true,
+            omitEventTeams: true
+          })
+          .pipe(catchError(() => of(null)))
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((results: any) => {
+        if (Array.isArray(results) && results.length && results[0]?.items) {
+          const page = results[0];
+          this.userTeams = page.items || [];
+          this.totalUserTeams = page.totalCount ?? this.userTeams.length;
+        } else if (Array.isArray(results)) {
+          this.userTeams = results;
+          this.totalUserTeams = results.length;
+        } else if (results?.items) {
+          this.userTeams = results.items || [];
+          this.totalUserTeams = results.totalCount ?? this.userTeams.length;
+        } else {
+          this.userTeams = [];
+          this.totalUserTeams = 0;
+        }
+
+        this.teamsDataSource.data = this.userTeams;
+        this.loadingTeams = false;
+      });
+
+    this.eventLoads
+      .pipe(
+        switchMap((userId) => this.eventsService
+          .getEvents({
+            userId,
+            term: this.userEventSearch || undefined,
+            page: this.userEventsPageIndex,
+            page_size: this.userEventsPageSize
+          })
+          .pipe(catchError(() => of(null)))
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((results: any) => {
+        this.userEvents = results?.items || [];
+        this.totalUserEvents = results?.totalCount || this.userEvents.length;
+        this.eventsDataSource.data = this.userEvents;
+        this.loadingEvents = false;
+      });
+
+    this.teamSearchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((term) => {
+        this.userTeamSearch = term;
+        this.userTeamsPageIndex = 0;
+        this.loadUserTeams();
+      });
+
+    this.eventSearchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((term) => {
+        this.userEventSearch = term;
+        this.userEventsPageIndex = 0;
+        this.loadUserEvents();
+      });
+  }
 
   ngOnInit(): void {
     this.breadcrumbService.setBreadcrumbs(this.breadcrumbs);
@@ -115,70 +193,14 @@ export class UserDetailsViewComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.user?.id) {
       return;
     }
-    this.teamsService
-      .search({
-        members: [this.user.id],
-        term: this.userTeamSearch || undefined,
-        pageSize: this.userTeamsPageSize,
-        pageIndex: this.userTeamsPageIndex,
-        omitEventTeams: true
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (results: any) => {
-          if (Array.isArray(results) && results.length && results[0]?.items) {
-            const page = results[0];
-            this.userTeams = page.items || [];
-            this.totalUserTeams = page.totalCount ?? this.userTeams.length;
-          } else if (Array.isArray(results)) {
-            this.userTeams = results;
-            this.totalUserTeams = results.length;
-          } else if (results?.items) {
-            this.userTeams = results.items || [];
-            this.totalUserTeams = results.totalCount ?? this.userTeams.length;
-          } else {
-            this.userTeams = [];
-            this.totalUserTeams = 0;
-          }
-
-          this.teamsDataSource.data = this.userTeams;
-          this.loadingTeams = false;
-        },
-        error: () => {
-          this.userTeams = [];
-          this.totalUserTeams = 0;
-          this.teamsDataSource.data = [];
-          this.loadingTeams = false;
-        }
-      });
+    this.teamLoads.next(this.user.id);
   }
 
   private loadUserEvents(): void {
     if (!this.user?.id) {
       return;
     }
-    this.eventsService
-      .getEvents({
-        userId: this.user.id,
-        term: this.userEventSearch || undefined,
-        page: this.userEventsPageIndex,
-        page_size: this.userEventsPageSize
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (results: any) => {
-          this.userEvents = results.items || [];
-          this.totalUserEvents = results.totalCount || this.userEvents.length;
-          this.eventsDataSource.data = this.userEvents;
-          this.loadingEvents = false;
-        },
-        error: () => {
-          this.userEvents = [];
-          this.totalUserEvents = 0;
-          this.eventsDataSource.data = [];
-          this.loadingEvents = false;
-        }
-      });
+    this.eventLoads.next(this.user.id);
   }
 
   onUserTeamsPageChange(event: PageEvent): void {
@@ -195,16 +217,12 @@ export class UserDetailsViewComponent implements OnInit, OnChanges, OnDestroy {
 
   onTeamSearchChange(term?: string): void {
     this.teamSearchTerm = term || '';
-    this.userTeamSearch = this.teamSearchTerm;
-    this.userTeamsPageIndex = 0;
-    this.loadUserTeams();
+    this.teamSearchChanges.next(this.teamSearchTerm);
   }
 
   onEventSearchChange(term?: string): void {
     this.eventSearchTerm = term || '';
-    this.userEventSearch = this.eventSearchTerm;
-    this.userEventsPageIndex = 0;
-    this.loadUserEvents();
+    this.eventSearchChanges.next(this.eventSearchTerm);
   }
 
   accessTeamNames(eventItem: any): string[] {

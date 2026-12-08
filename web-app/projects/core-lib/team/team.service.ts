@@ -33,14 +33,14 @@ export class TeamService {
   }
 
   #searchUsersByTeamRelationship(rel: 'members' | 'nonMembers', spec: TeamMemberSearch): Observable<PageOf<User>> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('page', String(spec.pageIndex))
       .set('page_size', String(spec.pageSize))
-    if (spec.includeTotalCount) {
-      params.set('total', true)
+    if (typeof spec.includeTotalCount === 'boolean') {
+      params = params.set('total', spec.includeTotalCount)
     }
     if (spec.term) {
-      params.set('term', spec.term);
+      params = params.set('term', spec.term)
     }
     return this.http.get<PageOf<User>>(`/api/teams/${spec.teamId}/${rel}`, { params });
   }
@@ -80,6 +80,12 @@ export class TeamService {
     if (typeof which.includeTotalCount === 'boolean') {
       queryParams.total = which.includeTotalCount ? 'true' : 'false'
     }
+    if (which.members?.length) {
+      queryParams.with_members = which.members
+    }
+    if (typeof which.omitEventTeams === 'boolean') {
+      queryParams.omit_event_teams = which.omitEventTeams ? 'true' : 'false'
+    }
     return this.http.get<PageOf<Team>>('/api/next-teams/search', {
       params: queryParams
     })
@@ -111,5 +117,7 @@ type SearchQueryParams = {
   page_size: string,
   page: string,
   term?: string,
-  total?: 'true' | 'false'
+  total?: 'true' | 'false',
+  with_members?: string[],
+  omit_event_teams?: 'true' | 'false'
 }

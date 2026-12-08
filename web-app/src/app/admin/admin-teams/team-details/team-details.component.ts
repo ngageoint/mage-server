@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, TemplateRef, ViewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog as MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -6,7 +7,8 @@ import { PageEvent } from '@angular/material/paginator';
 import { MatTableDataSource as MatTableDataSource } from '@angular/material/table';
 import { User } from '@ngageoint/mage.web-core-lib/user'
 import { Team, TeamService } from '@ngageoint/mage.web-core-lib/team'
-import { Observable } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { AdminEventsService } from '../../services/admin-events.service';
 import { DeleteTeamComponent } from '../delete-team/delete-team.component';
 import { CreateTeamDialogComponent } from '../create-team/create-team.component';
@@ -58,7 +60,11 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
   eventsDataSource = new MatTableDataSource<Event>();
   eventsDisplayedColumns = ['content'];
   totalEvents = 0;
-  eventsPageSize = 5;
+
+  private readonly memberLoads = new Subject<string>();
+  private readonly memberSearchChanges = new Subject<string>();
+  private readonly eventLoads = new Subject<string>();
+  private readonly eventSearchChanges = new Subject<string>();
 
   #breadcrumbs: AdminBreadcrumb[] = [{
     title: 'Teams',
@@ -92,7 +98,61 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
     private teamService: TeamService,
     private eventsService: AdminEventsService,
     private breadcrumbService: AdminBreadcrumbService
-  ) {}
+  ) {
+    this.memberLoads
+      .pipe(
+        switchMap((teamId) => this.teamService
+          .getMembers({
+            teamId,
+            term: this.memberSearchTerm,
+            pageIndex: this.membersPageIndex,
+            pageSize: this.membersPageSize,
+            includeTotalCount: true
+          })
+          .pipe(catchError(() => of(null)))
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((results) => {
+        this.loadingMembers = false;
+        this.membersDataSource.data = results?.items || [];
+        this.totalMembers = results?.totalCount || 0;
+      });
+
+    this.eventLoads
+      .pipe(
+        switchMap((teamId) => this.eventsService
+          .getEvents({
+            term: this.teamEventSearch,
+            teamId,
+            page: this.teamEventsPage,
+            page_size: this.eventsPerPage
+          })
+          .pipe(catchError(() => of(null)))
+        ),
+        takeUntilDestroyed()
+      )
+      .subscribe((results) => {
+        this.loadingEvents = false;
+        this.teamEvents = results?.items || [];
+        this.eventsDataSource.data = results?.items || [];
+        this.totalEvents = results?.totalCount || 0;
+      });
+
+    this.memberSearchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => {
+        this.membersPageIndex = 0;
+        this.getMembers();
+      });
+
+    this.eventSearchChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => {
+        this.teamEventsPage = 0;
+        this.getTeamEvents();
+      });
+  }
 
   ngOnInit(): void {
     this.breadcrumbService.setBreadcrumbs(this.breadcrumbs);
@@ -145,25 +205,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
     }
 
     this.loadingMembers = true;
-    this.teamService
-      .getMembers({
-        teamId: this.team.id,
-        term: this.memberSearchTerm,
-        pageIndex: this.membersPageIndex,
-        pageSize: this.membersPageSize
-      })
-      .subscribe({
-        next: (results) => {
-          this.loadingMembers = false;
-          this.membersDataSource.data = results.items || [];
-          this.totalMembers = results.totalCount || 0;
-        },
-        error: (error) => {
-          this.loadingMembers = false;
-          this.membersDataSource.data = [];
-          this.totalMembers = 0;
-        }
-      });
+    this.memberLoads.next(this.team.id);
   }
 
   getTeamEvents(): void {
@@ -172,19 +214,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
     }
 
     this.loadingEvents = true;
-    this.eventsService
-      .getEvents({
-        term: this.teamEventSearch,
-        teamId: this.teamId,
-        page: this.teamEventsPage,
-        page_size: this.eventsPerPage
-      })
-      .subscribe((results) => {
-        this.loadingEvents = false;
-        this.teamEvents = results.items || [];
-        this.eventsDataSource.data = results.items || [];
-        this.totalEvents = results.totalCount || 0;
-      });
+    this.eventLoads.next(this.teamId);
   }
 
   onMembersPageChange(event: PageEvent): void {
@@ -194,9 +224,8 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
   }
 
   onMembersSearchChange(searchTerm: string = ''): void {
-    this.membersPageIndex = 0;
     this.memberSearchTerm = searchTerm || '';
-    this.getMembers();
+    this.memberSearchChanges.next(this.memberSearchTerm);
   }
 
   editTeamDetails(): void {
@@ -239,7 +268,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
           pageIndex: number,
           pageSize: number
         ): Observable<any> => {
-          return this.teamService.getNonMembers({ teamId, term, pageIndex, pageSize });
+          return this.teamService.getNonMembers({ teamId, term, pageIndex, pageSize, includeTotalCount: true });
         },
         columns: [
           {
@@ -423,8 +452,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
   }
 
   onTeamEventSearchChange(searchTerm?: string): void {
-    this.teamEventsPage = 0;
     this.teamEventSearch = searchTerm || '';
-    this.getTeamEvents();
+    this.eventSearchChanges.next(this.teamEventSearch);
   }
 }
