@@ -176,8 +176,9 @@ describe('team acl use case interactions', function() {
       teamRepo.setAclRole(team.id, guest.id, 'MANAGER')
         .resolves(withAcl({ [owner.id]: 'OWNER', [manager.id]: 'MANAGER', [guest.id]: 'MANAGER' }))
 
-      await setTeamAclRole(requestBy(byOwner, { aclUserId: guest.id, role: 'MANAGER' as TeamMemberRole }))
+      const res = await setTeamAclRole(requestBy(byOwner, { aclUserId: guest.id, role: 'MANAGER' as TeamMemberRole }))
 
+      expect(res.error).to.be.null
       log.received(1).info('user team role set', Arg.is((meta: any) =>
         meta.userId === guest.id && meta.user === guest.username && meta.team === team.name && meta.previousRole === null && meta.newRole === 'MANAGER' && meta.setBy === owner.username))
     })
@@ -192,8 +193,9 @@ describe('team acl use case interactions', function() {
       teamRepo.setAclRole(team.id, manager.id, 'GUEST')
         .resolves(withAcl({ [owner.id]: 'OWNER', [manager.id]: 'GUEST' }))
 
-      await setTeamAclRole(requestBy(byOwner, { aclUserId: manager.id, role: 'GUEST' as TeamMemberRole }))
+      const res = await setTeamAclRole(requestBy(byOwner, { aclUserId: manager.id, role: 'GUEST' as TeamMemberRole }))
 
+      expect(res.error).to.be.null
       log.received(1).info('user team role set', Arg.is((meta: any) =>
         meta.user === manager.username && meta.previousRole === 'MANAGER' && meta.newRole === 'GUEST'))
     })
@@ -357,8 +359,9 @@ describe('team acl use case interactions', function() {
       usersFound({ [owner.id]: owner })
       teamRepo.removeAclUser(team.id, manager.id).resolves(withAcl({ [owner.id]: 'OWNER' }))
 
-      await removeTeamAclUser(requestBy(byOwner, { aclUserId: manager.id }))
+      const res = await removeTeamAclUser(requestBy(byOwner, { aclUserId: manager.id }))
 
+      expect(res.error).to.be.null
       log.received(1).info('user team role removed', Arg.is((meta: any) =>
         meta.userId === manager.id && meta.team === team.name && meta.previousRole === 'MANAGER' && meta.removedBy === owner.username))
     })
