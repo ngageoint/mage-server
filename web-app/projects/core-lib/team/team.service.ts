@@ -33,14 +33,14 @@ export class TeamService {
   }
 
   #searchUsersByTeamRelationship(rel: 'members' | 'nonMembers', spec: TeamMemberSearch): Observable<PageOf<User>> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('page', String(spec.pageIndex))
       .set('page_size', String(spec.pageSize))
-    if (spec.includeTotalCount) {
-      params.set('total', true)
+    if (typeof spec.includeTotalCount === 'boolean') {
+      params = params.set('total', spec.includeTotalCount)
     }
     if (spec.term) {
-      params.set('term', spec.term);
+      params = params.set('term', spec.term)
     }
     return this.http.get<PageOf<User>>(`/api/teams/${spec.teamId}/${rel}`, { params });
   }
