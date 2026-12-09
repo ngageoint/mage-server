@@ -29,7 +29,7 @@ export function ListTeamAcl(permissionService: TeamsPermissionService, teamRepo:
 export function SetTeamAclRole(permissionService: TeamsPermissionService, teamRepo: TeamRepository, userRepo: UserRepository, log: Logger = NoopLogger): SetTeamAclRole {
   return async function(req: SetTeamAclRoleRequest): ReturnType<SetTeamAclRole> {
     try {
-      const principal = req.context.requestingPrincipal() as UserWithRole
+      const principal = req.context.requestingPrincipal()
       if (!Object.keys(TeamMemberRolePermissions).includes(req.role)) {
         return AppResponse.error(invalidInput('invalid team role', [ req.role, 'role' ]))
       }
@@ -79,7 +79,7 @@ export function SetTeamAclRole(permissionService: TeamsPermissionService, teamRe
 export function RemoveTeamAclUser(permissionService: TeamsPermissionService, teamRepo: TeamRepository, userRepo: UserRepository, log: Logger = NoopLogger): RemoveTeamAclUser {
   return async function(req: RemoveTeamAclUserRequest): ReturnType<RemoveTeamAclUser> {
     try {
-      const principal = req.context.requestingPrincipal() as UserWithRole
+      const principal = req.context.requestingPrincipal()
 
       const team = await teamRepo.findById(req.team)
       if (!team) {

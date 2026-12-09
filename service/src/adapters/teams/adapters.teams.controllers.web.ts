@@ -3,6 +3,8 @@ import { SearchTeams, TeamSearchRequest } from '../../app.api/teams/app.api.team
 import { ListTeamAcl, ListTeamAclRequest, RemoveTeamAclUser, RemoveTeamAclUserRequest, SetTeamAclRole, SetTeamAclRoleRequest } from '../../app.api/teams/app.api.teams.acl'
 import { calculatePagingLinks } from '../../entities/entities.global'
 import { compatibilityMageAppErrorHandler, WebAppRequestFactory } from '../adapters.controllers.web'
+import { AppRequest } from '../../app.api/app.api.global'
+import { UserWithRole } from '../../permissions/permissions.role-based.base'
 
 export interface TeamsAppLayer {
   searchTeams: SearchTeams
@@ -11,7 +13,7 @@ export interface TeamsAppLayer {
   removeTeamAclUser: RemoveTeamAclUser
 }
 
-export function NextTeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory): express.Router {
+export function NextTeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory<AppRequest<UserWithRole>>): express.Router {
 
   const routes = express.Router()
 
@@ -60,7 +62,7 @@ export function NextTeamsRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequ
   return routes
 }
 
-export function TeamRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory): express.Router {
+export function TeamRoutes(app: TeamsAppLayer, createAppRequest: WebAppRequestFactory<AppRequest<UserWithRole>>): express.Router {
 
   const routes = express.Router()
   routes.use(express.json())
