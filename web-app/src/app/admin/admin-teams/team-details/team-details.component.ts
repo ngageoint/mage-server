@@ -387,7 +387,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
         icon: 'person',
         searchFunction: (term: string, pageIndex: number, pageSize: number): Observable<PageOf<UserSearchResult>> => {
           const aclUserIds = new Set(this.aclEntries().map((entry) => entry.user.id))
-          return this.userReadService.search({ term, pageIndex, pageSize }).pipe(
+          return this.userReadService.search({ term, pageIndex, pageSize, includeTotalCount: true }).pipe(
             map((results) => ({ ...results, items: results.items.filter((user) => !aclUserIds.has(user.id)) }))
           )
         },

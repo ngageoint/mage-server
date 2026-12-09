@@ -679,7 +679,7 @@ describe('TeamDetailsComponent', () => {
       const data = mockDialog.open.calls.mostRecent().args[1].data as any
       const page = await firstValueFrom(data.searchFunction('abc', 0, 10)) as any
 
-      expect(mockUserReadService.search).toHaveBeenCalledWith({ term: 'abc', pageIndex: 0, pageSize: 10 })
+      expect(mockUserReadService.search).toHaveBeenCalledWith({ term: 'abc', pageIndex: 0, pageSize: 10, includeTotalCount: true })
       expect(page.items).toEqual([{ id: 'new1' }])
       expect(mockAdminTeamsService.setTeamAclRole).not.toHaveBeenCalled()
     })
