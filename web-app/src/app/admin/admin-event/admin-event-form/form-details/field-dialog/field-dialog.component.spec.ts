@@ -93,4 +93,122 @@ describe('FieldDialogComponent', () => {
       expect(component.field.maxRecent).toBeUndefined();
     });
   });
+
+  describe('deleting an option that is the single select default', () => {
+
+    beforeEach(waitForAsync(() => {
+      configureWith({
+        fieldTypes,
+        attachmentAllowedTypes: [],
+        editMode: true,
+        existingField: {
+          id: 1,
+          name: 'field1',
+          title: 'Field 1',
+          type: 'dropdown',
+          required: false,
+          value: 'FOUO',
+          choices: [{ id: 1, title: 'LES', value: 0 }, { id: 2, title: 'FOUO', value: 1 }]
+        }
+      });
+    }));
+
+    it('clears the default', () => {
+      component.deleteOption(component.field.choices!.find(c => c.title === 'FOUO'));
+
+      expect(component.field.value).toBeNull();
+    });
+
+    it('keeps the default when a different option is deleted', () => {
+      component.deleteOption(component.field.choices!.find(c => c.title === 'LES'));
+
+      expect(component.field.value).toBe('FOUO');
+    });
+  });
+
+  describe('deleting an option that is one of the multiselect defaults', () => {
+
+    beforeEach(waitForAsync(() => {
+      configureWith({
+        fieldTypes,
+        attachmentAllowedTypes: [],
+        editMode: true,
+        existingField: {
+          id: 1,
+          name: 'field1',
+          title: 'Field 1',
+          type: 'multiselectdropdown',
+          required: false,
+          value: ['LES', 'FOUO'],
+          choices: [{ id: 1, title: 'LES', value: 0 }, { id: 2, title: 'FOUO', value: 1 }]
+        }
+      });
+    }));
+
+    it('removes only that title from the defaults', () => {
+      component.deleteOption(component.field.choices!.find(c => c.title === 'FOUO'));
+
+      expect(component.field.value).toEqual(['LES']);
+    });
+  });
+
+  describe('sorting field options', () => {
+
+    beforeEach(waitForAsync(() => {
+      configureWith({
+        fieldTypes,
+        attachmentAllowedTypes: [],
+        editMode: true,
+        existingField: {
+          id: 1,
+          name: 'field1',
+          title: 'Field 1',
+          type: 'dropdown',
+          required: false,
+          choices: [
+            { id: 1, title: 'LES', value: 0 },
+            { id: 2, title: 'fouo', value: 1 },
+            { id: 3, title: 'Bravo', value: 2 }
+          ]
+        }
+      });
+    }));
+
+    it('sorts choices by title ignoring case', () => {
+      component.sortOptionsAlphabetically();
+
+      expect(component.field.choices!.map(c => c.title)).toEqual(['Bravo', 'fouo', 'LES']);
+    });
+
+    it('sorts numbers within titles by numeric value', () => {
+      component.field.choices = [
+        { id: 1, title: 'Item 10', value: 0 },
+        { id: 2, title: 'Item 2', value: 1 },
+        { id: 3, title: 'Item 1', value: 2 }
+      ];
+
+      component.sortOptionsAlphabetically();
+
+      expect(component.field.choices.map(c => c.title)).toEqual(['Item 1', 'Item 2', 'Item 10']);
+    });
+
+    it('sorts a choice without a title first instead of throwing', () => {
+      component.field.choices = [
+        { id: 1, title: 'Bravo', value: 0 },
+        { id: 2, title: null, value: 1 },
+        { id: 3, title: 'Alpha', value: 2 }
+      ];
+
+      component.sortOptionsAlphabetically();
+
+      expect(component.field.choices.map(c => c.id)).toEqual([2, 3, 1]);
+    });
+
+    it('keeps choice ids and renumbers values in the new order', () => {
+      component.sortOptionsAlphabetically();
+
+      expect(component.field.choices!.map(c => c.id)).toEqual([3, 2, 1]);
+      expect(component.field.choices!.map(c => c.value)).toEqual([0, 1, 2]);
+    });
+  });
 });
