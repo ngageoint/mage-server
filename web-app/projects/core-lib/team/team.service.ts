@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable, inject } from '@angular/core'
 import { HttpClient, HttpParams } from '@angular/common/http'
 import { Observable } from 'rxjs'
 import { Team } from './team.model'
@@ -10,7 +10,7 @@ import { User } from '@ngageoint/mage.web-core-lib/user'
 })
 export class TeamService {
 
-  constructor(private http: HttpClient) { }
+  private readonly http: HttpClient = inject(HttpClient)
 
   createTeam(teamData: Partial<Team>): Observable<Team> {
     return this.http.post<Team>('/api/teams', teamData);
@@ -96,7 +96,7 @@ export interface TeamSearch extends PagingParameters {
   /**
    * Return teams whose name and/or description contain the given term.
    */
-  term?: string | null | undefined
+  term?: string | null
   /**
    * Return only teams that have the given users' IDs as members.
    */
@@ -110,7 +110,7 @@ export interface TeamSearch extends PagingParameters {
 
 export interface TeamMemberSearch extends PagingParameters {
   teamId: Team['id']
-  term?: string | null | undefined
+  term?: string | null
 }
 
 type SearchQueryParams = {
