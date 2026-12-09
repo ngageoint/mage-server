@@ -117,7 +117,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
       pageSize: this.membersPageSize(),
       term: this.memberSearchTerm()
     }),
-    stream: ({ params }) => this.teamService.getMembers({ teamId: this.teamId, ...params })
+    stream: ({ params }) => this.teamService.getMembers({ teamId: this.teamId, ...params, includeTotalCount: true })
   })
   membersPage = computed<PageOf<User>>(() => this.members.hasValue() ? this.members.value() : EMPTY_PAGE)
   loadingMembers = this.members.isLoading
@@ -241,7 +241,7 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
           pageIndex: number,
           pageSize: number
         ): Observable<PageOf<User>> => {
-          return this.teamService.getNonMembers({ teamId: this.teamId, term, pageIndex, pageSize })
+          return this.teamService.getNonMembers({ teamId: this.teamId, term, pageIndex, pageSize, includeTotalCount: true })
         },
         columns: [{
           key: 'name',

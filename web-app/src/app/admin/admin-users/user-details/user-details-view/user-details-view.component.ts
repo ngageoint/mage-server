@@ -105,6 +105,7 @@ export class UserDetailsViewComponent implements OnInit, OnDestroy {
               term: this.teamSearchTerm || undefined,
               pageSize: this.userTeamsPageSize,
               pageIndex: this.userTeamsPageIndex,
+              includeTotalCount: true,
               omitEventTeams: true
             })
             .pipe(catchError(() => of(null)))

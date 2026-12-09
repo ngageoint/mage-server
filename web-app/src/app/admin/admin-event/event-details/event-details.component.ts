@@ -591,7 +591,7 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
         searchFunction: (searchTerm: string, page: number, pageSize: number): Observable<any> => {
           // Leave out users already in the ACL
           const aclUserIds = new Set(this.aclEntries().map((entry) => entry.user.id))
-          return this.userReadService.search({ term: searchTerm, pageIndex: page, pageSize }).pipe(
+          return this.userReadService.search({ term: searchTerm, pageIndex: page, pageSize, includeTotalCount: true }).pipe(
             map((results) => ({ ...results, items: results.items.filter((user) => !aclUserIds.has(user.id)) }))
           )
         },
