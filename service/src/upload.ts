@@ -7,7 +7,7 @@ import env from './environment/env'
 const storage = multer.diskStorage({
   destination: env.tempDirectory,
   filename: function(req, file, cb: any) {
-    crypto.pseudoRandomBytes(16, function(err, raw) {
+    crypto.randomBytes(16, function(err, raw) {
       if (err) {
         return cb(err);
       }
