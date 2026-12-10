@@ -131,7 +131,7 @@ describe('TeamDetailsComponent', () => {
 
       expect(component.teamId).toBe('team123')
       expect(mockTeamsService.getTeamById).toHaveBeenCalledWith('team123')
-      expect(mockTeamsService.getMembers).toHaveBeenCalledWith({ teamId: 'team123', pageIndex: 0, pageSize: 5, term: '' })
+      expect(mockTeamsService.getMembers).toHaveBeenCalledWith({ teamId: 'team123', pageIndex: 0, pageSize: 5, term: '', includeTotalCount: true })
       expect(mockEventsService.getEvents).toHaveBeenCalledWith({ teamId: 'team123', term: '', page: 0, page_size: 5 })
       expect(component.team()).toEqual(mockTeam)
     })
@@ -241,7 +241,7 @@ describe('TeamDetailsComponent', () => {
 
       expect(component.membersPageIndex()).toBe(2)
       expect(component.membersPageSize()).toBe(10)
-      expect(mockTeamsService.getMembers).toHaveBeenCalledWith({ teamId: 'team123', pageIndex: 2, pageSize: 10, term: '' })
+      expect(mockTeamsService.getMembers).toHaveBeenCalledWith({ teamId: 'team123', pageIndex: 2, pageSize: 10, term: '', includeTotalCount: true })
     })
 
     it('should reload members for a new search term from the first page', async () => {
@@ -253,7 +253,7 @@ describe('TeamDetailsComponent', () => {
 
       expect(component.membersPageIndex()).toBe(0)
       expect(component.memberSearchTerm()).toBe('abc')
-      expect(mockTeamsService.getMembers).toHaveBeenCalledWith({ teamId: 'team123', pageIndex: 0, pageSize: 5, term: 'abc' })
+      expect(mockTeamsService.getMembers).toHaveBeenCalledWith({ teamId: 'team123', pageIndex: 0, pageSize: 5, term: 'abc', includeTotalCount: true })
     })
   })
 
