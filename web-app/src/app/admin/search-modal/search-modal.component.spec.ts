@@ -1,7 +1,8 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
-import { PageEvent } from '@angular/material/paginator';
-import { of, throwError } from 'rxjs';
+import { MatPaginator, PageEvent } from '@angular/material/paginator';
+import { By } from '@angular/platform-browser';
+import { Subject, of, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 import { SearchModalComponent, SearchModalData, SearchModalResult } from './search-modal.component';
@@ -41,6 +42,18 @@ describe('SearchModalComponent', () => {
         ]
     };
 
+    /** Runs change detection and waits for the search resource to load. */
+    const load = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    };
+
+    /** Runs change detection, which starts the search for the current term and page, without waiting for it. */
+    const settle = () => {
+        fixture.detectChanges();
+    };
+
     beforeEach(async () => {
         mockDialogRef = jasmine.createSpyObj('MatDialogRef', ['close']);
         mockSearchFunction = jasmine.createSpy('searchFunction').and.returnValue(of(mockSearchResults));
@@ -73,111 +86,159 @@ describe('SearchModalComponent', () => {
         });
 
         it('should initialize with default values', () => {
-            expect(component.loading).toBeFalse();
-            expect(component.pageIndex).toBe(0);
+            expect(component.pageIndex()).toBe(0);
             expect(component.pageSize).toBe(5);
             expect(component.totalCount()).toBe(0);
-            expect(component.pageSizeOptions).toEqual([5]);
-            expect(component.currentSearchTerm).toBe('');
+            expect(component.searchText()).toBe('');
+            expect(component.searchTerm()).toBe('');
         });
 
-        it('should call search on init', () => {
-            spyOn(component, 'search');
-            component.ngOnInit();
-            expect(component.search).toHaveBeenCalled();
+        it('should search the first page with no term when opened', async () => {
+            await load();
+
+            expect(mockSearchFunction).toHaveBeenCalledOnceWith('', 0, 5);
+            expect(component.items()).toEqual(mockSearchResults.items);
         });
     });
 
     describe('Search Functionality', () => {
-        beforeEach(() => {
-            fixture.detectChanges();
+        it('should search with the current term and page', async () => {
+            await load();
+
+            component.searchTerm.set('test');
+            component.pageIndex.set(1);
+            await load();
+
+            expect(mockSearchFunction).toHaveBeenCalledWith('test', 1, 5);
         });
 
-        it('should perform search with correct parameters', () => {
-            component.currentSearchTerm = 'test';
-            component.pageIndex = 1;
-            component.pageSize = 10;
+        it('should show a spinner in place of the results while a search is in flight', async () => {
+            const response = new Subject<any>();
+            mockSearchFunction.and.returnValue(response);
+            settle();
 
-            component.search();
+            const list = fixture.debugElement.query(By.css('[data-testid="search-results-table"]'));
+            expect(fixture.debugElement.query(By.css('[data-testid="loading"]'))).toBeTruthy();
+            expect(list.classes['loading']).toBeTrue();
+            expect(fixture.debugElement.query(By.css('[data-testid="no-results"]'))).toBeNull();
 
-            expect(mockSearchFunction).toHaveBeenCalledWith('test', 1, 10);
+            response.next(mockSearchResults);
+            response.complete();
+            await load();
+
+            expect(fixture.debugElement.query(By.css('[data-testid="loading"]'))).toBeNull();
+            expect(list.classes['loading']).toBeFalsy();
         });
 
-        it('should perform search with empty string when no search term', () => {
-            component.currentSearchTerm = '';
-            component.search();
-
-            expect(mockSearchFunction).toHaveBeenCalledWith('', 0, 5);
-        });
-
-        it('should update data source and total count on successful search', () => {
-            component.search();
+        it('should show the items from the results, counting them when there is no total', async () => {
+            await load();
 
             expect(component.items()).toEqual(mockSearchResults.items);
             expect(component.totalCount()).toBe(3);
-            expect(component.loading).toBeFalse();
         });
 
-        it('should handle search results without items property', () => {
+        it('should use the total count from the results', async () => {
+            mockSearchFunction.and.returnValue(of({ ...mockSearchResults, totalCount: 12 }));
+
+            await load();
+
+            expect(component.totalCount()).toBe(12);
+        });
+
+        it('should handle search results without items property', async () => {
             mockSearchFunction.and.returnValue(of(mockSearchResults.items));
 
-            component.search();
+            await load();
 
             expect(component.items()).toEqual(mockSearchResults.items);
             expect(component.totalCount()).toBe(3);
         });
 
-        it('should handle search error', () => {
+        it('should handle search error', async () => {
             const consoleErrorSpy = spyOn(console, 'error');
-            mockSearchFunction.and.returnValue(throwError('Search failed'));
+            mockSearchFunction.and.returnValue(throwError(() => 'Search failed'));
 
-            component.search();
+            await load();
 
-            expect(component.loading).toBeFalse();
             expect(component.items()).toEqual([]);
             expect(component.totalCount()).toBe(0);
             expect(consoleErrorSpy).toHaveBeenCalledWith('Search error:', 'Search failed');
         });
 
-        it('should set loading to true during search', () => {
-            component.search();
-            expect(component.loading).toBeFalse(); // Should be false after synchronous test completion
+        it('should keep the previous page under the spinner while the next search loads', async () => {
+            await load();
+            mockSearchFunction.and.returnValue(new Subject());
+
+            component.searchTerm.set('pending');
+            settle();
+
+            expect(component.results.isLoading()).toBeTrue();
+            expect(component.items()).toEqual(mockSearchResults.items);
+        });
+
+        it('should ignore an older response that arrives after a newer search starts', async () => {
+            await load();
+            const first = new Subject<any>();
+            const second = new Subject<any>();
+            mockSearchFunction.and.returnValues(first, second);
+
+            component.searchTerm.set('a');
+            settle();
+            component.searchTerm.set('ab');
+            settle();
+            second.next({ items: [mockSearchResults.items[1]] });
+            first.next({ items: [mockSearchResults.items[0]] });
+            await load();
+
+            expect(mockSearchFunction).toHaveBeenCalledWith('a', 0, 5);
+            expect(first.observed).toBeFalse();
+            expect(component.items()).toEqual([mockSearchResults.items[1]]);
         });
     });
 
     describe('Search Term Handling', () => {
-        beforeEach(() => {
-            fixture.detectChanges();
-            spyOn(component, 'search');
-        });
+        it('should debounce search box changes into one search from the first page', fakeAsync(() => {
+            settle();
+            component.pageIndex.set(2);
+            settle();
+            mockSearchFunction.calls.reset();
 
-        it('should update search term and trigger search on search term changed', () => {
-            component.onSearchTermChanged('new search');
+            component.onSearchTermChanged('n');
+            component.onSearchTermChanged('ne');
+            component.onSearchTermChanged('new');
+            expect(component.searchText()).toBe('new');
+            tick(299);
+            settle();
+            expect(mockSearchFunction).not.toHaveBeenCalled();
 
-            expect(component.currentSearchTerm).toBe('new search');
-            expect(component.pageIndex).toBe(0);
-            expect(component.search).toHaveBeenCalled();
-        });
+            tick(1);
+            settle();
 
-        it('should clear search term and trigger search on search cleared', () => {
-            component.currentSearchTerm = 'existing search';
-            component.pageIndex = 2;
+            expect(component.pageIndex()).toBe(0);
+            expect(component.searchTerm()).toBe('new');
+            expect(mockSearchFunction).toHaveBeenCalledOnceWith('new', 0, 5);
+        }));
+
+        it('should clear the search through the debounce', fakeAsync(() => {
+            settle();
+            component.onSearchTermChanged('existing search');
+            tick(300);
+            settle();
+            mockSearchFunction.calls.reset();
 
             component.onSearchCleared();
+            expect(component.searchText()).toBe('');
+            tick(300);
+            settle();
 
-            expect(component.currentSearchTerm).toBe('');
-            expect(component.pageIndex).toBe(0);
-            expect(component.search).toHaveBeenCalled();
-        });
+            expect(component.searchTerm()).toBe('');
+            expect(mockSearchFunction).toHaveBeenCalledOnceWith('', 0, 5);
+        }));
     });
 
     describe('Pagination', () => {
-        beforeEach(() => {
-            fixture.detectChanges();
-            spyOn(component, 'search');
-        });
-
-        it('should update page index and trigger search on page change', () => {
+        it('should search the new page on page change', async () => {
+            await load();
             const pageEvent: PageEvent = {
                 pageIndex: 2,
                 pageSize: 5,
@@ -186,9 +247,23 @@ describe('SearchModalComponent', () => {
             };
 
             component.onPageChange(pageEvent);
+            await load();
 
-            expect(component.pageIndex).toBe(2);
-            expect(component.search).toHaveBeenCalled();
+            expect(component.pageIndex()).toBe(2);
+            expect(mockSearchFunction).toHaveBeenCalledWith('', 2, 5);
+        });
+
+        it('should keep the paginator on the current page index', async () => {
+            mockSearchFunction.and.returnValue(of({ ...mockSearchResults, totalCount: 20 }));
+            await load();
+
+            component.pageIndex.set(2);
+            await load();
+            component.pageIndex.set(0);
+            await load();
+
+            const paginator = fixture.debugElement.query(By.directive(MatPaginator)).componentInstance as MatPaginator;
+            expect(paginator.pageIndex).toBe(0);
         });
     });
 
@@ -352,38 +427,41 @@ describe('SearchModalComponent', () => {
     });
 
     describe('Template Integration', () => {
-        beforeEach(() => {
-            fixture.detectChanges();
-        });
+        it('should display the dialog title', async () => {
+            await load();
 
-        it('should display the dialog title', () => {
             const title = fixture.debugElement.nativeElement.querySelector('[mat-dialog-title]');
             expect(title.textContent.trim()).toBe(mockSearchData.title);
         });
 
-        it('should display table with correct columns', () => {
+        it('should display table with correct columns', async () => {
+            await load();
+
             const table = fixture.debugElement.nativeElement.querySelector('[data-testid="search-results-table"]');
             expect(table).toBeTruthy();
         });
 
-        it('should show no results message when no data', () => {
-            component.items.set([]);
-            fixture.detectChanges();
+        it('should show no results message when no data', async () => {
+            mockSearchFunction.and.returnValue(of({ items: [] }));
+
+            await load();
 
             const noResults = fixture.debugElement.nativeElement.querySelector('[data-testid="no-results"]');
             expect(noResults).toBeTruthy();
             expect(noResults.querySelector('span').textContent.trim()).toBe('No results found');
         });
 
-        it('should show paginator when totalCount > 0', () => {
-            component.totalCount.set(10);
-            fixture.detectChanges();
+        it('should show paginator when totalCount > 0', async () => {
+            mockSearchFunction.and.returnValue(of({ ...mockSearchResults, totalCount: 10 }));
+
+            await load();
 
             const paginator = fixture.debugElement.nativeElement.querySelector('[data-testid="paginator"]');
             expect(paginator).toBeTruthy();
         });
 
-        it('should disable confirm button when no selection', () => {
+        it('should disable confirm button when no selection', async () => {
+            await load();
             component.selectedItem = null;
             fixture.detectChanges();
 
@@ -391,7 +469,8 @@ describe('SearchModalComponent', () => {
             expect(confirmButton.disabled).toBeTrue();
         });
 
-        it('should enable confirm button when item is selected', () => {
+        it('should enable confirm button when item is selected', async () => {
+            await load();
             component.selectedItem = mockSearchResults.items[0];
             fixture.detectChanges();
 
@@ -401,33 +480,29 @@ describe('SearchModalComponent', () => {
     });
 
     describe('Edge Cases', () => {
-        beforeEach(() => {
-            fixture.detectChanges();
-        });
-
-        it('should handle empty search results', () => {
+        it('should handle empty search results', async () => {
             mockSearchFunction.and.returnValue(of({ items: [] }));
 
-            component.search();
+            await load();
 
             expect(component.items()).toEqual([]);
             expect(component.totalCount()).toBe(0);
         });
 
-        it('should handle search results with null items', () => {
+        it('should handle search results with null items', async () => {
             mockSearchFunction.and.returnValue(of({ items: null }));
 
-            component.search();
+            await load();
 
             expect(component.items()).toEqual([]);
             expect(component.totalCount()).toBe(0);
         });
 
-        it('should handle search results without items property', () => {
+        it('should handle search results without items property', async () => {
             const directResults = [{ id: 1, name: 'Test' }];
             mockSearchFunction.and.returnValue(of(directResults));
 
-            component.search();
+            await load();
 
             expect(component.items()).toEqual(directResults);
             expect(component.totalCount()).toBe(1);

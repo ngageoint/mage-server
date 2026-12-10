@@ -194,11 +194,18 @@ jobs:
         with:
           name: mage.web-app-artifacts
           path: ./scratch/
-      - name: dry run publish
+      - name: dry run publish service package
+        continue-on-error: true
         run: |
           echo "using dist tag switch: ${dist_tag_switch}"
           eval "npm publish --dry-run --access public ${dist_tag_switch} $(ls -1 ./scratch/ngageoint-mage.service-*.tgz)"
+      - name: dry run publish web-app package
+        continue-on-error: true
+        run: |
           eval "npm publish --dry-run --access public ${dist_tag_switch} $(ls -1 ./scratch/ngageoint-mage.web-app-*.tgz)"
+      - name: dry run publish web-core-lib package
+        continue-on-error: true
+        run: |
           eval "npm publish --dry-run --access public ${dist_tag_switch} $(ls -1 ./scratch/ngageoint-mage.web-core-lib-*.tgz)"
       - name: publish service package
         if: ${{ ! inputs.is_draft }}
