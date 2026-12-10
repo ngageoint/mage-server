@@ -1,6 +1,6 @@
 {
   "name": "@ngageoint/mage.service",
-  "version": "6.7.2",
+  "version": "6.7.3",
   "apiVersion": "6.8.0",
   "displayName": "Mage Service",
   "description": "Mage is a geospatial situational awareness and data collection platform.  The Mage Service is the ReST service API that the Mage client apps use to interact with Mage data.",
@@ -183,6 +183,9 @@
     "mage.service": "bin/mage.service.js"
   },
   "overrides": {
-    "commander": "12.0.0"
+    "commander": "12.0.0",
+    "archiver-utils": {
+      "glob": "^14.0.6"
+    }
   }
 }
