@@ -30,12 +30,21 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 * Clicking a third-party sign-in button again while its sign-in window is open no longer handles the sign-in twice, and abandoned sign-in attempts stop listening for a result
 * Third-party sign-in no longer misses its result when another page or browser extension posts a message while the sign-in window is open
 * Third-party sign-in now completes when it finishes in another tab, such as from an email verification link, and a cancelled or failed sign-in shows an error instead of success
-* The admin user details page lists only the user's teams instead of every team, and the team dashboard and bulk user import no longer include event teams
 * Reordering form fields in the admin form editor now persists the new order to other clients (observation view/edit, exports, mobile), which order fields by `id`; drag and drop again reassigns field ids in the new order
 
 ### Plugins
 #### Features
 * TAK plugin can now push Mage observations and user locations to a TAK Server as CoT events, with independent per-event toggles for each - see `plugins/tak/README.md`
+
+## [6.7.3](https://github.com/ngageoint/mage-server/releases/tag/6.7.3)
+### Service
+#### Security
+* Resolved `glob` and `minimatch` audit findings from the `archiver` dependency used for exports
+
+### Web App
+#### Bug Fixes
+* Admin team member search now filters by the search term, and paging keeps the total count past the first page
+* Admin team lists now apply their members and event-team filters, so user details no longer lists every team, and the team dashboard and bulk import no longer include event-only teams
 
 ## [6.7.2](https://github.com/ngageoint/mage-server/releases/tag/6.7.2)
 ### Service
