@@ -25,7 +25,6 @@ describe('FeedItemSummaryComponent', () => {
         MatIconModule,
         MomentModule
       ],
-      declarations: [ FeedItemSummaryComponent ],
       schemas: [ NO_ERRORS_SCHEMA ]
     })
     .compileComponents();
@@ -34,7 +33,8 @@ describe('FeedItemSummaryComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(FeedItemSummaryComponent);
     component = fixture.componentInstance;
-    component.feed = { id: 'test', service: 'svc', topic: 'tpc', title: 'Test Feed' } as any;
+    fixture.componentRef.setInput('feed', { id: 'test', service: 'svc', topic: 'tpc', title: 'Test Feed' } as any);
+    fixture.componentRef.setInput('item', {  } as any);
     fixture.detectChanges();
   });
 

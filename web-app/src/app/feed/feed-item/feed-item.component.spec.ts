@@ -9,7 +9,7 @@ import { FeedIconModule } from '@ngageoint/mage.web-core-lib/feed/feed-icon'
 import { GeometryModule } from 'src/app/geometry/geometry.module';
 import { MapClipComponent } from 'src/app/map/clip/clip.component';
 import { FeedItemComponent } from './feed-item.component';
-import { Component, ViewChild } from '@angular/core';
+import { Component, viewChild } from '@angular/core';
 import { MomentPipe } from 'src/app/moment/moment.pipe';
 import { Feed } from 'core-lib-src/feed';
 import { MapService } from 'src/app/map/map.service';
@@ -49,7 +49,7 @@ class MockMapService {
 
 @Component({
     template: '<feed-item [feed]="feed" [item]="item"></feed-item>',
-    standalone: false
+    imports: [FeedItemComponent]
 })
 class TestHostComponent {
   feed: Feed = {
@@ -82,8 +82,7 @@ class TestHostComponent {
     style: {}
   }
 
-  @ViewChild(FeedItemComponent, { static: true })
-  public feedItemComponent: FeedItemComponent
+  readonly feedItemComponent = viewChild.required(FeedItemComponent);
 }
 
 describe('FeedItemComponent', () => {
@@ -116,13 +115,10 @@ describe('FeedItemComponent', () => {
         MatCardModule,
         GeometryModule,
         FeedIconModule,
-        MapClipComponent
-      ],
-      declarations: [
+        MapClipComponent,
         FeedItemComponent,
         TestHostComponent,
-        MomentPipe
-      ]
+      ],
     })
     .compileComponents()
   }));
@@ -130,7 +126,7 @@ describe('FeedItemComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(TestHostComponent)
     hostComponent = fixture.componentInstance
-    component = hostComponent.feedItemComponent
+    component = hostComponent.feedItemComponent()
     fixture.detectChanges()
   });
 
@@ -139,11 +135,12 @@ describe('FeedItemComponent', () => {
   })
 
   it('should format timestamp header', () => {
-    expect(component.date).toEqual("Jan 1 1970 12:00 AM UTC")
-  })
+    const overline = fixture.nativeElement.querySelector('.card-overline');
+    expect(overline?.textContent.trim()).toEqual('Jan 1 1970 12:00 AM UTC');
+  });
 
   it ('should format timestamp property', () => {
-    const timestamp = component.properties[0].value
+    const timestamp = component.properties()[0].value
     expect(timestamp).toEqual("Jan 1 1970 12:00 AM UTC")
   })
 });

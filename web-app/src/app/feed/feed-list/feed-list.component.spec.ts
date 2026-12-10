@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatListModule as MatListModule } from '@angular/material/list';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { FeedItemSummaryModule } from '../feed-item/feed-item-summary/feed-item-summary.module';
 import { FeedListComponent } from './feed-list.component';
 
 describe('FeedComponent', () => {
@@ -12,13 +11,10 @@ describe('FeedComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-    declarations: [
-        FeedListComponent
-    ],
     imports: [MatToolbarModule,
-        FeedItemSummaryModule,
         MatDividerModule,
-        MatListModule],
+        MatListModule,
+        FeedListComponent],
     providers: [provideHttpClient(withInterceptorsFromDi())]
 })
     .compileComponents();
