@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { MatDialogModule as MatDialogModule, MatDialogRef as MatDialogRef, MAT_DIALOG_DATA as MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { MatTableModule as MatTableModule } from '@angular/material/table';
 import { MatPaginatorModule as MatPaginatorModule, PageEvent as PageEvent } from '@angular/material/paginator';
@@ -7,7 +7,7 @@ import { MatButtonModule as MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 
 import { SearchModalComponent, SearchModalData, SearchModalResult } from './search-modal.component';
@@ -160,6 +160,20 @@ describe('SearchModalComponent', () => {
             component.search();
             expect(component.loading).toBeFalse(); // Should be false after synchronous test completion
         });
+
+        it('should ignore an older response that arrives after a newer search starts', () => {
+            const first = new Subject<any>();
+            const second = new Subject<any>();
+            mockSearchFunction.and.returnValues(first, second);
+
+            component.search();
+            component.search();
+            second.next({ items: [mockSearchResults.items[1]] });
+            first.next({ items: [mockSearchResults.items[0]] });
+
+            expect(first.observed).toBeFalse();
+            expect(component.dataSource.data).toEqual([mockSearchResults.items[1]]);
+        });
     });
 
     describe('Search Term Handling', () => {
@@ -168,24 +182,33 @@ describe('SearchModalComponent', () => {
             spyOn(component, 'search');
         });
 
-        it('should update search term and trigger search on search term changed', () => {
+        it('should debounce search term changes into one search from the first page', fakeAsync(() => {
+            component.pageIndex = 2;
+
+            component.onSearchTermChanged('n');
+            component.onSearchTermChanged('ne');
             component.onSearchTermChanged('new search');
-
             expect(component.currentSearchTerm).toBe('new search');
-            expect(component.pageIndex).toBe(0);
-            expect(component.search).toHaveBeenCalled();
-        });
+            tick(299);
+            expect(component.search).not.toHaveBeenCalled();
 
-        it('should clear search term and trigger search on search cleared', () => {
+            tick(1);
+
+            expect(component.pageIndex).toBe(0);
+            expect(component.search).toHaveBeenCalledTimes(1);
+        }));
+
+        it('should clear search term and trigger search on search cleared', fakeAsync(() => {
             component.currentSearchTerm = 'existing search';
             component.pageIndex = 2;
 
             component.onSearchCleared();
-
             expect(component.currentSearchTerm).toBe('');
+            tick(300);
+
             expect(component.pageIndex).toBe(0);
-            expect(component.search).toHaveBeenCalled();
-        });
+            expect(component.search).toHaveBeenCalledTimes(1);
+        }));
     });
 
     describe('Pagination', () => {
