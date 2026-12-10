@@ -13,6 +13,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 * `GET /api/events/:eventId/observations/:observationId` returns the same JSON as the observation list, with the creator's and important flagger's names populated; the legacy `fields` parameter is no longer supported
 #### Bug Fixes
 * Re-indexing a single event's observation search (`POST /api/search-index/events/:eventId`) no longer always fails with 403, even for admins; an unknown event now returns 404
+* Upload filenames use `crypto.randomBytes` instead of the deprecated `crypto.pseudoRandomBytes`
 #### Security
 
 ### Web App
