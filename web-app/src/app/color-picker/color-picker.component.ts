@@ -7,7 +7,8 @@ import {
   viewChild,
   ElementRef,
   TemplateRef,
-  ViewContainerRef
+  ViewContainerRef,
+  inject
 }
 from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -39,13 +40,15 @@ export class ColorPickerComponent {
   readonly swatchEl = viewChild.required<ElementRef>('swatchEl');
   readonly pickerTemplate = viewChild.required<TemplateRef<any>>('pickerTemplate');
 
-  readonly state = linkedSignal(() => toState(this.hexColor() || '#000000ff', 0));
+  private readonly committed = computed(() => toState(this.hexColor() || '#000000ff', 0));
+  readonly state = linkedSignal(() => this.committed());
   readonly background = linkedSignal(() => this.getRGBAStyle(this.state().rgb));
   readonly activeBackground = computed(() => this.getRGBAStyle(this.state().rgb));
 
   private overlayRef: OverlayRef | null = null;
 
-  constructor(private readonly overlay: Overlay, private readonly viewContainerRef: ViewContainerRef) {}
+  private readonly overlay: Overlay = inject(Overlay);
+  private readonly viewContainerRef: ViewContainerRef = inject(ViewContainerRef);
 
   handleValueChange({ data }): void {
     if (simpleCheckForValidColor(data)) {
@@ -60,7 +63,7 @@ export class ColorPickerComponent {
   }
 
   cancel(): void {
-    this.state.set(toState(this.hexColor() || '#000000ff', 0));
+    this.state.set(toState(this.committed()));
     this.closeOverlay();
   }
 

@@ -13,8 +13,8 @@ import { TinyColor } from '@ctrl/tinycolor';
 
 @Component({
     selector: `host-component`,
-    template: `<color-picker hexColor="hexColor"></color-picker>`,
-    standalone: false
+    template: `<color-picker [hexColor]="hexColor"></color-picker>`,
+    imports: [ColorPickerComponent],
 })
 class TestHostComponent {
   hexColor = '#000000FF';
@@ -29,8 +29,7 @@ describe('ColorPickerComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      imports: [ OverlayModule, MatInputModule, MatFormFieldModule, MatCardModule, MatButtonModule, CheckboardModule, SaturationModule, HueModule, AlphaModule, ColorPickerComponent ],
-      declarations: [ TestHostComponent ],
+      imports: [ OverlayModule, MatInputModule, MatFormFieldModule, MatCardModule, MatButtonModule, CheckboardModule, SaturationModule, HueModule, AlphaModule, ColorPickerComponent],
       providers: [ provideNoopAnimations() ]
     })
     .compileComponents();
