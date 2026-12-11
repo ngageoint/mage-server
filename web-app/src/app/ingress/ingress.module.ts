@@ -40,21 +40,21 @@ class AngularModule { }
 
 @NgModule({
   declarations: [
-    AccountStatusComponent,
     AuthenticationComponent,
     AuthenticationDialogComponent,
     AuthorizationComponent,
     DisclaimerComponent,
-    IdpAuthenticationComponent,
     IngressComponent,
     InitializeComponent,
-    LdapAuthenticationComponent,
     LocalAuthenticationComponent,
-    SignupComponent
   ],
   imports: [
     AngularModule,
-    AuthenticationButtonComponent
+    AuthenticationButtonComponent,
+    AccountStatusComponent,
+    IdpAuthenticationComponent,
+    LdapAuthenticationComponent,
+    SignupComponent
   ],
   exports: [
     IngressComponent

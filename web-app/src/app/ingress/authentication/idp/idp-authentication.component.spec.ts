@@ -7,6 +7,7 @@ import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http'
 import { UserService } from '../../../user/user.service';
 import { Subject, of } from 'rxjs';
 import { IdpSigninResult } from '../../../entities/authentication/authentication';
+import { AuthenticationStrategy } from 'mage-web-app/api/api.entity';
 
 describe('Idp Authentication Component', () => {
   let component: IdpAuthenticationComponent;
@@ -18,8 +19,8 @@ describe('Idp Authentication Component', () => {
     mockUserService = jasmine.createSpyObj<UserService>('UserService', ['idpSignin']);
 
     TestBed.configureTestingModule({
-    declarations: [IdpAuthenticationComponent],
-    imports: [MatFormFieldModule, AuthenticationButtonComponent],
+    declarations: [],
+    imports: [MatFormFieldModule, AuthenticationButtonComponent, IdpAuthenticationComponent],
     providers: [
       { provide: UserService, useValue: mockUserService },
       provideHttpClient(withInterceptorsFromDi()),
@@ -31,7 +32,17 @@ describe('Idp Authentication Component', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(IdpAuthenticationComponent);
     component = fixture.componentInstance;
-    component.strategy = { enabled: true, name: 'oauth', type: 'oauth', title: 'OAuth', textColor: '', buttonColor: '', icon: '' };
+    const testStrategy: AuthenticationStrategy = {
+      enabled: true,
+      name: 'oauth',
+      type: 'oauth',
+      title: 'Oauth',
+      textColor: '',
+      buttonColor: '',
+      icon: '',
+    }
+
+    fixture.componentRef.setInput('strategy', testStrategy);
     fixture.detectChanges();
   });
 
@@ -98,7 +109,7 @@ describe('Idp Authentication Component', () => {
     expect(component.authenticated.emit).not.toHaveBeenCalled();
     expect(component.created.emit).not.toHaveBeenCalled();
     expect(component.error).toBeTruthy();
-    expect(component.error.title).toBe('Error Signing In');
+    expect(component.error()?.title).toBe('Error Signing In');
   });
 
   it('should tell the user when the sign in window is blocked', () => {
@@ -111,7 +122,7 @@ describe('Idp Authentication Component', () => {
 
     expect(component.authenticated.emit).not.toHaveBeenCalled();
     expect(component.created.emit).not.toHaveBeenCalled();
-    expect(component.error.title).toBe('Sign In Window Blocked');
+    expect(component.error()?.title).toBe('Sign In Window Blocked');
     expect(fixture.nativeElement.querySelector('.error__message').textContent).toContain('Allow pop-ups for this site');
   });
 });
