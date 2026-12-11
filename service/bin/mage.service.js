@@ -9,7 +9,7 @@ const mageCmd = new Command('mage');
 mageCmd.version(magePackage.version);
 
 const optConfigDesc =
-  `A JSON document or path to a JSON file or path to a Node module whose export is a MAGE configuration object, e.g.,
+  `A JSON document or path to a JSON file or path to a Node module whose export is a Mage configuration object, e.g.,
   ${JSON.stringify({
     mage: {
       address: '0.0.0.0',
@@ -51,7 +51,7 @@ const options = [
   new Option('--export-sweep-interval <number>').env('MAGE_EXPORT_SWEEP_INTERVAL').default(28800, '8 hours').argParser(x => parseInt(x)),
   new Option('--export-ttl <number>').env('MAGE_EXPORT_TTL').default(259200, '72 hours').argParser(x => parseInt(x)),
   new Option('--token-expiration <number>').env('MAGE_TOKEN_EXPIRATION').default(28800, '8 hours').argParser(x => parseInt(x)),
-  new Option('--log-level <string>', 'The root logging level for MAGE logs, e.g., debug, info, warn').env('MAGE_LOG_LEVEL'),
+  new Option('--log-level <string>', 'The root logging level for Mage logs, e.g., debug, info, warn').env('MAGE_LOG_LEVEL'),
   new Option('--log-format <string>', `Log output format: 'json' emits one JSON object per line for log collectors; any other value emits the human-readable console format`).env('MAGE_LOG_FORMAT'),
   new Option('--http-debug [boolean]', 'Log verbose HTTP request and response debugging detail').env('MAGE_HTTP_DEBUG'),
   new Option('--http-request-log-methods <string>', 'Comma-separated list of HTTP methods to include in the audit request log, e.g., POST,PUT,DELETE').env('MAGE_HTTP_REQUEST_LOG_METHODS'),
@@ -205,7 +205,7 @@ function parseJsonFromStringOrModule(jsonOrModulePath) {
  * Populate `process.env` with key-value pairs using the environment variable
  * names associated with the keys in the given configuration object.  This
  * supports legacy code that accesses `process.env` directly, or through
- * MAGE's `environment/env` module and maintains the behavior of overriding
+ * Mage's `environment/env` module and maintains the behavior of overriding
  * environment variables with command line parameters.
  * TODO: this will go away when we remove all direct env references
  * from downstream code, let commander handle the env vars, and pass

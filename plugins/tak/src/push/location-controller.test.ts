@@ -44,8 +44,8 @@ const makeController = (overrides: {
   const log = { warn: jest.fn(), error: jest.fn() }
   const send = overrides.send ?? jest.fn(async () => undefined)
   const buildLocationCot = overrides.buildLocationCot ?? jest.fn((location: UserLocation, callsign: string) => ({
-    uid: `MAGE-user-${location.userId}`,
-    xml: `<event uid="MAGE-user-${location.userId}"><contact callsign="${callsign}"/></event>`
+    uid: `mage-user-${location.userId}`,
+    xml: `<event uid="mage-user-${location.userId}"><contact callsign="${callsign}"/></event>`
   }))
 
   const controller = new TakLocationPushController(
@@ -90,7 +90,7 @@ describe('TakLocationPushController', () => {
     await controller.handleLocationsSaved(event)
 
     expect(buildLocationCot).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user-1' }), 'Alice', 'Test Event')
-    expect(send).toHaveBeenCalledWith('tak.example.com', 8088, expect.stringContaining('MAGE-user-user-1'))
+    expect(send).toHaveBeenCalledWith('tak.example.com', 8088, expect.stringContaining('mage-user-user-1'))
   })
 
   it('falls back to the user id when the user can\'t be found', async () => {

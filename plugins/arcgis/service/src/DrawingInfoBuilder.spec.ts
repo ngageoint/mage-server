@@ -1,4 +1,4 @@
-// make a temporary directory to hold icon files (needs to be done before any MAGE imports)
+// make a temporary directory to hold icon files (needs to be done before any Mage imports)
 import fs from "fs";
 let tempdir:string = fs.mkdtempSync('/tmp/drawingInfoTest');
 process.env.MAGE_ICON_DIR = tempdir;

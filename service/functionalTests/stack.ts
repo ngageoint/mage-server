@@ -125,7 +125,7 @@ interface LocalProcessTestStack extends TestStack {
  * Launch a test stack with the given name.  If the given name is empty,
  * or not present, the test stack will have a generated unique name.  The
  * resulting test stack is a child process running a `MongoMemoryServer` and a
- * MAGE HTTP service.  The MAGE service does not include the web app package.
+ * Mage HTTP service.  The Mage service does not include the web app package.
  */
 export function launchTestStack(name?: string): Promise<ChildProcessTestStackRef> {
   name = String(name || '').trim()

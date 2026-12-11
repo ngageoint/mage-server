@@ -176,31 +176,31 @@ function initialize(strategy) {
 
       if (!newUser.authentication.authenticationConfiguration?.enabled) {
         log.warn(newUser.authentication.authenticationConfiguration?.title + ' authentication is not enabled');
-        return res.status(401).send('Authentication method is not enabled, please contact a MAGE administrator for assistance.');
+        return res.status(401).send('Authentication method is not enabled, please contact a Mage administrator for assistance.');
       }
       if (!newUser.active) {
-        return res.status(403).send('User account is not approved, please contact your MAGE administrator to approve your account.');
+        return res.status(403).send('User account is not approved, please contact your Mage administrator to approve your account.');
       }
       user = newUser;
     }
 
     if (!user.active) {
-      return res.status(403).send('User account is not approved, please contact your MAGE administrator to approve your account.');
+      return res.status(403).send('User account is not approved, please contact your Mage administrator to approve your account.');
     }
 
     if (!user.enabled) {
       log.warn('Failed user login attempt: User ' + user.username + ' account is disabled.');
-      return res.status(401).send('Your account has been disabled, please contact a MAGE administrator for assistance.');
+      return res.status(401).send('Your account has been disabled, please contact a Mage administrator for assistance.');
     }
 
     if (!user.authentication.authenticationConfigurationId) {
       log.warn('Failed user login attempt: ' + user.authentication.type + ' is not configured');
-      return res.status(401).send(user.authentication.type + ' authentication is not configured, please contact a MAGE administrator for assistance.');
+      return res.status(401).send(user.authentication.type + ' authentication is not configured, please contact a Mage administrator for assistance.');
     }
 
     if (!user.authentication.authenticationConfiguration?.enabled) {
       log.warn('Failed user login attempt: Authentication ' + user.authentication.authenticationConfiguration?.title + ' is disabled.');
-      return res.status(401).send(user.authentication.authenticationConfiguration?.title + ' authentication is disabled, please contact a MAGE administrator for assistance.');
+      return res.status(401).send(user.authentication.authenticationConfiguration?.title + ' authentication is disabled, please contact a Mage administrator for assistance.');
     }
 
     try {

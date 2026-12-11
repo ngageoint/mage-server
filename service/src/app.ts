@@ -258,7 +258,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
 
   mongoose.Error.messages.general.required = '{PATH} is required.';
 
-  log.info('Starting MAGE Server ...');
+  log.info('Starting Mage Server ...');
 
   logPermissionDenials(log.child({ component: 'permissions' }));
 
@@ -401,7 +401,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
     open(): MageService {
       server.listen(environment.port, environment.address, () => {
         log.info(
-          `MAGE Server listening at address ${environment.address} on port ${environment.port}`
+          `Mage Server listening at address ${environment.address} on port ${environment.port}`
         );
         webController.emit(MageReadyEvent, service);
       });

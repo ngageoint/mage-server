@@ -23,7 +23,7 @@ import {
 import { buildFeatureServicesForSave, commitFeatureService, sanitizeFeatureService } from './FeatureServiceConfigStore'
 import { serializeAndEncrypt } from './CredentialEncryption'
 
-// scope every log message from this plugin under MAGE's central winston logger
+// scope every log message from this plugin under Mage's central winston logger
 // map console's method names to the child logger's methods explicitly
 const arcgisLog = baseLog.child({ component: 'arcgis' });
 const logMethodMap: Record<'log' | 'debug' | 'info' | 'warn' | 'error', (...args: unknown[]) => void> = {
@@ -57,7 +57,7 @@ const pluginWebRoute = "plugins/@ngageoint/mage.arcgis.service";
 
 
 /**
- * The MAGE ArcGIS Plugin finds new MAGE observations and if configured to send the observations
+ * The Mage ArcGIS Plugin finds new Mage observations and if configured to send the observations
  * to an ArcGIS server, it will then transform the observation to an ArcGIS feature and
  * send them to the configured ArcGIS feature layer.
  */

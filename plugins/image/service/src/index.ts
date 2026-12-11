@@ -33,7 +33,7 @@ const InjectedServices = {
 }
 
 /**
- * The MAGE Image Plugin finds images attached to MAGE observations, generates
+ * The Mage Image Plugin finds images attached to Mage observations, generates
  * thumbnail previews at configurable sizes, and optionally auto-orients the
  * images by rotating them based on the EXIF orientation tag so all clients
  * display the images correctly.

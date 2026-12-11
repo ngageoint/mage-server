@@ -149,7 +149,7 @@ export class FeatureServiceAdmin {
 	}
 
 	/**
-	 * Get the MAGE events for a feature layer
+	 * Get the Mage events for a feature layer
 	 * @param {FeatureLayerConfig} layer feature layer
 	 * @param {MageEventRepository} eventRepo event repository
 	 * @returns {Promise<MageEvent[]>} Mage layer events
@@ -510,7 +510,7 @@ export class FeatureServiceAdmin {
 	 * Update the drawingInfo within the feature layer definition to properly render features for the given events
 	 * @param {FeatureServiceConfig} service feature service
 	 * @param {number} featureLayer feature layer number
-	 * @param {MageEvent[]} events MAGE events applicable to the layer
+	 * @param {MageEvent[]} events Mage events applicable to the layer
 	 */
 	private async updateDrawingInfo(service: FeatureServiceConfig, featureLayer: number, events: MageEvent[]): Promise<any> {
 		const builder = new DrawingInfoBuilder(this._console, this._config)

@@ -31,26 +31,26 @@ function configure() {
         }
 
         if (!user.active) {
-          return failedLogin('account not active', 'User account is not approved, please contact your MAGE administrator to approve your account.');
+          return failedLogin('account not active', 'User account is not approved, please contact your Mage administrator to approve your account.');
         }
 
         if (!user.enabled) {
-          return failedLogin('account disabled', 'Your account has been disabled, please contact a MAGE administrator for assistance.');
+          return failedLogin('account disabled', 'Your account has been disabled, please contact a Mage administrator for assistance.');
         }
 
         const settings = user.authentication.security;
         if (settings && settings.locked && moment().isBefore(moment(settings.lockedUntil))) {
-          return failedLogin('account locked', 'Your account has been temporarily locked, please try again later or contact a MAGE administrator for assistance.', {
+          return failedLogin('account locked', 'Your account has been temporarily locked, please try again later or contact a Mage administrator for assistance.', {
             lockedUntil: moment(settings.lockedUntil).toISOString()
           });
         }
 
         if (!(user.authentication instanceof Authentication.Local)) {
-          return failedLogin('not a local account', 'You do not have a local account, please contact a MAGE administrator for assistance.');
+          return failedLogin('not a local account', 'You do not have a local account, please contact a Mage administrator for assistance.');
         }
 
         if (!user.authentication.authenticationConfiguration.enabled) {
-          return failedLogin('authentication method disabled', 'Authentication method is not enabled, please contact a MAGE administrator for assistance.', {
+          return failedLogin('authentication method disabled', 'Authentication method is not enabled, please contact a Mage administrator for assistance.', {
             authenticationMethod: user.authentication.authenticationConfiguration.title
           });
         }

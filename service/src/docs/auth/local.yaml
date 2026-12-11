@@ -1,9 +1,9 @@
 openapi: 3.0.1
 info:
-  title: MAGE Local Auth
+  title: Mage Local Auth
   description: Mobile Awareness GEOINT Environment Local Authentication API
   contact:
-    name: MAGE Support
+    name: Mage Support
     email: mage@nga.mil
   license:
     name: Apache 2.0
@@ -14,7 +14,7 @@ paths:
   /auth/local/signin:
     post:
       tags: [ Auth ]
-      description: Authenticate with username and password against the local MAGE database
+      description: Authenticate with username and password against the local Mage database
       operationId: login
       requestBody:
         description: login request body

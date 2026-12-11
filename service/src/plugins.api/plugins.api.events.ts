@@ -6,11 +6,11 @@ import { ObservationEmitted, ObservationSavedDomainEvent } from '../entities/obs
 export interface MageEventsPluginHooks {
   mageEvent?: {
     /**
-     * MAGE calls this hook after persisting a user's reported location(s).
+     * Mage calls this hook after persisting a user's reported location(s).
      */
     onUserLocations?: (event: UserLocationSavedDomainEvent) => any
     /**
-     * MAGE calls this hook after persisting a valid observation, new or
+     * Mage calls this hook after persisting a valid observation, new or
      * updated.
      */
     onObservation?: (event: ObservationEmitted<ObservationSavedDomainEvent>) => any

@@ -2,7 +2,7 @@
  * `InjectionToken` is an interface that any value can implement.  A unique
  * symbol primitive is a good choice for a provider to use as an injection
  * token to ensure the token cannot be duplicated.  The unused generic
- * parameter serves only to denote the type that MAGE injects for the token.
+ * parameter serves only to denote the type that Mage injects for the token.
  */
 export interface InjectionToken<T> {
 }
@@ -19,8 +19,8 @@ export type Injection<Req extends InjectionRequest<any>> = {
 
 /**
  * Export this structure from a plugin module to inject infrastructure
- * services from the core MAGE service.  This usually is to inject one or more
- * repositories to interact with the MAGE database.
+ * services from the core Mage service.  This usually is to inject one or more
+ * repositories to interact with the Mage database.
  */
 export type InitPluginHook<Req = undefined> =
   Req extends InjectionRequest<infer Services> ? {
@@ -30,14 +30,14 @@ export type InitPluginHook<Req = undefined> =
      */
     inject: InjectionRequest<Services>,
     /**
-     * MAGE injects the {@link InitPluginHook.inject | requested services} in
+     * Mage injects the {@link InitPluginHook.inject | requested services} in
      * the object argument to this method.  The keys of the object are the same
      * as those that {@link InitPluginHook.inject} define, and the values are
      * the services corresponding to the injection tokens associated with those
      * keys.
      *
      * This method can use the injected services to initialize more plugin hooks,
-     * and return those hooks so MAGE can integrate them accordingly.
+     * and return those hooks so Mage can integrate them accordingly.
      */
     init(services: Injection<Req>): Promise<any>
   } : {
@@ -49,7 +49,7 @@ import { EnsureJson } from '../entities/entities.json_types'
 
 /**
  * `PluginStateRepository` is a basic repository that supports persistence of a
- * single JSON document that MAGE ties to a plugin ID.  Plugins can use this
+ * single JSON document that Mage ties to a plugin ID.  Plugins can use this
  * repository to store and update configuration or whatever snapshot-oriented
  * state the plugin requires.
  */

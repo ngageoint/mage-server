@@ -22,7 +22,7 @@ const recordCalls = false;
 // get the test user from the config file
 const testUser = config.httpTestUser;
 
-describe("MAGE-server API JSON test", function () {
+describe("Mage-server API JSON test", function () {
   let recorder;
   // a recorder to save the http request data for offline playback
   if (recordCalls) {
@@ -69,7 +69,7 @@ describe("MAGE-server API JSON test", function () {
   // ------------- Tests -----------------
   // Make a request and verify we get a response
   // check the name property
-  it("Verify MAGE server is up - return status 200 : /api", async function () {
+  it("Verify Mage server is up - return status 200 : /api", async function () {
     const response = await axios.get(conUrl + "/api");
     expect(response.status).to.equal(200);
     expect(response.data.name).to.contain('mage');

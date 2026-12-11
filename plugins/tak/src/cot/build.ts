@@ -17,14 +17,14 @@ export interface BuiltCotEvent {
 }
 
 /**
- * Builds a CoT XML `<event>` document for the given MAGE observation, for
+ * Builds a CoT XML `<event>` document for the given Mage observation, for
  * writing to a TAK server. Returns null if the observation's geometry isn't
  * a Point - CoT events are fundamentally point-based, so non-Point
  * observations aren't eligible to push.
  *
  * Returns the event's `uid` alongside the XML so callers (the push
  * controller's tracking store) don't need their own copy of the
- * `MAGE-<id>` naming convention to know what they just sent.
+ * `mage-<id>` naming convention to know what they just sent.
  *
  * Uses the observation's first form entry for the callsign, since a marker
  * needs a single label - but flattens every form entry's fields into
@@ -36,7 +36,7 @@ export function buildCotEventXml(observation: Observation, eventName: string): B
     return null
   }
   const [ lon, lat ] = (observation.geometry as Point).coordinates
-  const uid = `MAGE-${observation.id}`
+  const uid = `mage-${observation.id}`
   const formEntry = observation.formEntries[0]
   const form = formEntry ? observation.mageEvent.formFor(formEntry.formId) : null
   const callsignField = form?.primaryFeedField
@@ -47,9 +47,9 @@ export function buildCotEventXml(observation: Observation, eventName: string): B
       .filter(([ key ]) => key !== 'id' && key !== 'formId')
       .map(([ key, value ]) => `${key}: ${value}`)
   )
-  // Multiple MAGE events can push to the same TAK server - without this, a
+  // Multiple Mage events can push to the same TAK server - without this, a
   // TAK operator has no way to tell which event a marker came from.
-  const remarks = [ `MAGE event: ${eventName}`, ...formFields ].join('\n')
+  const remarks = [ `Mage event: ${eventName}`, ...formFields ].join('\n')
   const now = new Date()
   const stale = new Date(now.getTime() + STALE_TTL_MS)
 
@@ -75,7 +75,7 @@ export function buildCotEventXml(observation: Observation, eventName: string): B
         // the event is accepted and routed in memory but fails to persist
         // (foreign key violation: sender_uid not in euds). Confirmed via a
         // live smoke test against a real OpenTAKServer instance.
-        takv: { '@_device': 'MAGE', '@_platform': 'MAGE', '@_os': '', '@_version': '1.0.0' },
+        takv: { '@_device': 'Mage', '@_platform': 'Mage', '@_os': '', '@_version': '1.0.0' },
         contact: { '@_callsign': callsign },
         remarks
       }

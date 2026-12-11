@@ -10,7 +10,7 @@ export interface IconPluginHooks {
 
 /**
  * `PluginStaticIcon` defines properties necessary for plugin packages to
- * provide bundled static icon assets for use in MAGE.
+ * provide bundled static icon assets for use in Mage.
  */
 export type PluginStaticIcon = Omit<StaticIconStub, 'sourceUrl'> & Required<Pick<StaticIconStub, 'contentHash'>> & {
   /**

@@ -101,10 +101,10 @@ export class FeatureQuerier {
     }
 
     /**
-     * Queries for the MAGE observation ids (and their arc object ids) of all features on this layer
+     * Queries for the Mage observation ids (and their arc object ids) of all features on this layer
      * belonging to the given event.
-     * @param {MageEventId} eventId - The MAGE event id to find synced observations for.
-     * @param {function(PushedFeatureId[]): void} handleResponse - Callback function called with the resolved MAGE observation ids and their arc object ids.
+     * @param {MageEventId} eventId - The Mage event id to find synced observations for.
+     * @param {function(PushedFeatureId[]): void} handleResponse - Callback function called with the resolved Mage observation ids and their arc object ids.
      */
     async queryObservationsForEvent(eventId: MageEventId, handleResponse: (results: PushedFeatureId[]) => void) {
         const where = this._config.eventIdField
@@ -134,7 +134,7 @@ export class FeatureQuerier {
         }
     }
 
-    // when eventIdField is configured, observationIdField holds the plain MAGE observation id; otherwise
+    // when eventIdField is configured, observationIdField holds the plain Mage observation id; otherwise
     // the id and event id are concatenated (observationId + idSeparator + eventId), so recover just the id
     private extractObservationId(rawValue: string): string | undefined {
         if (!rawValue) {
@@ -174,7 +174,7 @@ export class FeatureQuerier {
 }
 
 /**
- * A MAGE observation id and its corresponding arc object id, as found on a feature layer.
+ * A Mage observation id and its corresponding arc object id, as found on a feature layer.
  */
 export interface PushedFeatureId {
     observationId: string;

@@ -158,8 +158,8 @@ export class DeviceDetailsComponent implements OnInit, OnDestroy {
     const device = this.device();
     if (!device) return '';
     return device.registered
-      ? 'Deactivating will deny device from accessing MAGE data. All device information will be retained.'
-      : 'Activating will allow device to access MAGE data. The device can be deactivated at any time.';
+      ? 'Deactivating will deny device from accessing Mage data. All device information will be retained.'
+      : 'Activating will allow device to access Mage data. The device can be deactivated at any time.';
   }
 
   toggleRegistration(): void {

@@ -25,7 +25,7 @@ export enum EventFilterMode {
 }
 
 /**
- * Summary of a MAGE event for display in the configuration UI
+ * Summary of a Mage event for display in the configuration UI
  */
 export interface MageEventSummary {
   id: number

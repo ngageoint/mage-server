@@ -122,7 +122,7 @@ export function mageWebPluginLibrary(options: PluginLibraryOptions) {
   }
   return chain([
     (_tree, context) => {
-      context.logger.info(`creating MAGE web plugin library ${options.name}`)
+      context.logger.info(`creating Mage web plugin library ${options.name}`)
     },
     externalSchematic('@schematics/angular', 'library', options),
     useCustomBuilder(options),
