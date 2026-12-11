@@ -563,7 +563,7 @@ describe('observations use case interactions', function() {
       const teamUserId = uniqid()
       const directUserId = uniqid()
       teamRepo.findAllByIds([ teamId ]).resolves({
-        [teamId]: { id: teamId, name: 'Team', userIds: [ teamUserId, directUserId ], acl: {} }
+        [teamId]: { id: teamId, name: 'Team', userIds: [ teamUserId, directUserId ], acl: new Map() }
       })
       permissions.ensureReadObservationPermission(Arg.all()).resolves(null)
       obsRepo.find(Arg.any(), Arg.any()).resolves({ type: 'all', observations: [] })

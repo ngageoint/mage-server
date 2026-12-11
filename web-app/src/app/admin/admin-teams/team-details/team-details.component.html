@@ -63,59 +63,21 @@
       @if (membersPage().totalCount > 0 && !loadingMembers()) {
         <mat-nav-list>
           @for (user of membersPage().items; track user.id) {
-            @let role = getUserRole(user);
             <mat-list-item [routerLink]="['../../users', user.id]">
               <mat-icon matListItemIcon fontSet="material-symbols-outlined">person</mat-icon>
               <span matListItemTitle>{{ user.displayName }}</span>
               <span matListItemLine>{{ user.username }}</span>
-              <span matListItemMeta>
-                <span class="member-meta">
-                  @if (hasUpdatePermission()) {
-                    <button
-                      type="button"
-                      class="role-badge-trigger user-role-badge role-{{ role.toLowerCase() }}"
-                      [matMenuTriggerFor]="roleMenu"
-                      (click)="$event.stopPropagation()"
-                    >
-                      {{ role }}
-                      <mat-icon class="role-badge-chevron" fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
-                    </button>
-                  } @else {
-                    <span class="user-role-badge role-{{ role.toLowerCase() }}">{{ role }}</span>
-                  }
-
-                  <mat-menu #roleMenu="matMenu">
-                    <button mat-menu-item (click)="updateUserRole(user, 'GUEST')">
-                      @if (role === 'GUEST') {
-                        <mat-icon fontSet="material-symbols-outlined">check</mat-icon>
-                      }
-                      Guest
-                    </button>
-                    <button mat-menu-item (click)="updateUserRole(user, 'MANAGER')">
-                      @if (role === 'MANAGER') {
-                        <mat-icon fontSet="material-symbols-outlined">check</mat-icon>
-                      }
-                      Manager
-                    </button>
-                    <button mat-menu-item (click)="updateUserRole(user, 'OWNER')">
-                      @if (role === 'OWNER') {
-                        <mat-icon fontSet="material-symbols-outlined">check</mat-icon>
-                      }
-                      Owner
-                    </button>
-                  </mat-menu>
-
-                  @if (hasUpdatePermission()) {
-                    <button
-                      matIconButton
-                      (click)="removeMember($event, user)"
-                      aria-label="Remove Member"
-                    >
-                      <mat-icon class="delete-icon" fontSet="material-symbols-outlined">remove_circle_outline</mat-icon>
-                    </button>
-                  }
+              @if (hasUpdatePermission()) {
+                <span matListItemMeta>
+                  <button
+                    matIconButton
+                    (click)="removeMember($event, user)"
+                    aria-label="Remove Member"
+                  >
+                    <mat-icon class="delete-icon" fontSet="material-symbols-outlined">remove_circle_outline</mat-icon>
+                  </button>
                 </span>
-              </span>
+              }
             </mat-list-item>
           }
         </mat-nav-list>
@@ -226,6 +188,107 @@
       (page)="onEventsPageChange($event)"
     ></mat-paginator>
   </mat-card>
+
+  @if (hasUpdatePermission()) {
+    <mat-card appearance="outlined" class="list-card">
+      <div class="card-header">
+        <h3 class="section-title">Access</h3>
+        <div class="card-actions">
+          <button matButton="outlined" type="button" (click)="addUserToAcl()">
+            <mat-icon fontSet="material-symbols-outlined">person_add</mat-icon>Add User
+          </button>
+        </div>
+      </div>
+      <p class="card-description">Who can view, edit, or delete this team, separate from membership.</p>
+
+      <div class="toolbar">
+        <mat-form-field appearance="fill" subscriptSizing="dynamic" class="search-field">
+          <mat-icon matPrefix fontSet="material-symbols-outlined">search</mat-icon>
+          <mat-label>Search access</mat-label>
+          <input matInput [ngModel]="accessSearchTerm()" (ngModelChange)="onAccessSearchChange($event)" autocomplete="off">
+          @if (accessSearchTerm()) {
+            <button matSuffix matIconButton (click)="onAccessSearchChange()" aria-label="Clear">
+              <mat-icon>close</mat-icon>
+            </button>
+          }
+        </mat-form-field>
+      </div>
+
+      <div class="list-content">
+        @if (accessPage().totalCount > 0 && !loadingAcl()) {
+          <mat-nav-list>
+            @for (entry of accessPage().items; track entry.user.id) {
+              @let lockReason = accessLockReason(entry);
+              <mat-list-item [routerLink]="['../../users', entry.user.id]">
+                <mat-icon matListItemIcon fontSet="material-symbols-outlined">person</mat-icon>
+                <span matListItemTitle>{{ entry.user.displayName }}</span>
+                <span matListItemLine>{{ entry.user.username }}</span>
+                <span matListItemMeta>
+                  <span class="member-meta">
+                    @if (lockReason) {
+                      <span class="user-role-badge role-{{ entry.role.toLowerCase() }}">
+                        {{ entry.role }}
+                        <mat-icon class="role-badge-icon role-badge-lock" fontSet="material-symbols-outlined">lock</mat-icon>
+                      </span>
+                    } @else {
+                      <button type="button" class="role-badge-trigger user-role-badge role-{{ entry.role.toLowerCase() }}"
+                        [matMenuTriggerFor]="roleMenu" (click)="$event.stopPropagation()">
+                        {{ entry.role }}
+                        <mat-icon class="role-badge-icon" fontSet="material-symbols-outlined">arrow_drop_down</mat-icon>
+                      </button>
+                      <mat-menu #roleMenu="matMenu">
+                        @for (option of assignableRoles(); track option.role) {
+                          <button mat-menu-item (click)="setAclRole(entry, option.role)">
+                            <mat-icon fontSet="material-symbols-outlined">{{ entry.role === option.role ? 'check' : '' }}</mat-icon>
+                            <span class="role-option">
+                              <span>{{ option.title }}</span>
+                              <span class="role-option-description">{{ option.description }}</span>
+                            </span>
+                          </button>
+                        }
+                      </mat-menu>
+                    }
+
+                    <button matIconButton [class.locked-action]="lockReason !== null" [attr.aria-disabled]="lockReason !== null"
+                      [matTooltip]="lockReason || ''"
+                      (click)="$event.preventDefault(); removeAclUser($event, entry)"
+                      (mousedown)="$event.stopPropagation()" aria-label="Remove Access">
+                      <mat-icon class="delete-icon" fontSet="material-symbols-outlined">remove_circle_outline</mat-icon>
+                    </button>
+                  </span>
+                </span>
+              </mat-list-item>
+            }
+          </mat-nav-list>
+        }
+
+        @if (accessPage().totalCount === 0 && !loadingAcl()) {
+          <div class="empty-state">
+            <mat-icon fontSet="material-symbols-outlined" class="empty-state-icon">lock</mat-icon>
+            @if (accessSearchTerm()) {
+              <div class="empty-state-text">No users match your search</div>
+            } @else {
+              <div class="empty-state-text">No users have access to {{ team.name }}</div>
+            }
+          </div>
+        }
+
+        @if (loadingAcl()) {
+          <div class="loading-overlay">
+            <mat-spinner diameter="32"></mat-spinner>
+          </div>
+        }
+      </div>
+
+      <mat-paginator
+        [length]="accessPage().totalCount"
+        [pageSize]="accessPageSize()"
+        [pageIndex]="accessPageIndex()"
+        [pageSizeOptions]="pageSizeOptions"
+        (page)="onAccessPageChange($event)"
+      ></mat-paginator>
+    </mat-card>
+  }
 </div>
 } @else if (teamLoadError()) {
   <div class="team-error">

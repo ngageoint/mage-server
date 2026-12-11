@@ -417,23 +417,13 @@ describe('event mongoose repository', function () {
         {
           id: new mongoose.Types.ObjectId().toHexString(),
           name: 'Team 1',
-          acl: {
-            [user]: {
-              role: 'OWNER',
-              permissions: ['read', 'update', 'delete']
-            }
-          },
+          acl: new Map([ [ user, { role: 'OWNER', permissions: [ 'read', 'update', 'delete' ] } ] ]),
           userIds: [user, new mongoose.Types.ObjectId().toHexString(), new mongoose.Types.ObjectId().toHexString()]
         },
         {
           id: new mongoose.Types.ObjectId().toHexString(),
           name: 'Team 2',
-          acl: {
-            [user]: {
-              role: 'GUEST',
-              permissions: ['read']
-            }
-          },
+          acl: new Map([ [ user, { role: 'GUEST', permissions: [ 'read' ] } ] ]),
           userIds: [user, new mongoose.Types.ObjectId().toHexString()]
         }
       ]
@@ -441,7 +431,7 @@ describe('event mongoose repository', function () {
         return await TeamModel.create(Object.assign({ ...x },
           {
             _id: new mongoose.Types.ObjectId(x.id),
-            acl: _.mapValues(x.acl, x => x.role)
+            acl: _.mapValues(Object.fromEntries(x.acl ?? []), x => x.role)
           }))
       }))
       eventDoc.teamIds = teamDocs.map(x => x._id)

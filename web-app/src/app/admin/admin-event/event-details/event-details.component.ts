@@ -566,7 +566,12 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
       .removeEventAclUser(this.eventId, entry.user.id)
       .pipe(this.takeUntilDestroyed())
       .subscribe({
-        next: (entries) => this.setAccess(entries),
+        next: (entries) => {
+          this.setAccess(entries)
+          if (this.accessPage().items.length === 0 && this.accessPageIndex() > 0) {
+            this.accessPageIndex.update((index) => index - 1)
+          }
+        },
         error: (error) => {
           console.error('Error removing event access:', error)
           this.snackBar.open('Error removing event access', 'Close', { duration: 5000 })

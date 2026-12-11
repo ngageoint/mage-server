@@ -414,6 +414,19 @@ describe('EventDetailsComponent', () => {
       expect(eventsService.getEventAcl).not.toHaveBeenCalled()
     })
 
+    it('should go back a page when removing the last user on the current page', async () => {
+      canUpdateEvent()
+      eventsService.getEventAcl.and.returnValue(of([OWNER_ENTRY, GUEST_ENTRY]))
+      await load()
+      eventsService.removeEventAclUser.and.returnValue(of([OWNER_ENTRY]))
+      component.onAccessPageChange({ pageIndex: 1, pageSize: 1, length: 2 })
+
+      component.removeAclUser(new MouseEvent('click'), GUEST_ENTRY)
+
+      expect(component.accessPageIndex()).toBe(0)
+      expect(component.accessPage().items).toEqual([OWNER_ENTRY])
+    })
+
     it('should hide access when the current user removes their own access', async () => {
       const myEntry = { user: { id: 'me', username: 'me', displayName: 'Current User' }, role: 'MANAGER', permissions: ['read', 'update'] } as any
       eventsService.getEventById.and.returnValue(of(makeEvent({ acl: { me: { role: 'MANAGER', permissions: ['read', 'update'] } } })))
