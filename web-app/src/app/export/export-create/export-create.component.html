@@ -6,7 +6,7 @@
 
     <div class="helper-text">
       <mat-icon>info</mat-icon>
-      Your current event and filters are applied by default. Adjust them below to change what gets exported.
+      Choose what to export. Your current event and filters are applied by default, and you can adjust them to change what gets exported.
     </div>
 
     <div class="export-info">
@@ -78,21 +78,22 @@
               </datetime-picker>
             </div>
 
-            <mat-checkbox class="include-attachments-checkbox" [(ngModel)]="includeAttachments">Include attachment files (photos, videos, audio)</mat-checkbox>
-
             <div>
               <div class="mat-body-2 export-filter-label">Filter by</div>
-              <div class="export-filter-toggles">
-                <button matIconButton [ngClass]="{ 'export-filter-toggle--active': hasAttachments }" (click)="hasAttachments = !hasAttachments; refreshPreview()" matTooltip="Has Attachments" matTooltipPosition="above">
-                  <mat-icon [class.material-icons-outlined]="!hasAttachments">attach_file</mat-icon>
-                </button>
-                <button matIconButton [ngClass]="{ 'export-filter-toggle--active': isFavorite }" (click)="isFavorite = !isFavorite; refreshPreview()" matTooltip="My Favorites" matTooltipPosition="above">
-                  <mat-icon>{{ isFavorite ? 'favorite' : 'favorite_border' }}</mat-icon>
-                </button>
-                <button matIconButton [ngClass]="{ 'export-filter-toggle--active': isImportant }" (click)="isImportant = !isImportant; refreshPreview()" matTooltip="Important" matTooltipPosition="above">
-                  <mat-icon>{{ isImportant ? 'flag' : 'outlined_flag' }}</mat-icon>
-                </button>
-              </div>
+              <mat-chip-listbox multiple class="export-filter-chips" aria-label="Filter by">
+                <mat-chip-option [selected]="hasAttachments" (selectionChange)="onFilterToggle('hasAttachments', $event)" matTooltip="Only observations with attachments" matTooltipPosition="above">
+                  <mat-icon matChipAvatar class="material-symbols-outlined">attach_file</mat-icon>
+                  Attachments
+                </mat-chip-option>
+                <mat-chip-option [selected]="isFavorite" (selectionChange)="onFilterToggle('isFavorite', $event)" matTooltip="Only observations you've favorited" matTooltipPosition="above">
+                  <mat-icon matChipAvatar class="material-symbols-outlined">favorite</mat-icon>
+                  My Favorites
+                </mat-chip-option>
+                <mat-chip-option [selected]="isImportant" (selectionChange)="onFilterToggle('isImportant', $event)" matTooltip="Only observations flagged as important" matTooltipPosition="above">
+                  <mat-icon matChipAvatar class="material-symbols-outlined">flag</mat-icon>
+                  Important
+                </mat-chip-option>
+              </mat-chip-listbox>
             </div>
 
             <event-member-filter [eventId]="exportEvent?.id" [teams]="exportEvent?.teams" [initialFilter]="memberFilter" (memberFilterChanged)="onMemberFilterChanged($event)"></event-member-filter>
@@ -104,6 +105,15 @@
             </mat-form-field>
 
             <observation-field-filter [forms]="exportEvent?.forms" [condition]="currentCondition" [showIncompleteError]="showIncompleteConditionError" (conditionChanged)="onConditionChanged($event)"></observation-field-filter>
+
+            <div class="export-count" [class.export-count--warning]="!loadingPreview && preview?.totalCount > exportSizeWarningLimit">
+              <mat-spinner *ngIf="loadingPreview" diameter="16"></mat-spinner>
+              <ng-container *ngIf="!loadingPreview">
+                <mat-icon *ngIf="preview?.totalCount > exportSizeWarningLimit" class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>
+                <span>{{preview?.totalCount ?? 0 | number}} Observation{{preview?.totalCount === 1 ? '' : 's'}}</span>
+              </ng-container>
+              <button matButton (click)="showPreview()">Show me</button>
+            </div>
 
             <div>
               <div class="mat-body-2 form-fields-title">Form Fields To Include</div>
@@ -141,11 +151,7 @@
               </div>
             </div>
 
-            <div *ngIf="!loadingPreview" class="export-count" [class.export-count--warning]="preview?.totalCount > exportSizeWarningLimit">
-              <mat-icon *ngIf="preview?.totalCount > exportSizeWarningLimit" class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>
-              <span>{{preview?.totalCount ?? 0 | number}} Observation{{preview?.totalCount === 1 ? '' : 's'}}</span>
-              <button matButton (click)="showPreview()">Show me</button>
-            </div>
+            <mat-checkbox class="include-attachments-checkbox" [(ngModel)]="includeAttachments">Include attachment files (photos, videos, audio)</mat-checkbox>
           </div>
         </mat-expansion-panel>
 
@@ -181,10 +187,7 @@
               </datetime-picker>
             </div>
 
-            <div>
-              <div class="mat-body-2">Filter by Team or Member</div>
-              <event-member-filter [eventId]="exportEvent?.id" [teams]="exportEvent?.teams" [initialFilter]="locationMemberFilter" (memberFilterChanged)="onLocationMemberFilterChanged($event)"></event-member-filter>
-            </div>
+            <event-member-filter [eventId]="exportEvent?.id" [teams]="exportEvent?.teams" [initialFilter]="locationMemberFilter" (memberFilterChanged)="onLocationMemberFilterChanged($event)"></event-member-filter>
 
             <div *ngIf="!loadingLocationPreview" class="export-count" [class.export-count--warning]="locationPreview?.totalCount > exportSizeWarningLimit">
               <mat-icon *ngIf="locationPreview?.totalCount > exportSizeWarningLimit" class="export-count__icon" matTooltip="Large export, may take time">warning</mat-icon>

@@ -19,7 +19,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatDividerModule } from '@angular/material/divider';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ExportCreateComponent } from './export-create.component';
 import { ExportService } from '../export.service';
 import { EventService } from 'src/app/event/event.service';
@@ -106,13 +106,15 @@ describe('ExportCreateComponent', () => {
     expect(component.formProjections[0].fieldProjections.length).toEqual(2);
   });
 
-  it('defaults to exporting both observations and locations', () => {
-    expect(component.exportObservations).toBe(true);
-    expect(component.exportLocations).toBe(true);
+  it('defaults to exporting neither observations nor locations', () => {
+    expect(component.exportObservations).toBe(false);
+    expect(component.exportLocations).toBe(false);
   });
 
   it('sends both observations and locations when both are checked', () => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
+    component.exportLocations = true;
     component.exportFormat = ExportFormat.CSV;
     component.submit();
     const request = exportService.export.calls.mostRecent().args[1];
@@ -120,18 +122,18 @@ describe('ExportCreateComponent', () => {
     expect(request.locations).toBeDefined();
   });
 
-  it('sends only observations when locations is unchecked', () => {
+  it('sends only observations when only observations is checked', () => {
     component.eventControl.setValue(event);
-    component.exportLocations = false;
+    component.exportObservations = true;
     component.submit();
     const request = exportService.export.calls.mostRecent().args[1];
     expect(request.observations).toBeDefined();
     expect(request.locations).toBeUndefined();
   });
 
-  it('sends only locations when observations is unchecked', () => {
+  it('sends only locations when only locations is checked', () => {
     component.eventControl.setValue(event);
-    component.exportObservations = false;
+    component.exportLocations = true;
     component.submit();
     const request = exportService.export.calls.mostRecent().args[1];
     expect(request.observations).toBeUndefined();
@@ -140,8 +142,6 @@ describe('ExportCreateComponent', () => {
 
   it('requires at least one type to be checked', () => {
     component.eventControl.setValue(event);
-    component.exportObservations = false;
-    component.exportLocations = false;
     component.submit();
     expect(component.showTypeRequiredError).toBe(true);
     expect(exportService.export).not.toHaveBeenCalled();
@@ -149,6 +149,7 @@ describe('ExportCreateComponent', () => {
 
   it('omits projection when all fields selected', () => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
     component.exportFormat = ExportFormat.CSV;
     component.submit();
     const request = exportService.export.calls.mostRecent().args[1];
@@ -159,6 +160,7 @@ describe('ExportCreateComponent', () => {
     const formProjection: FormProjection = component.formProjections[0];
     formProjection.fieldProjections[1].selected = false;
     component.eventControl.setValue(event);
+    component.exportObservations = true;
     component.submit();
     const request = exportService.export.calls.mostRecent().args[1];
     expect(request.observations.projection).toEqual([{ formId: 10, fields: ['field1'] }]);
@@ -166,6 +168,8 @@ describe('ExportCreateComponent', () => {
 
   it('sends independent time ranges for observations and locations', () => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
+    component.exportLocations = true;
     component.observationExportTime = 3600;
     component.locationExportTime = 43200;
     component.submit();
@@ -177,6 +181,7 @@ describe('ExportCreateComponent', () => {
 
   it('includes keyword and condition in the export request from the field filter', fakeAsync(() => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
     component.keywordControl.setValue('wildfire');
     tick(300);
     component.submit();
@@ -186,6 +191,7 @@ describe('ExportCreateComponent', () => {
 
   it('applies the same keyword typed again after switching events', fakeAsync(() => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
     component.keywordControl.setValue('wildfire');
     tick(300);
 
@@ -256,6 +262,7 @@ describe('ExportCreateComponent', () => {
         fieldFilter: { keyword: 'wildfire', condition }
       });
 
+      seeded.exportObservations = true;
       seeded.submit();
 
       const request = exportService.export.calls.mostRecent().args[1];
@@ -268,9 +275,10 @@ describe('ExportCreateComponent', () => {
     });
 
     it('requests the preview with the seeded filters', () => {
+      const seeded = createWithFilters({ timeInterval: {}, isFlaggedImportant: true, fieldFilter: { keyword: 'wildfire' } });
       observationService.getObservationsPage.calls.reset();
 
-      createWithFilters({ timeInterval: {}, isFlaggedImportant: true, fieldFilter: { keyword: 'wildfire' } });
+      seeded.toggleExportObservations();
 
       const options = observationService.getObservationsPage.calls.mostRecent().args[1];
       expect(options.important).toBe(true);
@@ -294,6 +302,86 @@ describe('ExportCreateComponent', () => {
     });
   });
 
+  it('does not request previews while both export types are off', () => {
+    observationService.getObservationsPage.calls.reset();
+    locationService.getUserLocationsCount.calls.reset();
+
+    component.onFilterToggle('isImportant', { isUserInput: true, selected: true } as any);
+    component.onLocationMemberFilterChanged({ teamIds: [ 'team1' ], userIds: [] });
+
+    expect(observationService.getObservationsPage).not.toHaveBeenCalled();
+    expect(locationService.getUserLocationsCount).not.toHaveBeenCalled();
+  });
+
+  it('requests the observation preview when observations is turned on', () => {
+    observationService.getObservationsPage.calls.reset();
+
+    component.toggleExportObservations();
+
+    expect(observationService.getObservationsPage).toHaveBeenCalled();
+  });
+
+  it('keeps include attachments when observations is turned off and back on', () => {
+    component.eventControl.setValue(event);
+    component.toggleExportObservations();
+    component.toggleExportObservations();
+    component.toggleExportObservations();
+
+    component.submit();
+
+    const request = exportService.export.calls.mostRecent().args[1];
+    expect(request.observations.includeAttachments).toBe(true);
+  });
+
+  it('keeps updating the observation count after a failed request', () => {
+    observationService.getObservationsPage.and.returnValue(throwError(() => new Error('timeout')));
+    component.toggleExportObservations();
+    expect(component.loadingPreview).toBe(false);
+
+    observationService.getObservationsPage.and.returnValue(of({ items: [], totalCount: 5, links: { next: null, prev: null } }));
+    component.onFilterToggle('isImportant', { isUserInput: true, selected: true } as any);
+
+    expect(component.preview?.totalCount).toBe(5);
+  });
+
+  it('keeps updating the location count after a failed request', () => {
+    locationService.getUserLocationsCount.and.returnValue(throwError(() => new Error('timeout')));
+    component.toggleExportLocations();
+    expect(component.loadingLocationPreview).toBe(false);
+
+    locationService.getUserLocationsCount.and.returnValue(of({ totalCount: 3 }));
+    component.onLocationMemberFilterChanged({ teamIds: [ 'team1' ], userIds: [] });
+
+    expect(component.locationPreview?.totalCount).toBe(3);
+  });
+
+  it('requests the location preview when locations is turned on', () => {
+    locationService.getUserLocationsCount.calls.reset();
+
+    component.toggleExportLocations();
+
+    expect(locationService.getUserLocationsCount).toHaveBeenCalled();
+  });
+
+  it('applies a filter chip toggled by the user and refreshes the preview', () => {
+    component.exportObservations = true;
+    observationService.getObservationsPage.calls.reset();
+
+    component.onFilterToggle('isImportant', { isUserInput: true, selected: true } as any);
+
+    expect(component.isImportant).toBe(true);
+    expect(observationService.getObservationsPage.calls.mostRecent().args[1].important).toBe(true);
+  });
+
+  it('ignores filter chip changes that come from the binding', () => {
+    observationService.getObservationsPage.calls.reset();
+
+    component.onFilterToggle('isImportant', { isUserInput: false, selected: true } as any);
+
+    expect(component.isImportant).toBe(false);
+    expect(observationService.getObservationsPage).not.toHaveBeenCalled();
+  });
+
   it('clears the condition chips when the event is selected', () => {
     const conditionFilter = jasmine.createSpyObj('ObservationFieldFilterComponent', ['clear']);
     component.conditionFilter = conditionFilter;
@@ -306,6 +394,8 @@ describe('ExportCreateComponent', () => {
 
   it('exports the day shown in the date pickers when a custom time range is left untouched', () => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
+    component.exportLocations = true;
     component.observationExportTime = 'custom';
     component.locationExportTime = 'custom';
 
@@ -322,6 +412,8 @@ describe('ExportCreateComponent', () => {
 
   it('keeps observation and location member filters independent', () => {
     component.eventControl.setValue(event);
+    component.exportObservations = true;
+    component.exportLocations = true;
     component.onMemberFilterChanged({ teamIds: [ 'team1' ], userIds: [ 'user1' ] });
     component.onLocationMemberFilterChanged({ teamIds: [ 'team2' ], userIds: [ 'user2' ] });
     component.submit();

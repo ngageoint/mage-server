@@ -258,15 +258,8 @@ mat-paginator {
   margin-top: 12px;
 }
 
-.export-filter-toggles {
-  display: flex;
-  gap: 4px;
-}
-
-.export-filter-toggle--active {
-  background-color: var(--mat-sys-primary);
-  color: var(--mat-sys-on-primary);
-  border-radius: 50%;
+.export-filter-chips ::ng-deep .mdc-evolution-chip--with-avatar .mdc-evolution-chip__graphic {
+  padding-right: 0px;
 }
 
 .export-info {
