@@ -20,3 +20,10 @@
 .time mat-form-field {
   width: 100%;
 }
+
+:host ::ng-deep .mat-mdc-form-field .mdc-floating-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+  line-height: 1.2;
+}
