@@ -592,7 +592,7 @@ export interface MageForm {
   secondaryFeedField?: string
   /**
    * This is a list of references to fields that are dropdowns whose choices
-   * are MAGE users' names.
+   * are Mage users' names.
    * TODO: this could be modeled better as a general choice field that
    * specifies a data source for its choices
    */

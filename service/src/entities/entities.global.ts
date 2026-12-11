@@ -123,9 +123,9 @@ export const pageOf = <T>(items: T[], paging: PagingParameters, totalCount?: num
  * This interface is a simple mechanism to support referencing and fetching
  * content from URLs, especially custom schemes.  The need arose because feed
  * plugins can reference icons that are bundled within a plugin library.  Those
- * icons exist in their own plugin context separate from any MAGE server or
+ * icons exist in their own plugin context separate from any Mage server or
  * file system, so the plugin needs to reference and register the icons with
- * any given MAGE server runtime in a portable and context-independent way.
+ * any given Mage server runtime in a portable and context-independent way.
  */
 export interface UrlScheme {
   /**

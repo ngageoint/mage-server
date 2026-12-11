@@ -1,6 +1,6 @@
 
 /*
-This is a placeholder for defining MAGE's domain event service.  This will
+This is a placeholder for defining Mage's domain event service.  This will
 require some future thought about how to organize and expose domain events
 for plugin subscriptions.
 

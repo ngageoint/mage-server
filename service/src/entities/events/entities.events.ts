@@ -184,7 +184,7 @@ export interface MageEventRepository {
   findById(id: MageEventId): Promise<MageEvent | null>
   findAllByIds(ids: MageEventId[]): Promise<{ [id: number]: MageEventAttrs | null }>
   /**
-   * Return all the MAGE events that are not {@link MageEventAttrs.complete | complete}.
+   * Return all the Mage events that are not {@link MageEventAttrs.complete | complete}.
    */
   findActiveEvents(): Promise<MageEventAttrs[]>
   /**

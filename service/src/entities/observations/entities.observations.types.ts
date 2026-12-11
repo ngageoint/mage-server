@@ -140,7 +140,7 @@ export interface Attachment {
    * The attachment's content locator is an abstract term that mostly exists
    * to reconcile with the legacy design of storing the relative file system
    * path of an attachment's file on the attachment document itself.  However,
-   * as MAGE transitions to cloud-native infrastructure, one can more easily
+   * as Mage transitions to cloud-native infrastructure, one can more easily
    * envision swapping some sort of cloud-based BLOB storage service for the
    * legacy local file system storage.  Renaming the old `relativePath`
    * property to `contentLocator` is an attempt to allow for saving a lookup key

@@ -95,7 +95,7 @@
 
             @if (wmsOtherLayers().length > 0) {
                 <div class="wms-other-layers-section">
-                    <h5 class="warning-text">These layers appear to not be available in EPSG:3857. MAGE clients can
+                    <h5 class="warning-text">These layers appear to not be available in EPSG:3857. Mage clients can
                         only show EPSG:3857 layers.</h5>
                     <div class="wms-layers-list">
                         @for (layer of filteredWmsOtherLayers(); track layer.Name) {

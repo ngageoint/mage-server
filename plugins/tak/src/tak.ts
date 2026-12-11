@@ -7,7 +7,7 @@ import { URL } from 'url'
 /**
  * TAK devices exchange situational awareness data as Cursor-on-Target (CoT)
  * events. This service type connects to a TAK Server's Marti API to pull
- * those events in as a MAGE feed. Both a real Gov TAK Server and an
+ * those events in as a Mage feed. Both a real Gov TAK Server and an
  * OpenTAKServer instance (via its Marti-compatibility layer) speak the same
  * API, so one service type covers both - the admin just points baseUrl at
  * whichever server they have.
@@ -26,7 +26,7 @@ export class TakServerServiceType implements FeedServiceType {
     properties: {
       baseUrl: { type: 'string', title: 'Base URL', description: 'GovTAK or OpenTAK Server' },
       port: { type: 'integer', title: 'Port', description: 'Port for TAK Server' },
-      cotPort: { type: 'integer', title: 'CoT Port', description: 'TCP port for sending MAGE events to the TAK server' },
+      cotPort: { type: 'integer', title: 'CoT Port', description: 'TCP port for sending Mage events to the TAK server' },
       username: { type: 'string', title: 'Username', description: 'Server username' },
       password: { type: 'string', title: 'Password', description: 'Server password' }
     },

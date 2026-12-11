@@ -8,7 +8,7 @@ import { Form, FormId } from '@ngageoint/mage.service/lib/entities/events/entiti
 export class EventTransform {
 
     /**
-     * The MAGE event.
+     * The Mage event.
      */
     mageEvent: MageEvent | null;
 
@@ -20,7 +20,7 @@ export class EventTransform {
     /**
      * Creates a new instance of EventTransform.
      * @param {ArcGISPluginConfig} config The plugins configuration.
-     * @param {MageEvent | null} mageEvent The MAGE Event.
+     * @param {MageEvent | null} mageEvent The Mage Event.
      */
     constructor(config: ArcGISPluginConfig, mageEvent: MageEvent | null) {
         this.mageEvent = mageEvent;
@@ -83,7 +83,7 @@ export class EventTransform {
 
     /**
      * Initialize the archived form fields.
-     * @param {Form[]} forms MAGE event form definitions
+     * @param {Form[]} forms Mage event form definitions
      * @param {FieldAttributesFormConfig | null} formAttributes Form attributes override mappings
      */
     private initializeArchivedFields(forms: Form[], formAttributes: FieldAttributesFormConfig | null) {

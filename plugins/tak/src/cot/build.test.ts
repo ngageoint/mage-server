@@ -39,9 +39,9 @@ describe('buildCotEventXml', () => {
   it('builds a CoT event with a stable, prefixed uid and the observation point', () => {
     const observation = fakeObservation({ id: 'obs-42', primaryFeedField: 'title' })
     const built = buildCotEventXml(observation, EVENT_NAME)
-    expect(built?.uid).toBe('MAGE-obs-42')
+    expect(built?.uid).toBe('mage-obs-42')
     const event = parseCotEvent(built!.xml)
-    expect(event?.uid).toBe('MAGE-obs-42')
+    expect(event?.uid).toBe('mage-obs-42')
     expect(event?.point).toEqual({ lat: 48.3794, lon: 31.1656, hae: 0, ce: 9999999, le: 9999999 })
   })
 
@@ -97,10 +97,10 @@ describe('buildCotEventXml', () => {
     expect(callsignOf(built!.xml)).toBe('Fuel Depot')
   })
 
-  it('includes the MAGE event name in remarks', () => {
+  it('includes the Mage event name in remarks', () => {
     const observation = fakeObservation()
     const built = buildCotEventXml(observation, EVENT_NAME)
-    expect(built!.xml).toContain('MAGE event: Hurricane Response')
+    expect(built!.xml).toContain('Mage event: Hurricane Response')
   })
 
   it('sets stale to 1 hour after start', () => {

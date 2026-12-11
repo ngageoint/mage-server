@@ -16,7 +16,7 @@ exports.up = async function (done) {
         enabled: true,
         name: 'local',
         type: 'local',
-        title: 'MAGE Username/Password',
+        title: 'Mage Username/Password',
         textColor: localSettings.textColor,
         buttonColor: localSettings.buttonColor,
         icon: binIcon,

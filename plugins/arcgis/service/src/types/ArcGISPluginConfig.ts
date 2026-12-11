@@ -54,12 +54,12 @@ export interface ArcGISPluginConfig {
   attachmentModifiedTolerance: number
 
   /**
-   * Default length of ArcGIS created text fields from MAGE form text fields
+   * Default length of ArcGIS created text fields from Mage form text fields
    */
   textFieldLength: number
 
   /**
-   * Default length of ArcGIS created text fields from MAGE form text areas
+   * Default length of ArcGIS created text fields from Mage form text areas
    */
   textAreaFieldLength: number
 
@@ -109,7 +109,7 @@ export interface ArcGISPluginConfig {
   createdAtField?: string
 
   /**
-   * The last modified field attribute name from MAGE observations
+   * The last modified field attribute name from Mage observations
    */
   lastModifiedField?: string
 
@@ -134,7 +134,7 @@ export interface ArcGISPluginConfig {
   attributes?: { [attribute: string]: AttributeConfig }
 
   /**
-   * Per-event observation sync filter. Maps a MAGE event id to a datetime
+   * Per-event observation sync filter. Maps a Mage event id to a datetime
    * string; only observations whose properties.timestamp is at or after
    * that value are synced to ArcGIS for that event. An event with no
    * entry (or this field entirely absent) syncs all observations (default).

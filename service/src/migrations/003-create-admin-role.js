@@ -19,7 +19,7 @@ exports.up = function(done) {
 
   const adminRole = {
     name: "ADMIN_ROLE",
-    description: "The administrative role grants permission to perform all MAGE functions.",
+    description: "The administrative role grants permission to perform all Mage functions.",
     permissions: adminPermissions
   };
 

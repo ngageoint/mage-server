@@ -18,8 +18,8 @@ export interface ArcServiceInterface {
   fetchPushStatus(eventId: number, pageIndex: number, pageSize: number): Observable<PushedObservationsPage>
 }
 
-// 'sent': found on the ArcGIS layer and still active in MAGE.
-// 'archived': found on the ArcGIS layer, but has since been archived (deleted) in MAGE.
+// 'sent': found on the ArcGIS layer and still active in Mage.
+// 'archived': found on the ArcGIS layer, but has since been archived (deleted) in Mage.
 export type PushStatus = 'sent' | 'archived'
 
 // whether a single attachment on a pushed observation made it to the arc feature layer
@@ -28,7 +28,7 @@ export interface PushedAttachment {
   sent: boolean
 }
 
-// a MAGE observation that has already been synced to an ArcGIS feature layer
+// a Mage observation that has already been synced to an ArcGIS feature layer
 export interface PushedObservation {
   id: string
   createdAt: string

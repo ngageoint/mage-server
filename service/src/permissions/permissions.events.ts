@@ -57,7 +57,7 @@ export class EventPermissionServiceImpl {
   }
 
   /**
-   * Check whether the given user is a member of any of the given MAGE event's
+   * Check whether the given user is a member of any of the given Mage event's
    * teams.
    * TODO: This is arguably an entity-layer function, but is here for now as
    * the concept of team membership only really has value in access control

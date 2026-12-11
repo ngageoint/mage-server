@@ -48,13 +48,13 @@ const makeController = (overrides: {
   }
   const trackingRepository = {
     findByObservation: jest.fn(async (eventId: number, observationId: string) =>
-      tracked[observationId] ? { eventId, observationId, takUid: `MAGE-${observationId}`, callsign: tracked[observationId].callsign ?? `Callsign-${observationId}`, firstPushedAt: tracked[observationId].lastSyncedAt, lastSyncedAt: tracked[observationId].lastSyncedAt } : null
+      tracked[observationId] ? { eventId, observationId, takUid: `mage-${observationId}`, callsign: tracked[observationId].callsign ?? `Callsign-${observationId}`, firstPushedAt: tracked[observationId].lastSyncedAt, lastSyncedAt: tracked[observationId].lastSyncedAt } : null
     ),
     findAllForEvent: jest.fn(async () => Object.entries(tracked).map(([ observationId, t ]) => ({
-      eventId: 1, observationId, takUid: `MAGE-${observationId}`, callsign: t.callsign ?? `Callsign-${observationId}`, firstPushedAt: t.lastSyncedAt, lastSyncedAt: t.lastSyncedAt
+      eventId: 1, observationId, takUid: `mage-${observationId}`, callsign: t.callsign ?? `Callsign-${observationId}`, firstPushedAt: t.lastSyncedAt, lastSyncedAt: t.lastSyncedAt
     }))),
     findRecentForEvent: jest.fn(async (eventId: number, limit: number) => Object.entries(tracked)
-      .map(([ observationId, t ]) => ({ eventId, observationId, takUid: `MAGE-${observationId}`, callsign: t.callsign ?? `Callsign-${observationId}`, firstPushedAt: t.lastSyncedAt, lastSyncedAt: t.lastSyncedAt }))
+      .map(([ observationId, t ]) => ({ eventId, observationId, takUid: `mage-${observationId}`, callsign: t.callsign ?? `Callsign-${observationId}`, firstPushedAt: t.lastSyncedAt, lastSyncedAt: t.lastSyncedAt }))
       .sort((a, b) => b.lastSyncedAt.getTime() - a.lastSyncedAt.getTime())
       .slice(0, limit)),
     recordPush: jest.fn(async () => ({}))
@@ -67,7 +67,7 @@ const makeController = (overrides: {
   }
   const log = { warn: jest.fn(), error: jest.fn() }
   const send = overrides.send ?? jest.fn(async () => undefined)
-  const buildCot = overrides.buildCot ?? jest.fn((observation: any) => ({ uid: `MAGE-${observation.id}`, xml: `<event uid="MAGE-${observation.id}"/>`, callsign: `Callsign-${observation.id}` }))
+  const buildCot = overrides.buildCot ?? jest.fn((observation: any) => ({ uid: `mage-${observation.id}`, xml: `<event uid="mage-${observation.id}"/>`, callsign: `Callsign-${observation.id}` }))
 
   const resolveConnection = createTakConnectionResolver(
     mageEventRepository as any,
@@ -138,8 +138,8 @@ describe('TakPushController', () => {
     await controller.pushEventObservations(1)
 
     expect(buildCot).toHaveBeenCalledWith(expect.objectContaining({ id: 'obs-1' }), 'Test Event')
-    expect(send).toHaveBeenCalledWith('tak.example.com', 8088, '<event uid="MAGE-obs-1"/>')
-    expect(trackingRepository.recordPush).toHaveBeenCalledWith(1, 'obs-1', 'MAGE-obs-1', expect.any(Date), 'Callsign-obs-1')
+    expect(send).toHaveBeenCalledWith('tak.example.com', 8088, '<event uid="mage-obs-1"/>')
+    expect(trackingRepository.recordPush).toHaveBeenCalledWith(1, 'obs-1', 'mage-obs-1', expect.any(Date), 'Callsign-obs-1')
   })
 
   it('skips an observation that has not changed since it was last synced', async () => {
@@ -218,7 +218,7 @@ describe('TakPushController', () => {
     await controller.pushEventObservations(1)
 
     expect(log.error).toHaveBeenCalled()
-    expect(trackingRepository.recordPush).toHaveBeenCalledWith(1, 'obs-ok', 'MAGE-obs-ok', expect.any(Date), 'Callsign-obs-ok')
+    expect(trackingRepository.recordPush).toHaveBeenCalledWith(1, 'obs-ok', 'mage-obs-ok', expect.any(Date), 'Callsign-obs-ok')
     expect(trackingRepository.recordPush).not.toHaveBeenCalledWith(1, 'obs-fail', expect.anything(), expect.anything(), expect.anything())
   })
 

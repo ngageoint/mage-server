@@ -19,7 +19,13 @@ mat-toolbar {
 .menu {
   flex: 1;
   display: flex;
+  align-items: center;
   justify-content: flex-start;
+}
+
+.title {
+  font-size: 1.1rem;
+  font-weight: 500;
 }
 
 .collapsed-menu {

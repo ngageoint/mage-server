@@ -36,7 +36,7 @@ const InjectedServices = {
 }
 
 /**
- * The MAGE SFTP Plugin finds new MAGE observations and if enabled will send observations
+ * The Mage SFTP Plugin finds new Mage observations and if enabled will send observations
  * to an SFTP endpoint.
  */
 const sftpPluginHooks: InitPluginHook<typeof InjectedServices> = {

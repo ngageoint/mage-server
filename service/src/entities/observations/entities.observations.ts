@@ -103,7 +103,7 @@ const ObservationConstructionToken = Symbol('ObservationConstructor')
 export class Observation implements Readonly<ObservationAttrs> {
 
   /**
-   * Validate the given observation attributes against the given MAGE event's
+   * Validate the given observation attributes against the given Mage event's
    * constraints and forms, and create the corresponding `Observation` instance
    * with the validation result.
    * @param attrs
@@ -856,7 +856,7 @@ export interface ObservationSearchRepository {
 
 /**
  * This repository provides persistence operations for `Observation` entities
- * within the scope of one MAGE event.
+ * within the scope of one Mage event.
  */
 export interface EventScopedObservationRepository {
   readonly eventScope: MageEventId

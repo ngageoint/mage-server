@@ -4,6 +4,7 @@
       <button matIconButton *ngIf="state === 'map'" (click)="toggleFeed()">
         <mat-icon>menu</mat-icon>
       </button>
+      <span class="title">Mage</span>
     </div>
 
     <button class="event-title" [cdkMenuTriggerFor]="eventPanel" [cdkMenuPosition]="eventMenuPosition" (cdkMenuOpened)="onEventMenuOpened()">

@@ -11,7 +11,7 @@ import { Form, FormField, FormFieldType } from "@ngageoint/mage.service/lib/enti
 import { Model as IconModel } from '@ngageoint/mage.service/lib/models/icon';
 import { Polygon } from 'geojson'
 
-describe('MAGE observation to ArcGIS feature transformer', () => {
+describe('Mage observation to ArcGIS feature transformer', () => {
 
   let simpleStyle: LineStyle = {fill: '#FACADE'} as LineStyle;
   let emptyACL: Acl = {} as Acl;

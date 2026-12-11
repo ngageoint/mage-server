@@ -331,11 +331,11 @@ export class UserDetailsViewComponent implements OnInit, OnDestroy {
       return '';
     }
     if (!this.user.active) {
-      return 'Activating allows this user to access MAGE.';
+      return 'Activating allows this user to access Mage.';
     }
     return this.user.enabled
-      ? 'Disabling prevents this user from accessing MAGE. Account information is retained and access can be restored at any time.'
-      : 'Enabling restores MAGE access for this user.';
+      ? 'Disabling prevents this user from accessing Mage. Account information is retained and access can be restored at any time.'
+      : 'Enabling restores Mage access for this user.';
   }
 
   toggleAccountStatus(): void {

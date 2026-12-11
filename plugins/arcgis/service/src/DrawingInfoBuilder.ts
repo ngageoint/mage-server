@@ -14,7 +14,7 @@ import { IconDocumentResolved } from "@ngageoint/mage.service/lib/api/icon";
  *
  * This class is responsible for building an ArcGIS feature layer `drawingInfo` object
  * containing a "unique value" renderer configured to render the proper symbology
- * for the MAGE events that sync to the feature layer.
+ * for the Mage events that sync to the feature layer.
  *
  * At a high level, the logic is:
  * - if no events are syncing, no drawingInfo is built
@@ -60,7 +60,7 @@ export class DrawingInfoBuilder {
   }
 
   /**
-   * set the MAGE events for which to build a drawing info object
+   * set the Mage events for which to build a drawing info object
    * @param events
    */
   events(events: MageEvent[]): DrawingInfoBuilder {
@@ -164,7 +164,7 @@ export class DrawingInfoBuilder {
   /**
    * Create a uniqueValue renderer info object for the given event, form, and field values
    * @param {IconDocumentResolved} icon the icon for which to build the renderer value info
-   * @param {MageEvent} event MAGE event definition
+   * @param {MageEvent} event Mage event definition
    * @param {string} uniqueValuePrefix prefix to include with the combined field value string
    * @private
    * @returns unique value renderer info object
@@ -259,17 +259,17 @@ export class DrawingInfoBuilder {
   }
 
   /**
-   * build a drawingInfo object for the given set of MAGE events
+   * build a drawingInfo object for the given set of Mage events
    * @returns drawingInfo object
    */
   async build(): Promise<{ [key: string]: any } | null> {
     if (this._events.length == 0) {
-      this._console.debug("Not creating drawing info for layer without any associated MAGE events");
+      this._console.debug("Not creating drawing info for layer without any associated Mage events");
       return null;
     }
 
     if (this._events.length > 1 && this._config.eventIdField === undefined) {
-      this._console.debug("Cannot create drawing info for layer with multiple MAGE events without an event ID field configured");
+      this._console.debug("Cannot create drawing info for layer with multiple Mage events without an event ID field configured");
       return null;
     }
 
@@ -355,7 +355,7 @@ export class DrawingInfoBuilder {
 
   /**
    * Build the "default" value info object for the event itself, without icon field value
-   * @param {MageEvent} event MAGE event
+   * @param {MageEvent} event Mage event
    * @private
    */
   private async buildEventValueInfo(event: MageEvent): Promise<{ [key:string]:any }> {
