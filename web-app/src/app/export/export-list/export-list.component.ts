@@ -1,41 +1,39 @@
-import { Component, EventEmitter, Inject, OnDestroy, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, output, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatRippleModule } from '@angular/material/core';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { ExportService } from '../export.service';
-import { Subscription } from 'rxjs';
 import { SidebarService } from 'src/app/sidebar/sidebar.service';
 import { Export, ExportStatus } from '../entities.export';
+import { ExportListItemComponent } from './export-list-item.component';
 
 @Component({
   selector: 'export-list',
   templateUrl: 'export-list.component.html',
   styleUrls: ['./export-list.component.scss'],
-  standalone: false
+  imports: [MatToolbarModule, MatRippleModule, MatDividerModule, MatButtonModule, MatIconModule, ExportListItemComponent]
 })
-export class ExportListComponent implements OnInit, OnDestroy {
-  @Output() create = new EventEmitter<void>()
+export class ExportListComponent implements OnInit {
+  readonly create = output<void>()
 
-  exportStatus = ExportStatus
-  exports: Export[] = []
-  exportsSubscription: Subscription
+  protected readonly exportStatus = ExportStatus
+  protected readonly exports = signal<Export[]>([])
 
-  constructor(
-    @Inject(ExportService) public exportService: ExportService,
-    private sidebarService: SidebarService,
-  ) { }
+  readonly exportService = inject(ExportService)
+  private readonly sidebarService = inject(SidebarService)
+  private readonly destroyRef = inject(DestroyRef)
 
   ngOnInit(): void {
-    this.exportsSubscription = this.exportService.exports$.subscribe({
-      next: (exports => {
-        this.exports = exports
+    this.exportService.exports$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (exports => {
+          this.exports.set(exports)
+        })
       })
-    })
-  }
-
-  ngOnDestroy(): void {
-    this.exportsSubscription?.unsubscribe()
-  }
-
-  trackExport(_index: number, exp: Export) {
-    return exp.id
   }
 
   onCreate(): void {

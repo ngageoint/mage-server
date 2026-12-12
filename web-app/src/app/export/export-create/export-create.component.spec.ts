@@ -1,24 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick, waitForAsync } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatSelectModule } from '@angular/material/select';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatIconModule } from '@angular/material/icon';
-import { MatCardModule } from '@angular/material/card';
-import { MatRippleModule } from '@angular/material/core';
-import { MatExpansionModule } from '@angular/material/expansion';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatListModule } from '@angular/material/list';
-import { MatPaginatorModule } from '@angular/material/paginator';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatDividerModule } from '@angular/material/divider';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { MatMomentDateModule } from '@angular/material-moment-adapter';
 import { of } from 'rxjs';
 import { ExportCreateComponent } from './export-create.component';
 import { ExportService } from '../export.service';
@@ -66,21 +48,14 @@ describe('ExportCreateComponent', () => {
     exportService.export.calls.reset();
 
     TestBed.configureTestingModule({
-      imports: [
-        FormsModule, ReactiveFormsModule, MatAutocompleteModule, MatFormFieldModule, MatInputModule,
-        MatCheckboxModule, MatChipsModule, MatSelectModule, MatToolbarModule, MatIconModule, MatCardModule,
-        MatRippleModule, MatExpansionModule, MatSlideToggleModule, MatListModule, MatPaginatorModule,
-        MatDatepickerModule, MatProgressSpinnerModule, MatDividerModule
-      ],
-      declarations: [ExportCreateComponent],
+      imports: [ExportCreateComponent, MatMomentDateModule],
       providers: [
         { provide: ExportService, useValue: exportService },
         { provide: EventService, useValue: eventService },
         { provide: FilterService, useValue: filterService },
         { provide: ObservationService, useValue: observationService },
         { provide: LocationService, useValue: locationService },
-        { provide: SessionService, useValue: sessionService },
-        provideNoopAnimations()
+        { provide: SessionService, useValue: sessionService }
       ],
       schemas: [NO_ERRORS_SCHEMA]
     }).compileComponents();
@@ -102,8 +77,8 @@ describe('ExportCreateComponent', () => {
   });
 
   it('should build form projections from the selected event', () => {
-    expect(component.formProjections.length).toEqual(1);
-    expect(component.formProjections[0].fieldProjections.length).toEqual(2);
+    expect(component.formProjections).toHaveSize(1);
+    expect(component.formProjections[0].fieldProjections).toHaveSize(2);
   });
 
   it('defaults to exporting both observations and locations', () => {
@@ -295,13 +270,12 @@ describe('ExportCreateComponent', () => {
   });
 
   it('clears the condition chips when the event is selected', () => {
-    const conditionFilter = jasmine.createSpyObj('ObservationFieldFilterComponent', ['clear']);
-    component.conditionFilter = conditionFilter;
     component.eventControl.setValue(event);
+    const clearSpy = spyOn(component.conditionFilter()!, 'clear');
 
     component.onEventSelected({ option: { value: event } } as any);
 
-    expect(conditionFilter.clear).toHaveBeenCalled();
+    expect(clearSpy).toHaveBeenCalled();
   });
 
   it('exports the day shown in the date pickers when a custom time range is left untouched', () => {

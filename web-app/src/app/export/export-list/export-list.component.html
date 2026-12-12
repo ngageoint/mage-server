@@ -4,10 +4,12 @@
   </mat-toolbar>
 
   <div class="export__form">
-    <div *ngFor="let export of exports; trackBy: trackExport" (click)="onClick(export)" class="export__item" matRipple>
-      <export-list-item [item]="export"></export-list-item>
-      <mat-divider></mat-divider>
-    </div>
+    @for (export of exports(); track export.id) {
+      <button (click)="onClick(export)" class="export__item" matRipple>
+        <export-list-item [item]="export"></export-list-item>
+        <mat-divider></mat-divider>
+      </button>
+    }
   </div>
 
   <button matMiniFab class="export__button" (click)="onCreate()">
