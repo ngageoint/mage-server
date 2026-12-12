@@ -1,5 +1,5 @@
 <mat-form-field appearance="fill" class="member-filter-field">
-  <mat-label>Filter by Team or User</mat-label>
+  <mat-label>Team or Member</mat-label>
 
   <mat-chip-grid #chipGridMember>
     @for (item of selected(); track item.type + ':' + item.id) {
@@ -34,6 +34,4 @@
       </mat-optgroup>
     }
   </mat-autocomplete>
-
-  <mat-hint>Filter observations by team or user</mat-hint>
 </mat-form-field>

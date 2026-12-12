@@ -8,11 +8,12 @@ import { MageEvent as FilterEvent } from 'src/app/entities/event/entities.event'
 import { Export, ExportFormat, ExportFormProjection, ExportRequest, FormProjection } from '../entities.export';
 import { Condition, ObservationFieldFilter } from '../../entities/observation/filter/entities.observation.filter'
 import { MemberFilterSelection } from '../../event/event-member-filter.component';
-import { debounceTime, EMPTY, map, Observable, startWith, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, EMPTY, map, Observable, startWith, Subject, switchMap } from 'rxjs';
 import { PageEvent } from '@angular/material/paginator';
 import { AbstractControl, FormControl, ValidationErrors } from '@angular/forms';
 import { EventService } from 'src/app/event/event.service';
 import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { MatChipSelectionChange } from '@angular/material/chips';
 import { ObservationService, ObservationsPage, ObservationsPageRequestOptions } from 'src/app/observation/observation.service';
 import { SessionService } from 'src/app/http/session.service';
 import { LocationService } from 'src/app/user/location/location.service';
@@ -23,6 +24,8 @@ type ExportFormatOption = {
   text: string
   value: ExportFormat
 }
+
+type ObservationFilterToggle = 'hasAttachments' | 'isFavorite' | 'isImportant'
 
 const filterDefinitions = {
   members: { icon: 'group', tooltip: 'Members' },
@@ -61,8 +64,8 @@ export class ExportCreateComponent implements OnInit {
 
   filteredEvents?: Observable<FilterEvent[]>
 
-  exportObservations = true
-  exportLocations = true
+  exportObservations = false
+  exportLocations = false
   showTypeRequiredError = false
   showIncompleteConditionError = false
 
@@ -166,14 +169,26 @@ export class ExportCreateComponent implements OnInit {
     this.locationEndDate = locationFilter?.timeInterval?.options?.endDate ?? this.defaultEndDate
 
     this.getObservations$.pipe(
-      switchMap(options => this.exportEvent ? this.observationService.getObservationsPage(this.exportEvent, options) : EMPTY)
+      switchMap(options => this.exportEvent
+        ? this.observationService.getObservationsPage(this.exportEvent, options).pipe(
+          catchError(() => {
+            this.loadingPreview = false
+            return EMPTY
+          }))
+        : EMPTY)
     ).subscribe(result => {
       this.preview = result
       this.loadingPreview = false
     })
 
     this.getLocations$.pipe(
-      switchMap(options => this.exportEvent ? this.locationService.getUserLocationsCount(this.exportEvent, options) : EMPTY)
+      switchMap(options => this.exportEvent
+        ? this.locationService.getUserLocationsCount(this.exportEvent, options).pipe(
+          catchError(() => {
+            this.loadingLocationPreview = false
+            return EMPTY
+          }))
+        : EMPTY)
     ).subscribe(result => {
       this.locationPreview = result
       this.loadingLocationPreview = false
@@ -210,9 +225,7 @@ export class ExportCreateComponent implements OnInit {
 
   toggleExportObservations(): void {
     this.exportObservations = !this.exportObservations
-    if (!this.exportObservations) {
-      this.includeAttachments = false
-    } else {
+    if (this.exportObservations) {
       this.showTypeRequiredError = false
       this.refreshPreview()
     }
@@ -267,7 +280,7 @@ export class ExportCreateComponent implements OnInit {
   }
 
   getLocations(): void {
-    if (!this.exportEvent) return
+    if (!this.exportEvent || !this.exportLocations) return
 
     const options: { startDate?: string, endDate?: string, users?: string[], teams?: string[] } = {}
 
@@ -375,6 +388,12 @@ export class ExportCreateComponent implements OnInit {
     this.refreshPreview()
   }
 
+  onFilterToggle(toggle: ObservationFilterToggle, change: MatChipSelectionChange): void {
+    if (!change.isUserInput) return
+    this[toggle] = change.selected
+    this.refreshPreview()
+  }
+
   onMemberFilterChanged(selection: MemberFilterSelection): void {
     this.memberFilter = (selection.teamIds.length || selection.userIds.length) ? selection : null
     this.refreshPreview()
@@ -397,7 +416,7 @@ export class ExportCreateComponent implements OnInit {
   }
 
   getObservations(page = 0): void {
-    if (!this.exportEvent) return
+    if (!this.exportEvent || !this.exportObservations) return
 
     const options: ObservationsPageRequestOptions = {
       states: 'active',
