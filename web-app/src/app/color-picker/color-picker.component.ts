@@ -42,7 +42,7 @@ export class ColorPickerComponent {
 
   private readonly committed = computed(() => toState(this.hexColor() || '#000000ff', 0));
   readonly state = linkedSignal(() => this.committed());
-  readonly background = linkedSignal(() => this.getRGBAStyle(this.state().rgb));
+  readonly background = linkedSignal(() => this.getRGBAStyle(this.committed().rgb));
   readonly activeBackground = computed(() => this.getRGBAStyle(this.state().rgb));
 
   private overlayRef: OverlayRef | null = null;
@@ -63,8 +63,7 @@ export class ColorPickerComponent {
   }
 
   cancel(): void {
-    this.state.set(toState(this.committed()));
-    this.closeOverlay();
+    this.state.set(this.committed());
   }
 
   open(): void {
