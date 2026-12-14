@@ -6,6 +6,7 @@ const log = require('../logger').child({ component: 'authentication' })
   , userTransformer = require('../transformers/user')
   , AuthInit = require('./index')
   , { LocalIdpErrorCode } = require('../local-idp/local-idp.entities');
+const { AuthenticationProtocolId } = require('../ingress/ingress.entities')
 
 function configure() {
   const { passport } = AuthInit;
@@ -39,8 +40,8 @@ function configure() {
           return failedLogin('account disabled', 'Your account has been disabled, please contact a Mage administrator for assistance.');
         }
 
-        if (Authentication.identityProviderTypeOf(user.authentication) !== 'local') {
-          return failedLogin('not a local account', 'You do not have a local account, please contact a Mage administrator for assistance.');
+        if (Authentication.identityProviderTypeOf(user.authentication) !== AuthenticationProtocolId.Local) {
+          return failedLogin('not a local account', 'You do not have a local account.  Please contact a Mage administrator for assistance.');
         }
 
         if (!user.authentication.authenticationConfiguration.enabled) {
@@ -59,7 +60,7 @@ function configure() {
         localIdpService.authenticate({ username: user.username, password })
           .then(result => {
             if (!result) {
-              return failedLogin('local account not found', 'You do not have a local account, please contact a Mage administrator for assistance.');
+              return failedLogin('local account not found', 'You do not have a local account.  Please contact a Mage administrator for assistance.');
             }
             if (result.authenticated) {
               return done(null, user);
@@ -68,9 +69,9 @@ function configure() {
             if (failure.code === LocalIdpErrorCode.AccountLocked) {
               const { lockedUntil } = failure.account.security;
               if (!lockedUntil) {
-                return failedLogin('account locked indefinitely', 'Your account has been locked, please contact a Mage administrator for assistance.');
+                return failedLogin('account locked indefinitely', 'Your account has been locked.  Please contact a Mage administrator for assistance.');
               }
-              return failedLogin('account locked', 'Your account has been temporarily locked, please try again later or contact a Mage administrator for assistance.', {
+              return failedLogin('account locked', 'Your account has been temporarily locked.  Please try again later or contact a Mage administrator for assistance.', {
                 lockedUntil: lockedUntil ? lockedUntil.toISOString() : null
               });
             }

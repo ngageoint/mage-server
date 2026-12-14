@@ -4,7 +4,7 @@ Scans observation attachment content for viruses/malware before it's made availa
 
 ## How it works
 
-Unlike SFTP/ArcGIS, this plugin doesn't run its own polling loop — it registers a single hook into MAGE core's shared attachment-processing pipeline (`main.impl.attachment_processing.ts`), which already stages every uploaded attachment and periodically runs it through whatever hooks any enabled plugin has registered.
+Unlike SFTP/ArcGIS, this plugin doesn't run its own polling loop — it registers a single hook into Mage core's shared attachment-processing pipeline (`main.impl.attachment_processing.ts`), which already stages every uploaded attachment and periodically runs it through whatever hooks any enabled plugin has registered.
 
 1. An attachment is uploaded and staged (core mechanism, not clamav-specific)
 2. Core's background job picks up the staged file and runs the registered hooks against it — `clamavHook` is one of them

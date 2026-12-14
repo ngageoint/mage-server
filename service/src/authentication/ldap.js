@@ -1,5 +1,5 @@
 const { Client, InvalidCredentialsError } = require('ldapts')
-  , log = require('winston')
+  , log = require('../logger')
   , User = require('../models/user')
   , Role = require('../models/role')
   , TokenAssertion = require('./verification').TokenAssertion
@@ -35,7 +35,7 @@ async function authenticateLdap(username, password, strategy) {
         scope: strategy.settings.groupSearchScope || 'sub',
         filter: groupFilter
       });
-      
+
       if (!groupEntries.length)
         return null;
 
@@ -50,7 +50,7 @@ async function authenticateLdap(username, password, strategy) {
 
 function ldapErrorMessage(err, strategyTitle) {
   const diag = err.message || '';
-  
+
   if (diag.includes('530')) return `Not Permitted to login to ${strategyTitle} account at this time.`;
   if (diag.includes('531')) return `Not permited to logon to ${strategyTitle} account at this workstation.`;
   if (diag.includes('532')) return `${strategyTitle} password expired.`;
@@ -58,7 +58,7 @@ function ldapErrorMessage(err, strategyTitle) {
   if (diag.includes('701')) return `${strategyTitle} account expired.`;
   if (diag.includes('773')) return `User must reset ${strategyTitle} password.`;
   if (diag.includes('775')) return `${strategyTitle} user account locked.`;
-  
+
   return `Invalid ${strategyTitle} username/password.`;
 }
 
@@ -138,7 +138,7 @@ function initialize(strategy) {
       let role;
       try {
         role = await new Promise((resolve, reject) => {
-          Role.getRole('USER_ROLE', (err, r) => { 
+          Role.getRole('USER_ROLE', (err, r) => {
             if (err)
               reject(err);
             else
@@ -175,31 +175,31 @@ function initialize(strategy) {
 
       if (!newUser.authentication.authenticationConfiguration?.enabled) {
         log.warn(newUser.authentication.authenticationConfiguration?.title + ' authentication is not enabled');
-        return res.status(401).send('Authentication method is not enabled, please contact a MAGE administrator for assistance.');
+        return res.status(401).send('Authentication method is not enabled, please contact a Mage administrator for assistance.');
       }
       if (!newUser.active) {
-        return res.status(403).send('User account is not approved, please contact your MAGE administrator to approve your account.');
+        return res.status(403).send('User account is not approved, please contact your Mage administrator to approve your account.');
       }
       user = newUser;
     }
 
     if (!user.active) {
-      return res.status(403).send('User account is not approved, please contact your MAGE administrator to approve your account.');
+      return res.status(403).send('User account is not approved, please contact your Mage administrator to approve your account.');
     }
 
     if (!user.enabled) {
       log.warn('Failed user login attempt: User ' + user.username + ' account is disabled.');
-      return res.status(401).send('Your account has been disabled, please contact a MAGE administrator for assistance.');
+      return res.status(401).send('Your account has been disabled, please contact a Mage administrator for assistance.');
     }
 
     if (!user.authentication.idpId) {
       log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
-      return res.status(401).send(strategy.title + ' authentication is not configured, please contact a MAGE administrator for assistance.');
+      return res.status(401).send(strategy.title + ' authentication is not configured, please contact a Mage administrator for assistance.');
     }
 
     if (!user.authentication.authenticationConfiguration?.enabled) {
       log.warn('Failed user login attempt: Authentication ' + user.authentication.authenticationConfiguration?.title + ' is disabled.');
-      return res.status(401).send(user.authentication.authenticationConfiguration?.title + ' authentication is disabled, please contact a MAGE administrator for assistance.');
+      return res.status(401).send(user.authentication.authenticationConfiguration?.title + ' authentication is disabled, please contact a Mage administrator for assistance.');
     }
 
     try {

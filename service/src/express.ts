@@ -77,7 +77,7 @@ app.use(function(err, req, res, next) {
   log.error(`unhandled error during request:' ${req.method}: ${req.path} %s`, err);
   const status = err.status || 500;
   let msg = status === 500
-      ? 'Internal server error, please contact MAGE administrator.'
+      ? 'Internal server error, please contact Mage administrator.'
       : err.message;
   if (err.name === 'ValidationError') {
     msg = {

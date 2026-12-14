@@ -19,8 +19,8 @@ export interface ImageSize {
 export interface StaticIcon {
   /**
    * The source URL of an icon is a persistent, cache-friendly URL that exists
-   * outside the URL namespace of a particular MAGE server.  For example, this
-   * could be an HTTP URL that MAGE can use to retrieve and cache the icon.
+   * outside the URL namespace of a particular Mage server.  For example, this
+   * could be an HTTP URL that Mage can use to retrieve and cache the icon.
    */
   sourceUrl?: URL
   id: StaticIconId

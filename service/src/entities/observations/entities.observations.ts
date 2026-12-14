@@ -1,18 +1,18 @@
 import { BBox, Geometry } from 'geojson'
-import { validateFieldEntry } from './entities.observations.fields'
+import { validateFieldEntry, validateUserFieldEntry } from './entities.observations.fields'
 import { validateAttachmentsForField } from './entities.observations.fields.attachment'
 import { validateGeometryFieldType } from './entities.observations.fields.geometry'
 import {
   Attachment,
-  AttachmentId, FieldConstraintKey, FormEntry, FormEntryId,
+  AttachmentId, FieldConstraintKey, FormEntry, FormEntryId, FormFieldEntry,
   ObservationAttrs, ObservationFeatureProperties, ObservationId,
   ObservationImportantFlag,
   ObservationState,
   Thumbnail
 } from './entities.observations.types'
-import { PageOf, PagingParameters, PendingEntityId } from '../entities.global'
+import { LineStyle, PageOf, PagingParameters, PendingEntityId } from '../entities.global'
 import { MageEvent, MageEventAttrs, MageEventId } from '../events/entities.events'
-import { Form, FormFieldType, FormId } from '../events/entities.events.forms'
+import { Form, FormFieldType, FormId, PrimaryFieldStyle } from '../events/entities.events.forms'
 import { User, UserId } from '../users/entities.users'
 
 export * from './entities.observations.types'
@@ -36,8 +36,7 @@ export function copyObservationAttrs(from: ObservationAttrs): ObservationAttrs {
       ...from.properties,
       timestamp: new Date(from.properties.timestamp),
       forms: from.properties.forms.map(x => ({ ...x })),
-    },
-    noGeometry: !!from.noGeometry
+    }
   }
 }
 
@@ -104,7 +103,7 @@ const ObservationConstructionToken = Symbol('ObservationConstructor')
 export class Observation implements Readonly<ObservationAttrs> {
 
   /**
-   * Validate the given observation attributes against the given MAGE event's
+   * Validate the given observation attributes against the given Mage event's
    * constraints and forms, and create the corresponding `Observation` instance
    * with the validation result.
    * @param attrs
@@ -182,7 +181,6 @@ export class Observation implements Readonly<ObservationAttrs> {
   readonly properties: Readonly<ObservationFeatureProperties>
   readonly attachments: readonly Attachment[]
   readonly pendingEvents: readonly PendingObservationDomainEvent[]
-  readonly noGeometry?: boolean
 
   constructor(...args: unknown[]) {
     if (args[0] !== ObservationConstructionToken) {
@@ -215,7 +213,6 @@ export class Observation implements Readonly<ObservationAttrs> {
     this.#attachmentsById = new Map(this.attachments.map(x => [x.id, x]))
     this.#validation = args[3] as ObservationValidationResult
     this.pendingEvents = (args[4] || []) as PendingObservationDomainEvent[]
-    this.noGeometry = !!attrs.noGeometry
   }
 
   get validation(): ObservationValidationResult {
@@ -505,6 +502,53 @@ export function formEntryForId(formEntryId: FormEntryId, observation: Observatio
   return observation.properties.forms.find(x => x.id === formEntryId) || null
 }
 
+export type ObservationIconRef = {
+  formId?: FormId
+  primary?: string
+  variant?: string
+}
+
+export type ObservationStyle = LineStyle & {
+  icon: ObservationIconRef
+}
+
+export function styleForObservation(observation: ObservationAttrs, event: MageEvent): ObservationStyle {
+  const firstEntry = observation.properties.forms[0]
+  const form = firstEntry ? event.formFor(firstEntry.formId) : null
+  const primary = form?.primaryField ? styleFieldValue(firstEntry[form.primaryField]) : undefined
+  const variant = form?.variantField ? styleFieldValue(firstEntry[form.variantField]) : undefined
+
+  let lineStyle: LineStyle = event.style || {}
+  const formStyle = form?.style
+  if (formStyle) {
+    const primaryStyle = primary ? formStyle[primary] as PrimaryFieldStyle | undefined : undefined
+    const variantStyle = primaryStyle && variant ? primaryStyle[variant] : undefined
+    lineStyle = variantStyle || primaryStyle || formStyle
+  }
+
+  const style: ObservationStyle = { icon: iconRefFor(form, primary, variant) }
+  for (const key of [ 'fill', 'stroke', 'fillOpacity', 'strokeOpacity', 'strokeWidth' ] as (keyof LineStyle)[]) {
+    if (lineStyle[key] !== undefined) {
+      (style as any)[key] = lineStyle[key]
+    }
+  }
+  return style
+}
+
+function iconRefFor(form: Form | null, primary: string | undefined, variant: string | undefined): ObservationIconRef {
+  if (!form) {
+    return {}
+  }
+  if (!primary) {
+    return { formId: form.id }
+  }
+  return variant ? { formId: form.id, primary, variant } : { formId: form.id, primary }
+}
+
+function styleFieldValue(entry: FormFieldEntry | undefined): string | undefined {
+  return typeof entry === 'string' && entry.length ? entry : undefined
+}
+
 /**
  * Remove the form entry with the given ID and return the resulting
  * (potentially invalid) observation.
@@ -755,17 +799,27 @@ export type FindObservationsWhere = {
 export type FindObservationsSortField = 'lastModified' | 'timestamp'
 export type FindObservationsSort = { field: FindObservationsSortField, order?: 1 | -1 }
 
+/**
+ * `summary` returns full observation documents.  `map` returns only the
+ * geometry, last modified time, current state, accuracy, and first form entry,
+ * which is enough to place an observation on a map and resolve its style.
+ * The repository returns every other attribute empty or undefined.
+ */
+export type FindObservationsView = 'summary' | 'map'
+
 export type FindObservationsSpecPopulated = {
   where: FindObservationsWhere
   populateUserNames: true
   orderBy?: FindObservationsSort
   paging?: PagingParameters
+  view?: FindObservationsView
 }
 export type FindObservationsSpecUnpopulated = {
   where: FindObservationsWhere
   populateUserNames?: false
   orderBy?: FindObservationsSort
   paging?: PagingParameters
+  view?: FindObservationsView
 }
 export type FindObservationsSpec = FindObservationsSpecPopulated | FindObservationsSpecUnpopulated
 
@@ -1133,6 +1187,7 @@ function validateAttachment(attachment: Attachment, observation: ObservationAttr
 function validateFormFieldEntries(formEntry: FormEntry, form: Form, formEntryError: FormEntryValidationError, validation: ObservationValidationContext): void {
   const formFields = form.fields || []
   const activeFields = formFields.filter(x => !x.archived)
+  const userFieldNames = new Set(form.userFields || [])
   activeFields.forEach(field => {
     if (field.type === FormFieldType.Attachment) {
       const attachmentFieldResult = validateAttachmentsForField(field, formEntry.id, validation.observationAttrs)
@@ -1146,7 +1201,9 @@ function validateFormFieldEntries(formEntry: FormEntry, form: Form, formEntryErr
       return
     }
     const fieldEntry = formEntry[field.name]
-    const fieldEntryResult = validateFieldEntry(fieldEntry, field)
+    const fieldEntryResult = userFieldNames.has(field.name) ?
+      validateUserFieldEntry(fieldEntry, field) :
+      validateFieldEntry(fieldEntry, field)
     if (fieldEntryResult.invalid) {
       const err = new FormFieldValidationError({
         fieldName: field.name,

@@ -198,11 +198,11 @@ export class ObservationProcessor {
 	}
 
 	/**
-	 * Finds MAGE observations belonging to the given event that also already exist as features on any
+	 * Finds Mage observations belonging to the given event that also already exist as features on any
 	 * ArcGIS feature layer configured to sync that event, i.e. observations already pushed to ArcGIS.
-	 * @param {MageEventId} eventId The MAGE event id to find pushed observations for.
+	 * @param {MageEventId} eventId The Mage event id to find pushed observations for.
 	 * @param {PagingParameters} paging Which page of the (newest-modified-first) results to return.
-	 * @returns {Promise<PushedObservationsPage>} The requested page of observations found on both MAGE and the ArcGIS layer(s), and the total count across all pages.
+	 * @returns {Promise<PushedObservationsPage>} The requested page of observations found on both Mage and the ArcGIS layer(s), and the total count across all pages.
 	 */
 	public async getPushedObservations(eventId: MageEventId, paging: PagingParameters): Promise<PushedObservationsPage> {
 		const layerProcessors = this._layerProcessors.filter(layerProcessor => layerProcessor.layerInfo.hasEvent(eventId));
@@ -539,14 +539,14 @@ export class ObservationProcessor {
 }
 
 /**
- * A MAGE observation's ArcGIS push status.
- * - 'sent': found on the ArcGIS layer and still active in MAGE.
- * - 'archived': found on the ArcGIS layer, but has since been archived (deleted) in MAGE.
+ * A Mage observation's ArcGIS push status.
+ * - 'sent': found on the ArcGIS layer and still active in Mage.
+ * - 'archived': found on the ArcGIS layer, but has since been archived (deleted) in Mage.
  */
 export type PushStatus = 'sent' | 'archived'
 
 /**
- * A MAGE observation that has already been synced to an ArcGIS feature layer.
+ * A Mage observation that has already been synced to an ArcGIS feature layer.
  */
 export interface PushedObservation {
 	id: string
@@ -561,7 +561,7 @@ export interface PushedObservation {
 }
 
 /**
- * Whether a single MAGE attachment made it to the arc feature layer along with its observation.
+ * Whether a single Mage attachment made it to the arc feature layer along with its observation.
  */
 export interface PushedAttachment {
 	name: string

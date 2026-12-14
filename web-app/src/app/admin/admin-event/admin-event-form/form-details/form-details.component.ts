@@ -305,8 +305,8 @@ export class FormDetailsComponent implements OnInit {
             this.showError({
               title: 'Error Updating Form',
               message: data.errors
-                ? 'If the problem persists please contact your MAGE administrator for help.'
-                : 'Please try again later, if the problem persists please contact your MAGE administrator for help.',
+                ? 'If the problem persists please contact your Mage administrator for help.'
+                : 'Please try again later, if the problem persists please contact your Mage administrator for help.',
               errors: data.errors
             });
           }
@@ -369,8 +369,8 @@ export class FormDetailsComponent implements OnInit {
         this.showError({
           title: 'Error Saving Form',
           message: data.errors
-            ? 'If the problem persists please contact your MAGE administrator for help.'
-            : 'Please try again later, if the problem persists please contact your MAGE administrator for help.',
+            ? 'If the problem persists please contact your Mage administrator for help.'
+            : 'Please try again later, if the problem persists please contact your Mage administrator for help.',
           errors: data.errors
         });
       }
@@ -424,8 +424,8 @@ export class FormDetailsComponent implements OnInit {
           this.showError({
             title: 'Error Saving Fields',
             message: data.errors
-              ? 'If the problem persists please contact your MAGE administrator for help.'
-              : 'Please try again later, if the problem persists please contact your MAGE administrator for help.',
+              ? 'If the problem persists please contact your Mage administrator for help.'
+              : 'Please try again later, if the problem persists please contact your Mage administrator for help.',
             errors: data.errors
           });
         }
@@ -469,8 +469,8 @@ export class FormDetailsComponent implements OnInit {
           this.showError({
             title: 'Error Saving Map Configuration',
             message: data.errors
-              ? 'If the problem persists please contact your MAGE administrator for help.'
-              : 'Please try again later, if the problem persists please contact your MAGE administrator for help.',
+              ? 'If the problem persists please contact your Mage administrator for help.'
+              : 'Please try again later, if the problem persists please contact your Mage administrator for help.',
             errors: data.errors
           });
         }
@@ -534,8 +534,8 @@ export class FormDetailsComponent implements OnInit {
           this.showError({
             title: 'Error Saving Feed Configuration',
             message: data.errors
-              ? 'If the problem persists please contact your MAGE administrator for help.'
-              : 'Please try again later, if the problem persists please contact your MAGE administrator for help.',
+              ? 'If the problem persists please contact your Mage administrator for help.'
+              : 'Please try again later, if the problem persists please contact your Mage administrator for help.',
             errors: data.errors
           });
         }

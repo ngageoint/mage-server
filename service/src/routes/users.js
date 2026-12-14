@@ -28,7 +28,7 @@ module.exports = function(app, security) {
    * Change the password of the local account of the given user, then remove the user's tokens to end all the user's
    * sessions.
    */
-  async function changeLocalPassword(user, password, res) {
+  async function changeLocalPassword(user, password, res, reqUser) {
     const changed = await security.authentication.localIdpService.changePassword({ username: user.username, password });
     if (!changed) {
       return res.status(404).send('Local account not found');
@@ -39,9 +39,10 @@ module.exports = function(app, security) {
     await new Promise((resolve, reject) => {
       Token.removeTokensForUser(user, err => err ? reject(err) : resolve());
     });
+    // TODO: is changedBy supposed to capture an admin changing the password?
     log.info('user password changed', {
       user: user.username,
-      userId: user._id.toString(),
+      changedBy: reqUser?.username || user.username,
       changedTime: new Date().toISOString()
     });
     res.sendStatus(200);
@@ -516,8 +517,10 @@ module.exports = function(app, security) {
         user.active = true;
       }
 
+      let enabled = false;
       let disabled = false;
       if (req.param('enabled') === true || req.param('enabled') === 'true') {
+        enabled = user.enabled !== true;
         user.enabled = true;
       } else if (
         req.param('enabled') === false ||
@@ -559,6 +562,15 @@ module.exports = function(app, security) {
             userId: updatedUser._id.toString(),
             activatedBy: req.user.username,
             activatedTime: new Date().toISOString()
+          });
+        }
+
+        if (enabled) {
+          log.info('user account enabled', {
+            user: updatedUser.username,
+            userId: updatedUser._id.toString(),
+            enabledBy: req.user.username,
+            enabledTime: new Date().toISOString()
           });
         }
 
@@ -619,7 +631,7 @@ module.exports = function(app, security) {
         return res.status(400).send('Passwords do not match');
       }
 
-      changeLocalPassword(user, password, res).catch(next);
+      changeLocalPassword(user, password, res, req.user).catch(next);
     }
   );
 

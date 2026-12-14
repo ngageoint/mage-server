@@ -1,6 +1,6 @@
-# MAGE SFTP Plugin
+# Mage SFTP Plugin
 
-Automatically exports MAGE observations to a remote SFTP server as they are created or updated. Designed for operational environments where field data needs to flow into an external system (data warehouse, analysis pipeline, archive) without manual intervention.
+Automatically exports Mage observations to a remote SFTP server as they are created or updated. Designed for operational environments where field data needs to flow into an external system (data warehouse, analysis pipeline, archive) without manual intervention.
 
 ---
 
@@ -8,7 +8,7 @@ Automatically exports MAGE observations to a remote SFTP server as they are crea
 
 The plugin runs a background polling loop on a configurable interval (default: 60 seconds). On each tick it:
 
-1. Queries for new or updated observations across active MAGE events
+1. Queries for new or updated observations across active Mage events
 2. Packages each observation as a `.zip` archive containing a GeoJSON file and any media attachments
 3. Uploads the archive to the configured SFTP server
 4. Records the sync status of each observation in MongoDB
@@ -48,7 +48,7 @@ Every observation processed by the plugin gets a status record in MongoDB:
 
 ## Configuration
 
-Configured through the MAGE admin panel under **Admin → Plugins → SFTP**. Key settings:
+Configured through the Mage admin panel under **Admin → Plugins → SFTP**. Key settings:
 
 | Setting | Description | Default |
 |---|---|---|
@@ -79,7 +79,7 @@ ssh-keygen -t rsa -b 4096 -f docker/sftp/key/id_rsa -N ""
 ```
 
 This produces two files:
-- `docker/sftp/key/id_rsa` — private key, mounted into the MAGE server container
+- `docker/sftp/key/id_rsa` — private key, mounted into the Mage server container
 - `docker/sftp/key/id_rsa.pub` — public key, mounted into the SFTP server container
 
 > The `docker/sftp/.gitignore` file will prevent commiting your key pair files.

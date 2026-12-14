@@ -12,9 +12,9 @@ export interface Team {
   acl: TeamAcl
   /**
    * If a `Team` has a `teamEventId`, the team is the implicit _event team_
-   * that MAGE creates for each event.  When an event manager or administrator
+   * that Mage creates for each event.  When an event manager or administrator
    * adds participant users to an event individually, as opposed to an entire
-   * team, MAGE places the users in the event's _event team_.
+   * team, Mage places the users in the event's _event team_.
    */
   teamEventId?: MageEventId
 }

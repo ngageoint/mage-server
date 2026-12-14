@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core'
+import { Injectable, inject } from '@angular/core'
 import { HttpClient, HttpParams } from '@angular/common/http'
 import { Observable } from 'rxjs'
 import { Team } from './team.model'
@@ -10,7 +10,7 @@ import { User } from '@ngageoint/mage.web-core-lib/user'
 })
 export class TeamService {
 
-  constructor(private http: HttpClient) { }
+  private readonly http: HttpClient = inject(HttpClient)
 
   createTeam(teamData: Partial<Team>): Observable<Team> {
     return this.http.post<Team>('/api/teams', teamData);
@@ -33,14 +33,14 @@ export class TeamService {
   }
 
   #searchUsersByTeamRelationship(rel: 'members' | 'nonMembers', spec: TeamMemberSearch): Observable<PageOf<User>> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('page', String(spec.pageIndex))
       .set('page_size', String(spec.pageSize))
-    if (spec.includeTotalCount) {
-      params.set('total', true)
+    if (typeof spec.includeTotalCount === 'boolean') {
+      params = params.set('total', spec.includeTotalCount)
     }
     if (spec.term) {
-      params.set('term', spec.term);
+      params = params.set('term', spec.term)
     }
     return this.http.get<PageOf<User>>(`/api/teams/${spec.teamId}/${rel}`, { params });
   }
@@ -80,6 +80,12 @@ export class TeamService {
     if (typeof which.includeTotalCount === 'boolean') {
       queryParams.total = which.includeTotalCount ? 'true' : 'false'
     }
+    if (which.members?.length) {
+      queryParams.with_members = which.members
+    }
+    if (which.omitEventTeams) {
+      queryParams.omit_event_teams = 'true'
+    }
     return this.http.get<PageOf<Team>>('/api/next-teams/search', {
       params: queryParams
     })
@@ -90,7 +96,7 @@ export interface TeamSearch extends PagingParameters {
   /**
    * Return teams whose name and/or description contain the given term.
    */
-  term?: string | null | undefined
+  term?: string | null
   /**
    * Return only teams that have the given users' IDs as members.
    */
@@ -104,12 +110,14 @@ export interface TeamSearch extends PagingParameters {
 
 export interface TeamMemberSearch extends PagingParameters {
   teamId: Team['id']
-  term?: string | null | undefined
+  term?: string | null
 }
 
 type SearchQueryParams = {
   page_size: string,
   page: string,
   term?: string,
-  total?: 'true' | 'false'
+  total?: 'true' | 'false',
+  with_members?: string[],
+  omit_event_teams?: 'true'
 }

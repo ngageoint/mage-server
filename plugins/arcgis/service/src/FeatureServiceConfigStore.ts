@@ -73,12 +73,12 @@ export type IncomingFeatureServiceConfig = {
 
 /**
  * Builds the FeatureServiceConfig[] to persist from what the client submitted when saving event/layer
- * selections: translates each layer's event *names* to the numeric event ids MAGE uses internally, and
+ * selections: translates each layer's event *names* to the numeric event ids Mage uses internally, and
  * carries forward the identityManager already persisted for a matching existing service (the client
  * never sends it back, since selecting layers doesn't involve re-authenticating).
  * @param updatedServices the feature services as submitted by the client
  * @param existingFeatureServices the currently persisted feature services, for identityManager continuity
- * @param eventNameToIdMap a lookup of current MAGE event name -> id
+ * @param eventNameToIdMap a lookup of current Mage event name -> id
  */
 export const buildFeatureServicesForSave = (
   updatedServices: IncomingFeatureServiceConfig[],

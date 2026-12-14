@@ -128,7 +128,7 @@ export class ArcLayerDialogComponent implements OnDestroy {
 		return this.featureService.layers.some(layer => layer.layer === featureLayer.name)
 	}
 
-	// MAGE writes observations to the layer, so it needs at least Create capability;
+	// Mage writes observations to the layer, so it needs at least Create capability;
 	// missing capabilities here usually means the service (or this user's role/sharing) doesn't allow edits
 	canEdit(featureLayer: FeatureLayer): boolean {
 		const capabilities = featureLayer.capabilities?.split(',').map(c => c.trim()) || []

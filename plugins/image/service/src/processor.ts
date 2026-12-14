@@ -427,7 +427,7 @@ export interface UnprocessedAttachmentReference {
 
 /**
  * This is an adapter interface that encapsulates querying for observations in
- * the given MAGE events that have unprocessed attachments, as well as the
+ * the given Mage events that have unprocessed attachments, as well as the
  * prioritization strategy of the attachments through the order of the returned
  * iterable.
  */

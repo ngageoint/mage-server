@@ -43,7 +43,7 @@
                 <mat-icon>upload</mat-icon>
                 {{ selectedFile ? selectedFile.name : 'Choose Form Archive' }}
             </button>
-            <p class="help-text">Upload a previously exported MAGE form (.zip). Its fields and icons will be
+            <p class="help-text">Upload a previously exported Mage form (.zip). Its fields and icons will be
                 imported automatically.</p>
             <input #formFileInput type="file" hidden accept=".zip,application/zip"
                 (change)="onFileSelected($event)">

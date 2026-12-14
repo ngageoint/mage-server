@@ -10,7 +10,7 @@ import { AdminEventsService } from '../../services/admin-events.service';
 import { MageEvent } from 'mage-web-app/entities/event/entities.event';
 
 /**
- * Dialog component for importing a form from a previously exported MAGE form archive (.zip).
+ * Dialog component for importing a form from a previously exported Mage form archive (.zip).
  * The archive supplies the form's fields, choices, and icons; only name and color are collected here.
  */
 @Component({

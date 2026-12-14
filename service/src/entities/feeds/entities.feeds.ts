@@ -130,7 +130,7 @@ export interface FeedTopic {
    */
   readonly icon?: SourceUrlStaticIconReference
   /**
-   * The paramters schema defines the parameters MAGE can use to fetch and
+   * The paramters schema defines the parameters Mage can use to fetch and
    * filter content from the topic.
    */
   readonly paramsSchema?: JSONSchema4
@@ -169,7 +169,7 @@ export interface FeedTopic {
    * object of the GeoJSON Features that a topic provides.  The schema should
    * be relatively flat, describing simple key-value pairs with titles and
    * descriptions.  Complex schemas with nested structures will not have robust
-   * support from MAGE's core clients.
+   * support from Mage's core clients.
    */
   readonly itemPropertiesSchema?: JSONSchema4
   /**
@@ -244,9 +244,9 @@ export interface Feed {
   icon?: RegisteredStaticIconReference
   /**
    * The constant paramters are a subset of a topic's parameters that an
-   * administrative user defines and that MAGE will apply to every fetch
+   * administrative user defines and that Mage will apply to every fetch
    * request to the feed's source topic.  An example of a constant parameter
-   * might be `apiKey`.  MAGE does not expose constant parameters to the end-
+   * might be `apiKey`.  Mage does not expose constant parameters to the end-
    * user consumer of the feed.
    */
   constantParams?: FeedContentParams
@@ -357,7 +357,7 @@ export type FeedCreateUnresolved = Omit<FeedCreateAttrs, 'icon' | 'mapStyle'> & 
  * create attributes.
  *
  * The `Unresolved` qualification indicates that the input and result attributes
- * may contain URLs of icons that are not yet registered with MAGE's icon
+ * may contain URLs of icons that are not yet registered with Mage's icon
  * repository.  Any unresolved URLs will be in the `unresolvedIcons` array.
  */
 export function FeedCreateUnresolved(topic: FeedTopic, feedMinimal: Readonly<FeedCreateMinimal>): FeedCreateUnresolved | InvalidFeedAttrsError {

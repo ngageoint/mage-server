@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, OnDestroy, TemplateRef, ViewChild, signal, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, OnDestroy, TemplateRef, signal, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog as MatDialog } from '@angular/material/dialog';
@@ -64,12 +64,11 @@ export class DeviceDetailsComponent implements OnInit, OnDestroy {
     return this.#breadcrumbs;
   }
 
-  @ViewChild('breadcrumbActions', { static: true })
-  breadcrumbActions!: TemplateRef<unknown>;
+  readonly breadcrumbActions = viewChild.required<TemplateRef<unknown>>('breadcrumbActions');
 
   ngOnInit(): void {
     this.breadcrumbService.setBreadcrumbs(this.breadcrumbs);
-    this.breadcrumbService.setActions(this.breadcrumbActions);
+    this.breadcrumbService.setActions(this.breadcrumbActions());
 
     this.hasUpdatePermission =
       this.sessionService.hasPermission('UPDATE_DEVICE');
@@ -159,8 +158,8 @@ export class DeviceDetailsComponent implements OnInit, OnDestroy {
     const device = this.device();
     if (!device) return '';
     return device.registered
-      ? 'Deactivating will deny device from accessing MAGE data. All device information will be retained.'
-      : 'Activating will allow device to access MAGE data. The device can be deactivated at any time.';
+      ? 'Deactivating will deny device from accessing Mage data. All device information will be retained.'
+      : 'Activating will allow device to access Mage data. The device can be deactivated at any time.';
   }
 
   toggleRegistration(): void {

@@ -1,12 +1,12 @@
 # ArcGIS Plugin
 
-Synchronizes MAGE observation data to one or more ArcGIS Feature Service layers in near real-time. New observations, edits, and deletions in MAGE are reflected in the configured ArcGIS layers on the next poll cycle.
+Synchronizes Mage observation data to one or more ArcGIS Feature Service layers in near real-time. New observations, edits, and deletions in Mage are reflected in the configured ArcGIS layers on the next poll cycle.
 
 ## How it works
 
 The plugin runs a background polling loop (`ObservationProcessor`) that wakes up on a configurable interval and:
 
-1. Queries all active MAGE events that are mapped to at least one ArcGIS feature layer
+1. Queries all active Mage events that are mapped to at least one ArcGIS feature layer
 2. Fetches observations modified since the last poll
 3. Transforms each observation into an ArcGIS feature (`ObservationsTransformer`)
 4. Sends adds, updates, and deletions to each mapped feature layer (`FeatureLayerProcessor`)
@@ -24,7 +24,7 @@ plugins/arcgis/
 │       ├── index.ts                      # Plugin init hook + REST routes
 │       ├── ArcGISService.ts              # Identity/auth management
 │       ├── ObservationProcessor.ts       # Main polling loop
-│       ├── ObservationsTransformer.ts    # MAGE → ArcGIS feature mapping
+│       ├── ObservationsTransformer.ts    # Mage → ArcGIS feature mapping
 │       ├── FeatureLayerProcessor.ts      # Per-layer add/update/delete logic
 │       ├── FeatureService.ts             # ArcGIS REST client wrapper
 │       ├── FeatureServiceAdmin.ts        # Layer schema management
@@ -64,26 +64,26 @@ OAuth tokens are automatically refreshed and persisted back to the plugin state 
 
 ## Configuration reference
 
-The plugin config is stored in the MAGE plugin state repository (MongoDB). All fields except `enabled` and `featureServices` have sensible defaults.
+The plugin config is stored in the Mage plugin state repository (MongoDB). All fields except `enabled` and `featureServices` have sensible defaults.
 
 | Field | Default | Description |
 |---|---|---|
 | `enabled` | `false` | Master switch — set to `true` to start syncing |
-| `baseUrl` | `''` | MAGE server base URL (used for OAuth redirect) |
+| `baseUrl` | `''` | Mage server base URL (used for OAuth redirect) |
 | `intervalSeconds` | `60` | How often to poll for new observations |
 | `startupIntervalSeconds` | `1` | Poll interval immediately after startup (speeds up first sync) |
 | `updateIntervalSeconds` | `1` | Poll interval when pending updates exist |
 | `batchSize` | `100` | Max observations processed per poll cycle per event |
 | `attachmentModifiedTolerance` | `5000` | Milliseconds of tolerance when comparing attachment vs observation modified times |
-| `textFieldLength` | `100` | Default ArcGIS field length for MAGE text fields |
-| `textAreaFieldLength` | `256` | Default ArcGIS field length for MAGE text areas |
-| `observationIdField` | `'description'` | ArcGIS attribute that stores the MAGE observation ID |
+| `textFieldLength` | `100` | Default ArcGIS field length for Mage text fields |
+| `textAreaFieldLength` | `256` | Default ArcGIS field length for Mage text areas |
+| `observationIdField` | `'description'` | ArcGIS attribute that stores the Mage observation ID |
 | `idSeparator` | `'-'` | Separator between observation ID and event ID |
-| `eventIdField` | `'event_id'` | ArcGIS attribute for the MAGE event ID |
-| `eventNameField` | `'event_name'` | ArcGIS attribute for the MAGE event name |
-| `lastModifiedField` | `'last_modified'` | ArcGIS attribute for the MAGE observation's last modified time |
-| `userIdField` | `'user_id'` | ArcGIS attribute for the MAGE user ID |
-| `usernameField` | `'username'` | ArcGIS attribute for the MAGE username |
+| `eventIdField` | `'event_id'` | ArcGIS attribute for the Mage event ID |
+| `eventNameField` | `'event_name'` | ArcGIS attribute for the Mage event name |
+| `lastModifiedField` | `'last_modified'` | ArcGIS attribute for the Mage observation's last modified time |
+| `userIdField` | `'user_id'` | ArcGIS attribute for the Mage user ID |
+| `usernameField` | `'username'` | ArcGIS attribute for the Mage username |
 | `userDisplayNameField` | `'user_display_name'` | ArcGIS attribute for the user's display name |
 | `deviceIdField` | `'device_id'` | ArcGIS attribute for the submitting device ID |
 | `createdAtField` | `'created_at'` | ArcGIS attribute for observation creation time |
@@ -93,7 +93,7 @@ The plugin config is stored in the MAGE plugin state repository (MongoDB). All f
 
 ### Feature service / layer config
 
-Each entry in `featureServices` maps an ArcGIS Feature Service URL to one or more layers, and each layer maps to one or more MAGE event IDs:
+Each entry in `featureServices` maps an ArcGIS Feature Service URL to one or more layers, and each layer maps to one or more Mage event IDs:
 
 ```
 featureServices
@@ -105,7 +105,7 @@ featureServices
               └── FeatureLayerConfig
                     ├── layer     — layer name or numeric layer ID
                     ├── geometryType — Esri geometry type for new layers
-                    └── eventIds  — MAGE event IDs that sync to this layer
+                    └── eventIds  — Mage event IDs that sync to this layer
 ```
 
 ### Attribute configuration

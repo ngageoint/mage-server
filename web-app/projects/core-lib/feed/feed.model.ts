@@ -40,7 +40,7 @@ export interface ServiceType {
    */
   pluginServiceTypeId: string
   /**
-   * The unique identifier MAGE server generates to reference the service type
+   * The unique identifier Mage server generates to reference the service type
    */
   id: string
   title: string

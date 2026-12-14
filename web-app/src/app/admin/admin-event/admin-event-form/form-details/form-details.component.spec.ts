@@ -313,7 +313,7 @@ describe('FormDetailsComponent', () => {
       expect(component.showError).toHaveBeenCalledWith({
         title: 'Error Saving Form',
         message:
-          'If the problem persists please contact your MAGE administrator for help.',
+          'If the problem persists please contact your Mage administrator for help.',
         errors: { name: ['Name is required'] }
       });
     });
@@ -338,7 +338,7 @@ describe('FormDetailsComponent', () => {
       expect(component.showError).toHaveBeenCalledWith({
         title: 'Error Saving Form',
         message:
-          'Please try again later, if the problem persists please contact your MAGE administrator for help.',
+          'Please try again later, if the problem persists please contact your Mage administrator for help.',
         errors: undefined
       });
     });

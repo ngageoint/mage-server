@@ -1,7 +1,7 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatDialogRef, MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
-import { Observable } from 'rxjs';
+import { Observable, Subject, debounceTime, distinctUntilChanged, tap } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -9,6 +9,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatListModule } from '@angular/material/list';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
 export interface SearchModalColumn {
     key: string;
@@ -31,6 +32,22 @@ export interface SearchModalResult {
     selectedItem: any;
 }
 
+interface SearchModalPage {
+    items: any[];
+    totalCount: number;
+}
+
+const EMPTY_PAGE: SearchModalPage = { items: [], totalCount: 0 };
+
+/**
+ * Normalizes a search function result, either a page or a plain array, into a page.
+ */
+function toPage(results: any): SearchModalPage {
+    if (!results) return EMPTY_PAGE;
+    const items = Array.isArray(results) ? results : (results.items ?? []);
+    return { items, totalCount: results.totalCount || items.length };
+}
+
 /**
  * A reusable modal component for searching and selecting items from a paginated list.
  * Provides a searchable table interface with customizable columns and search functionality.
@@ -48,28 +65,55 @@ export interface SearchModalResult {
       MatIconModule,
       MatButtonModule,
       MatListModule,
-      MatPaginatorModule
+      MatPaginatorModule,
+      MatProgressSpinnerModule
     ]
 })
-export class SearchModalComponent implements OnInit {
+export class SearchModalComponent {
     readonly dialogRef = inject(MatDialogRef<SearchModalComponent>);
     readonly data = inject<SearchModalData>(MAT_DIALOG_DATA);
-    private readonly destroyRef = inject(DestroyRef);
 
-    readonly items = signal<any[]>([]);
     columns: SearchModalColumn[] = [];
 
-    loading = false;
-    pageIndex = 0;
-    pageSize = 5;
-    readonly totalCount = signal(0);
-    pageSizeOptions = [5];
-
-    selectedItem: any = null;
-    currentSearchTerm = '';
+    readonly pageSize = 5;
+    readonly pageIndex = signal(0);
+    /** The text in the search box, updated on every keystroke. */
+    readonly searchText = signal('');
+    /** The debounced search term sent to the search function. */
+    readonly searchTerm = signal('');
+    private readonly searchTextChanges = new Subject<string>();
 
     /**
-     * Component constructor. Initializes the modal with provided data and sets up columns.
+     * Runs the search function whenever the term or page changes. A new search
+     * cancels the one in flight, so a slow, older response cannot replace newer results.
+     */
+    readonly results = rxResource({
+        params: () => ({ term: this.searchTerm(), pageIndex: this.pageIndex() }),
+        stream: ({ params }) => this.data.searchFunction(params.term, params.pageIndex, this.pageSize).pipe(
+            tap({ error: (error) => console.error('Search error:', error) })
+        )
+    });
+
+    /**
+     * The last loaded page. While the next search loads, the resource has no
+     * value, so this holds the previous page: its rows keep the results box the
+     * same size under the spinner, and its total keeps the paginator in place.
+     */
+    private readonly page = linkedSignal<any, SearchModalPage>({
+        source: () => {
+            if (this.results.isLoading()) return undefined;
+            return this.results.hasValue() ? this.results.value() : null;
+        },
+        computation: (results, previous) => results === undefined ? (previous?.value ?? EMPTY_PAGE) : toPage(results)
+    });
+    readonly items = computed(() => this.page().items);
+    readonly totalCount = computed(() => this.page().totalCount);
+
+    selectedItem: any = null;
+
+    /**
+     * Component constructor. Initializes the modal with provided data, sets up columns,
+     * and debounces search box changes into the search term.
      */
     constructor() {
         if (this.data.selectedItem) {
@@ -77,47 +121,21 @@ export class SearchModalComponent implements OnInit {
         }
 
         this.columns = this.data.columns;
-    }
 
-    /**
-     * Performs the initial search to populate the modal with data.
-     */
-    ngOnInit(): void {
-        this.search();
-    }
-
-    /**
-     * Executes a search using the provided search function.
-     */
-    search(): void {
-        const searchTerm = this.currentSearchTerm || '';
-        this.loading = true;
-
-        this.data.searchFunction(searchTerm, this.pageIndex, this.pageSize)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (results) => {
-                    this.loading = false;
-                    const items = Array.isArray(results) ? results : (results.items ?? []);
-                    this.items.set(items);
-                    this.totalCount.set(results.totalCount || items.length);
-                },
-                error: (error) => {
-                    this.loading = false;
-                    console.error('Search error:', error);
-                    this.items.set([]);
-                    this.totalCount.set(0);
-                }
+        this.searchTextChanges
+            .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+            .subscribe((term) => {
+                this.pageIndex.set(0);
+                this.searchTerm.set(term);
             });
     }
 
     /**
-     * Updates the current page index and triggers a new search.
+     * Updates the current page index, which triggers a new search.
      * @param event - The pagination event containing the new page information
      */
     onPageChange(event: PageEvent): void {
-        this.pageIndex = event.pageIndex;
-        this.search();
+        this.pageIndex.set(event.pageIndex);
     }
 
     /**
@@ -208,22 +226,19 @@ export class SearchModalComponent implements OnInit {
     }
 
     /**
-     * Updates the current search term, resets pagination, and triggers a new search.
+     * Updates the search box text. After the debounce, the new term searches from the first page.
      * @param searchTerm - The new search term to filter results by
      */
     onSearchTermChanged(searchTerm: string): void {
-        this.currentSearchTerm = searchTerm;
-        this.pageIndex = 0;
-        this.search();
+        this.searchText.set(searchTerm);
+        this.searchTextChanges.next(searchTerm);
     }
 
     /**
-     * Resets the search term to empty, resets pagination, and triggers a new search.
+     * Clears the search box. Goes through the same debounce so a pending search cannot overwrite the clear.
      */
     onSearchCleared(): void {
-        this.currentSearchTerm = '';
-        this.pageIndex = 0;
-        this.search();
+        this.onSearchTermChanged('');
     }
 
     /**

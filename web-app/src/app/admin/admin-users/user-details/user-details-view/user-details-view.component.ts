@@ -23,7 +23,8 @@ import { AdminEventsService } from '../../../services/admin-events.service';
 import { DeleteUserComponent } from '../../delete-user/delete-user.component';
 import { ChangePasswordComponent } from '../../change-password/change-password.component';
 import { User } from '../../user';
-import { userAvatarUrl, userIconUrl } from '../../../../entities/user/user';
+import { userIconUrl } from '../../../../entities/user/user';
+import { UserAvatarComponent } from '../../../../user/user-avatar/user-avatar.component';
 import { AdminBreadcrumbService } from '../../../admin-breadcrumb/admin-breadcrumb.service';
 import { SessionService } from 'mage-web-app/http/session.service';
 import { LoginsComponent } from '../../../admin-logins/admin-logins.component';
@@ -46,7 +47,8 @@ import { LoginsComponent } from '../../../admin-logins/admin-logins.component';
       MatProgressSpinnerModule,
       MatTooltipModule,
       RouterModule,
-      LoginsComponent
+      LoginsComponent,
+      UserAvatarComponent
     ]
 })
 export class UserDetailsViewComponent implements OnInit, OnDestroy {
@@ -103,6 +105,7 @@ export class UserDetailsViewComponent implements OnInit, OnDestroy {
               term: this.teamSearchTerm || undefined,
               pageSize: this.userTeamsPageSize,
               pageIndex: this.userTeamsPageIndex,
+              includeTotalCount: true,
               omitEventTeams: true
             })
             .pipe(catchError(() => of(null)))
@@ -328,11 +331,11 @@ export class UserDetailsViewComponent implements OnInit, OnDestroy {
       return '';
     }
     if (!this.user.active) {
-      return 'Activating allows this user to access MAGE.';
+      return 'Activating allows this user to access Mage.';
     }
     return this.user.enabled
-      ? 'Disabling prevents this user from accessing MAGE. Account information is retained and access can be restored at any time.'
-      : 'Enabling restores MAGE access for this user.';
+      ? 'Disabling prevents this user from accessing Mage. Account information is retained and access can be restored at any time.'
+      : 'Enabling restores Mage access for this user.';
   }
 
   toggleAccountStatus(): void {
@@ -359,9 +362,5 @@ export class UserDetailsViewComponent implements OnInit, OnDestroy {
 
   get userIconImgUrl(): string | null {
     return userIconUrl(this.user, this.sessionService?.getToken?.());
-  }
-
-  get userAvatarImgUrl(): string | null {
-    return userAvatarUrl(this.user, this.sessionService?.getToken?.());
   }
 }

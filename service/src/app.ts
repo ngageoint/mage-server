@@ -139,7 +139,8 @@ import {
 } from './adapters/observations/adapters.observations.attachment_store.file_system';
 import {
   AttachmentStoreToken,
-  ObservationRepositoryToken
+  ObservationRepositoryToken,
+  ObservationSearchRepositoryToken
 } from './plugins.api/plugins.api.observations';
 import {
   GetDbConnection,
@@ -273,7 +274,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
 
   mongoose.Error.messages.general.required = '{PATH} is required.';
 
-  log.info('Starting MAGE Server ...');
+  log.info('Starting Mage Server ...');
 
   logPermissionDenials(log.child({ component: 'permissions' }));
 
@@ -330,6 +331,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
     [FeedRepositoryToken, repos.feeds.feedRepo],
     [MageEventRepositoryToken, repos.events.eventRepo],
     [ObservationRepositoryToken, repos.observations.obsRepoFactory],
+    [ObservationSearchRepositoryToken, repos.observations.searchRepo],
     [AttachmentStoreToken, repos.observations.attachmentStore],
     [StaticIconRepositoryToken, repos.icons.staticIconRepo],
     [UserRepositoryToken, repos.users.userRepo],
@@ -415,7 +417,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
     open(): MageService {
       server.listen(environment.port, environment.address, () => {
         log.info(
-          `MAGE Server listening at address ${environment.address} on port ${environment.port}`
+          `Mage Server listening at address ${environment.address} on port ${environment.port}`
         );
         webController.emit(MageReadyEvent, service);
       });
@@ -491,6 +493,7 @@ type AppLayer = {
     removeEventAclUser: eventAclApi.RemoveEventAclUser
   }
   observations: {
+    readObservation: observationsApi.ReadObservation
     readObservations: observationsApi.ReadObservations
     allocateObservationId: observationsApi.AllocateObservationId
     saveObservation: observationsApi.SaveObservation
@@ -1157,6 +1160,11 @@ async function initObservationsAppLayer(
   );
 
   return {
+    readObservation: observationsImpl.ReadObservation(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory,
+      repos.users.userRepo
+    ),
     readObservations: observationsImpl.ReadObservations(
       obsPermissionsService,
       repos.observations.obsRepoFactory,

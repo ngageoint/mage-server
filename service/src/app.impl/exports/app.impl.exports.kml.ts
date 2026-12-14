@@ -45,7 +45,7 @@ export class KmlExportTransform implements ExportTransform {
       "xmlns:kml='http://www.opengis.net/kml/2.2' " +
       "xmlns:atom='http://www.w3.org/2005/Atom'>" +
       "<Document>" +
-      "<name>MAGE-Export.kml</name>" +
+      "<name>Mage-Export.kml</name>" +
       "<open>1</open>"
     )
 
@@ -465,7 +465,7 @@ function placemarkCoordinates(feature: Feature): any {
       }
     }
   } else if (feature.geometry.type === 'Polygon') {
-    // Ignore holes, no holes in MAGE observations
+    // Ignore holes, no holes in Mage observations
     const coordinates = feature.geometry.coordinates[0].reduce((coordinates, points) => {
       return coordinates.concat(points.join(','))
     }, [] as string[])

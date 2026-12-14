@@ -1,7 +1,8 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import { MatBadgeModule } from '@angular/material/badge';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { SessionService } from 'src/app/http/session.service';
 
 @Component({
   selector: 'admin-navigation',
@@ -16,6 +17,8 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   ]
 })
 export class AdminNavigationComponent {
+  private readonly sessionService = inject(SessionService);
+
   @Input() stateName = '';
   @Input() inactiveUsers: any[] = [];
   @Input() unregisteredDevices: any[] = [];
@@ -28,4 +31,10 @@ export class AdminNavigationComponent {
   securityExpanded = true;
   settingsExpanded = true;
   pluginsExpanded = true;
+
+  pluginIconUrl(plugin: { id: string; icon: { path: string } }): string {
+    const url = `/ui_plugins/${plugin.id}/${plugin.icon.path}`;
+    const token = this.sessionService.getToken();
+    return token ? `${url}?access_token=${encodeURIComponent(token)}` : url;
+  }
 }

@@ -1,6 +1,6 @@
 
 /**
- * This type represents a MAGE user account.  This is a base type that defines
+ * This type represents a Mage user account.  This is a base type that defines
  * the properties of a persisted user that the server returns from a read
  * operation, like a user query.  This type does not necessarily reflect the
  * properties the client would send to the server API for mutation operations.

@@ -38,6 +38,7 @@ import {
   putAttachmentThumbnailForMinDimension,
   removeAttachment,
   removeFormEntry,
+  styleForObservation,
   Thumbnail,
   thumbnailIndexForTargetDimension,
   validateObservation,
@@ -1510,6 +1511,22 @@ describe('observation entities', function () {
           expect(evaluated.formEntries[0][field.name]).to.equal('fsh-234')
         })
 
+        it('passes pattern constraint case-insensitively', function () {
+          field.pattern = { spec: '[a-z]{3}-\\d{3}' }
+          const mageEvent = new MageEvent(mageEventAttrs)
+          const observationAttrs = makeObservationAttrs(mageEvent.id)
+          const formEntry: FormEntry = {
+            id: uniqid(),
+            formId: form.id,
+            [field.name]: 'FSH-234'
+          }
+          observationAttrs.properties.forms = [formEntry]
+          const evaluated = Observation.evaluate(observationAttrs, mageEvent)
+
+          expect(evaluated.validation.hasErrors).to.be.false
+          expect(evaluated.formEntries[0][field.name]).to.equal('FSH-234')
+        })
+
         it('passes pattern constraint when optional and absent', function () {
           field.pattern = { spec: '\\w{3}-\\d{3}' }
           field.required = false
@@ -1559,6 +1576,150 @@ describe('observation entities', function () {
 
           expect(evaluated.validation.hasErrors).to.be.false
           expect(evaluated.formEntries[0]['password']).to.equal(` don't trim me \t`)
+        })
+      })
+
+      describe('user field validation', function () {
+
+        let form: Form
+        let field: FormField
+
+        function evaluateEntry(entry: FormFieldEntry | undefined): ReturnType<typeof Observation.evaluate> {
+          const mageEvent = new MageEvent(mageEventAttrs)
+          const observationAttrs = makeObservationAttrs(mageEvent.id)
+          const formEntry: FormEntry = { id: uniqid(), formId: form.id }
+          if (entry !== undefined) {
+            formEntry[field.name] = entry
+          }
+          observationAttrs.properties.forms = [formEntry]
+          return Observation.evaluate(observationAttrs, mageEvent)
+        }
+
+        function fieldErrorFor(evaluated: ReturnType<typeof Observation.evaluate>) {
+          return new Map(evaluated.validation.formEntryErrors).get(0)?.fieldErrors.get(field.name)
+        }
+
+        beforeEach(function () {
+          field = {
+            id: 1,
+            name: 'assignedTo',
+            title: 'Assigned To',
+            required: false,
+            type: FormFieldType.Dropdown,
+            choices: [
+              { id: 1, title: 'Alice', value: 1 },
+              { id: 2, title: 'Bob', value: 2 },
+            ]
+          }
+          form = {
+            id: 1,
+            name: 'Test User Fields',
+            fields: [field],
+            userFields: [field.name],
+            color: '#ffffff',
+            archived: false,
+          }
+          mageEventAttrs.forms = [form]
+        })
+
+        it('passes when the entry is a choice', function () {
+          const evaluated = evaluateEntry('Alice')
+
+          expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+          expect(evaluated.formEntries[0][field.name]).to.equal('Alice')
+        })
+
+        it('passes when the entry is not a choice', function () {
+          const evaluated = evaluateEntry('Charlie')
+
+          expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+          expect(evaluated.formEntries[0][field.name]).to.equal('Charlie')
+        })
+
+        it('passes when the field has no choices', function () {
+          field.choices = []
+          const evaluated = evaluateEntry('Alice')
+
+          expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+        })
+
+        it('still validates choices for a dropdown that is not a user field', function () {
+          form.userFields = []
+          const evaluated = evaluateEntry('Charlie')
+
+          expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Choices)
+        })
+
+        it('fails when the entry is not a string', function () {
+          const evaluated = evaluateEntry(1)
+
+          expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Value)
+        })
+
+        it('fails when required and absent', function () {
+          field.required = true
+          const evaluated = evaluateEntry(undefined)
+
+          expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Required)
+        })
+
+        it('passes when optional and absent', function () {
+          const evaluated = evaluateEntry(undefined)
+
+          expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+          expect(evaluated.formEntries[0]).not.to.have.property(field.name)
+        })
+
+        it('fails when the field is not a dropdown type', function () {
+          field.type = FormFieldType.Text
+          const evaluated = evaluateEntry('Alice')
+
+          expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Value)
+        })
+
+        describe('multi-select', function () {
+
+          beforeEach(function () {
+            field.type = FormFieldType.MultiSelectDropdown
+          })
+
+          it('passes when the entries are choices', function () {
+            const evaluated = evaluateEntry(['Alice', 'Bob'])
+
+            expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+            expect(evaluated.formEntries[0][field.name]).to.deep.equal(['Alice', 'Bob'])
+          })
+
+          it('passes when the entries are not choices', function () {
+            const evaluated = evaluateEntry(['Charlie', 'Dave'])
+
+            expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+          })
+
+          it('fails when the entry is not an array', function () {
+            const evaluated = evaluateEntry('Alice')
+
+            expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Value)
+          })
+
+          it('fails when the entry contains non-string elements', function () {
+            const evaluated = evaluateEntry([1, 2] as any)
+
+            expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Value)
+          })
+
+          it('fails when required and absent', function () {
+            field.required = true
+            const evaluated = evaluateEntry(undefined)
+
+            expect(fieldErrorFor(evaluated)?.constraint).to.equal(FieldConstraintKeys.Required)
+          })
+
+          it('passes when optional and absent', function () {
+            const evaluated = evaluateEntry(undefined)
+
+            expect(evaluated.validation.hasErrors, validationResultMessage(evaluated.validation)).to.be.false
+          })
         })
       })
 
@@ -2124,17 +2285,15 @@ describe('observation entities', function () {
         ])
       })
 
-      it.skip('removes child attachments of removed form entries', function () {
-        /*
-        TODO: better to just let the observation become invalid if assigning
-        attrs with removed form enties and orphaned attachments?  but then is
-        Observation.assignTo() really worth anything?
-        */
-      })
+      /*
+      TODO: better to just let the observation become invalid if assigning
+      attrs with removed form enties and orphaned attachments?  but then is
+      Observation.assignTo() really worth anything?
+      */
+      it('removes child attachments of removed form entries')
 
-      it.skip('TODO: adds attachments', function () {
-        // TODO: attachment added event?
-      })
+      // TODO: attachment added event?
+      it('TODO: adds attachments')
 
       it('updates attachments', function () {
 
@@ -2345,7 +2504,7 @@ describe('observation entities', function () {
         expect(after.validation.hasErrors).to.be.false
       })
 
-      it.skip('TODO: fails if the observation id does not match', function () { })
+      it('TODO: fails if the observation id does not match')
 
       it('fails if the event id does not match', function () {
 
@@ -2401,7 +2560,7 @@ describe('observation entities', function () {
         ])
       })
 
-      it.skip('TODO: fails if the device id does not match', function () { })
+      it('TODO: fails if the device id does not match')
     })
 
     describe('form entries', function () {
@@ -3157,6 +3316,142 @@ describe('observation entities', function () {
         expect(thumbnailIndexForTargetDimension(339, att)).to.equal(2)
         expect(thumbnailIndexForTargetDimension(400, att)).to.be.undefined
       })
+    })
+  })
+
+  describe('resolving observation style', function() {
+
+    const eventStyle = { fill: '#111111', stroke: '#222222', fillOpacity: 0.1, strokeOpacity: 0.2, strokeWidth: 1 }
+    const formStyle = { fill: '#333333', stroke: '#444444', fillOpacity: 0.3, strokeOpacity: 0.4, strokeWidth: 2 }
+    const primaryStyle = { fill: '#555555', stroke: '#666666', fillOpacity: 0.5, strokeOpacity: 0.6, strokeWidth: 3 }
+    const variantStyle = { fill: '#777777', stroke: '#888888', fillOpacity: 0.7, strokeOpacity: 0.8, strokeWidth: 4 }
+
+    let eventAttrs: MageEventAttrs
+
+    beforeEach(function() {
+      eventAttrs = {
+        id: 1,
+        name: 'Style Event',
+        acl: {},
+        feedIds: [],
+        layerIds: [],
+        style: eventStyle,
+        forms: [
+          {
+            id: 10,
+            name: 'Styled Form',
+            archived: false,
+            color: '#000000',
+            primaryField: 'type',
+            variantField: 'color',
+            fields: [],
+            userFields: [],
+            style: {
+              ...formStyle,
+              Vehicle: {
+                ...primaryStyle,
+                Red: variantStyle
+              }
+            }
+          },
+          {
+            id: 20,
+            name: 'Unstyled Form',
+            archived: false,
+            color: '#000000',
+            primaryField: 'type',
+            fields: [],
+            userFields: []
+          }
+        ]
+      }
+    })
+
+    function observationWithEntry(entry?: Partial<FormEntry>): ObservationAttrs {
+      const attrs = makeObservationAttrs(eventAttrs)
+      if (entry) {
+        attrs.properties.forms = [ { id: 'entry1', formId: 10, ...entry } as FormEntry ]
+      }
+      return attrs
+    }
+
+    it('uses the event style and icon without a form entry', function() {
+
+      const style = styleForObservation(observationWithEntry(), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...eventStyle, icon: {} })
+    })
+
+    it('uses the form style when the primary value has no style', function() {
+
+      const style = styleForObservation(observationWithEntry({ type: 'Boat' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...formStyle, icon: { formId: 10, primary: 'Boat' } })
+    })
+
+    it('uses the primary style when the variant value has no style', function() {
+
+      const style = styleForObservation(observationWithEntry({ type: 'Vehicle', color: 'Blue' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...primaryStyle, icon: { formId: 10, primary: 'Vehicle', variant: 'Blue' } })
+    })
+
+    it('uses the variant style when the primary and variant values have a style', function() {
+
+      const style = styleForObservation(observationWithEntry({ type: 'Vehicle', color: 'Red' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...variantStyle, icon: { formId: 10, primary: 'Vehicle', variant: 'Red' } })
+    })
+
+    it('uses the event style when the form has no style', function() {
+
+      const style = styleForObservation(observationWithEntry({ formId: 20, type: 'Vehicle' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...eventStyle, icon: { formId: 20, primary: 'Vehicle' } })
+    })
+
+    it('omits the variant from the icon without a primary value', function() {
+
+      const style = styleForObservation(observationWithEntry({ color: 'Red' }), new MageEvent(eventAttrs))
+
+      expect(style.icon).to.deep.equal({ formId: 10 })
+    })
+
+    it('uses the event style and no form icon when the form does not exist', function() {
+
+      const style = styleForObservation(observationWithEntry({ formId: 99, type: 'Vehicle' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...eventStyle, icon: {} })
+    })
+
+    it('keeps unencoded field values in the icon', function() {
+
+      const style = styleForObservation(observationWithEntry({ type: 'Fire Truck', color: 'Red/Blue' }), new MageEvent(eventAttrs))
+
+      expect(style.icon).to.deep.equal({ formId: 10, primary: 'Fire Truck', variant: 'Red/Blue' })
+    })
+
+    it('omits style keys the resolved style does not define', function() {
+
+      eventAttrs.style = { stroke: '#222222' }
+
+      const style = styleForObservation(observationWithEntry(), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ stroke: '#222222', icon: {} })
+    })
+
+    it('ignores an empty primary value', function() {
+
+      const style = styleForObservation(observationWithEntry({ type: '', color: 'Red' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...formStyle, icon: { formId: 10 } })
+    })
+
+    it('ignores an empty variant value', function() {
+
+      const style = styleForObservation(observationWithEntry({ type: 'Vehicle', color: '' }), new MageEvent(eventAttrs))
+
+      expect(style).to.deep.equal({ ...primaryStyle, icon: { formId: 10, primary: 'Vehicle' } })
     })
   })
 })
