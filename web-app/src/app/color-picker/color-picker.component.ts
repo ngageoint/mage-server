@@ -64,6 +64,7 @@ export class ColorPickerComponent {
 
   cancel(): void {
     this.state.set(this.committed());
+    this.closeOverlay();
   }
 
   open(): void {
