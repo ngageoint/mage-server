@@ -41,6 +41,12 @@
                             </span>
                         </div>
                         }
+                        @if ((field.type === 'textfield' || field.type === 'textarea') && field.max != null) {
+                        <div class="field-row">
+                            <span class="field-label">Maximum Length</span>
+                            <span class="field-value">{{ field.max }} character{{ field.max !== 1 ? 's' : '' }}</span>
+                        </div>
+                        }
                         @if (field.type === 'attachment' && (field.min !== undefined || field.max !== undefined)) {
                         <div class="field-row">
                             <span class="field-label">Attachment Count</span>
