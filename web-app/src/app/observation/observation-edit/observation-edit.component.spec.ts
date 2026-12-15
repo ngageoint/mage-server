@@ -1,5 +1,6 @@
 import { Component, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { Subject, of, throwError } from 'rxjs';
 
@@ -177,6 +178,39 @@ describe('ObservationEditComponent', () => {
       fixture.detectChanges();
 
       expect(formValues()).toEqual([{ id: null, formId: 1, name: 'default name', notes: 'default notes' }]);
+    });
+
+    describe('with a multiselect default', () => {
+
+      const defaultChoices = ['red', 'green'];
+      const multiselectForm = {
+        id: 1,
+        name: 'Form 1',
+        fields: [{ id: 1, name: 'colors', type: 'multiselectdropdown', title: 'Colors', value: defaultChoices }]
+      };
+
+      beforeEach(() => {
+        eventService.getFormsForEvent.and.returnValue([multiselectForm] as any);
+      });
+
+      it('copies the default for a form it starts with', () => {
+        hostComponent.observation = unsavedObservation([{ formId: 1 }]);
+        fixture.detectChanges();
+
+        const [form] = formValues();
+        expect(form.colors).toEqual(defaultChoices);
+        expect(form.colors).not.toBe(defaultChoices);
+      });
+
+      it('copies the default for a picked form', () => {
+        spyOn(TestBed.inject(MatBottomSheet), 'open').and.returnValue({ afterDismissed: () => of(multiselectForm) } as any);
+        hostComponent.observation = unsavedObservation([]);
+        fixture.detectChanges();
+
+        const [form] = formValues();
+        expect(form.colors).toEqual(defaultChoices);
+        expect(form.colors).not.toBe(defaultChoices);
+      });
     });
 
     it('keeps the values the form entries already have, such as a clone', () => {

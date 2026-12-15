@@ -31,7 +31,7 @@ export class AdminEventFormPreviewDialogComponent implements OnInit {
       .filter(field => !field.archived)
       .sort((a, b) => a.id - b.id)
       .forEach(field => {
-        const fieldControl = new UntypedFormControl(field.value, field.required ? Validators.required : null);
+        const fieldControl = new UntypedFormControl(structuredClone(field.value), field.required ? Validators.required : null);
         this.formGroup.addControl(field.name, fieldControl);
       })
   }
