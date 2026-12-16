@@ -33,20 +33,17 @@ module.exports.up = async function (done) {
     const localAccountsCol = this.db.collection(localAccountsCollectionName);
     const localIdps = await this.db.collection(identityProvidersCollectionName).find({ type: 'local' }, { projection: { _id: 1 } }).toArray();
     const localIdpIds = new Set(localIdps.map(x => x._id.toHexString()));
+    // iterate users rather than authentications, because users.authenticationId is not indexed
+    const users = usersCol.find(
+      { authenticationId: { $exists: true } },
+      { projection: { username: 1, authenticationId: 1 }, batchSize }
+    );
     let assignedCount = 0;
-    for await (const auth of authsCol.find({ idpAccountId: { $exists: false } })) {
-      const user = await usersCol.findOne({ authenticationId: auth._id }, { projection: { username: 1 } });
-      if (!user) {
-        this.log(`authentication ${auth._id} has no account id and no user references it`);
-        continue;
-      }
-      const username = String(user.username).toLowerCase();
-      const isLocal = !!auth.idpId && localIdpIds.has(auth.idpId.toHexString());
-      const localAccount = isLocal ? await localAccountsCol.findOne({ username }, { projection: { _id: 1 } }) : null;
-      const idpAccountId = localAccount ? localAccount._id.toHexString() : username;
-      await authsCol.updateOne({ _id: auth._id }, { $set: { idpAccountId } });
-      assignedCount++;
-      this.log(`assigned account id ${idpAccountId} to authentication ${auth._id} of user ${username}`);
+    for await (const userBatch of batchesOf(users, batchSize)) {
+      assignedCount += await assignAccountIdsBatch(userBatch, authsCol, localAccountsCol, localIdpIds, this.log);
+    }
+    for await (const auth of authsCol.find({ idpAccountId: { $exists: false } }, { projection: { _id: 1 } })) {
+      this.log(`authentication ${auth._id} has no account id and no user references it`);
     }
     this.log(`assigned account ids to ${assignedCount} authentications without id`);
     done();
@@ -56,6 +53,51 @@ module.exports.up = async function (done) {
     done(err);
   }
 };
+
+const batchSize = 1000;
+
+async function assignAccountIdsBatch(userBatch, authsCol, localAccountsCol, localIdpIds, log) {
+  const usernameByAuthId = new Map(userBatch.map(user => [ String(user.authenticationId), String(user.username).toLowerCase() ]));
+  const auths = await authsCol.find(
+    { _id: { $in: userBatch.map(user => user.authenticationId) }, idpAccountId: { $exists: false } },
+    { projection: { _id: 1, idpId: 1 } }
+  ).toArray();
+  if (!auths.length) {
+    return 0;
+  }
+  const isLocal = auth => !!auth.idpId && localIdpIds.has(auth.idpId.toHexString());
+  const localUsernames = auths.filter(isLocal).map(auth => usernameByAuthId.get(String(auth._id)));
+  const localAccounts = localUsernames.length ?
+    await localAccountsCol.find({ username: { $in: localUsernames } }, { projection: { _id: 1, username: 1 } }).toArray() :
+    [];
+  const localAccountIdByUsername = new Map(localAccounts.map(x => [ x.username, x._id.toHexString() ]));
+  const updates = auths.map(auth => {
+    const username = usernameByAuthId.get(String(auth._id));
+    const localAccountId = isLocal(auth) ? localAccountIdByUsername.get(username) : null;
+    const idpAccountId = localAccountId || username;
+    log(`assigned account id ${idpAccountId} to authentication ${auth._id} of user ${username}`);
+    return { updateOne: { filter: { _id: auth._id }, update: { $set: { idpAccountId } } } };
+  });
+  await authsCol.bulkWrite(updates, { ordered: false });
+  return updates.length;
+}
+
+/**
+ * Collect the documents of the given cursor into arrays of at most the given size.
+ */
+async function* batchesOf(cursor, size) {
+  let batch = [];
+  for await (const doc of cursor) {
+    batch.push(doc);
+    if (batch.length === size) {
+      yield batch;
+      batch = [];
+    }
+  }
+  if (batch.length) {
+    yield batch;
+  }
+}
 
 /**
  * Rename the fields back.  Authentications that had no `id` before migrating up retain the account ID that migrating

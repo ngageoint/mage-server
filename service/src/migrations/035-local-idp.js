@@ -194,28 +194,64 @@ function accountLockForLegacySettings(legacyLock, log) {
   };
 }
 
+/**
+ * Iterate users rather than authentications, because `authentications._id` is indexed, but `users.authenticationId` is
+ * not, so looking up the user of each authentication would scan the users collection for every authentication.
+ * Process users in batches to limit round trips to the database.
+ */
 async function migrateAccounts(db, log) {
   const authsCollection = db.collection(authenticationsCollectionName);
   const usersCollection = db.collection(usersCollectionName);
   const accountsCollection = db.collection(accountsCollectionName);
   await accountsCollection.createIndex({ username: 1 }, { unique: true });
-  const legacyAuths = authsCollection.find({ type: 'local', password: { $exists: true } });
+  const users = usersCollection.find(
+    { authenticationId: { $exists: true } },
+    { projection: { username: 1, authenticationId: 1 }, batchSize: batchSize }
+  );
+  const conflictingAuthIds = new Set();
   let migratedCount = 0;
-  for await (const legacyAuth of legacyAuths) {
-    const user = await usersCollection.findOne({ authenticationId: legacyAuth._id }, { projection: { username: 1 } });
-    if (!user) {
+  for await (const userBatch of batchesOf(users, batchSize)) {
+    migratedCount += await migrateAccountsBatch(userBatch, authsCollection, accountsCollection, conflictingAuthIds, log);
+  }
+  log(`migrated ${migratedCount} local authentications to local identity provider accounts`);
+  const unmigrated = authsCollection.find(legacyLocalAuthQuery, { projection: { _id: 1 } });
+  for await (const legacyAuth of unmigrated) {
+    if (!conflictingAuthIds.has(legacyAuth._id.toHexString())) {
       log(`skipping orphaned local authentication ${legacyAuth._id} that no user references`);
+    }
+  }
+}
+
+const legacyLocalAuthQuery = Object.freeze({ type: 'local', password: { $exists: true } });
+
+async function migrateAccountsBatch(userBatch, authsCollection, accountsCollection, conflictingAuthIds, log) {
+  const usernameByAuthId = new Map(userBatch.map(user => [ String(user.authenticationId), String(user.username).toLowerCase() ]));
+  const legacyAuths = await authsCollection.find({
+    ...legacyLocalAuthQuery,
+    _id: { $in: userBatch.map(user => user.authenticationId) },
+  }).toArray();
+  if (!legacyAuths.length) {
+    return 0;
+  }
+  const existingAccounts = await accountsCollection.find(
+    { username: { $in: legacyAuths.map(legacyAuth => usernameByAuthId.get(String(legacyAuth._id))) } },
+    { projection: { username: 1 } }
+  ).toArray();
+  const accountIdByUsername = new Map(existingAccounts.map(account => [ account.username, account._id ]));
+  const accounts = [];
+  const authUpdates = [];
+  const now = new Date();
+  for (const legacyAuth of legacyAuths) {
+    const username = usernameByAuthId.get(String(legacyAuth._id));
+    const existingAccountId = accountIdByUsername.get(username);
+    if (existingAccountId) {
+      log(`skipping local authentication ${legacyAuth._id} of user ${username} because local account ${existingAccountId} already exists`);
+      conflictingAuthIds.add(legacyAuth._id.toHexString());
       continue;
     }
-    const username = String(user.username).toLowerCase();
-    const existingAccount = await accountsCollection.findOne({ username });
-    if (existingAccount) {
-      log(`skipping local authentication ${legacyAuth._id} of user ${username} because local account ${existingAccount._id} already exists`);
-      continue;
-    }
-    const now = new Date();
     const accountId = new ObjectId();
-    await accountsCollection.insertOne({
+    accountIdByUsername.set(username, accountId);
+    accounts.push({
       _id: accountId,
       username,
       password: legacyAuth.password,
@@ -224,16 +260,21 @@ async function migrateAccounts(db, log) {
       createdAt: legacyAuth.createdAt || now,
       lastUpdated: legacyAuth.lastUpdated || now,
     });
-    await authsCollection.updateOne(
-      { _id: legacyAuth._id },
-      {
-        $set: { id: accountId.toHexString() },
-        $unset: { password: '', previousPasswords: '', security: '' },
-      }
-    );
-    migratedCount++;
+    authUpdates.push({
+      updateOne: {
+        filter: { _id: legacyAuth._id },
+        update: {
+          $set: { id: accountId.toHexString() },
+          $unset: { password: '', previousPasswords: '', security: '' },
+        },
+      },
+    });
   }
-  log(`migrated ${migratedCount} local authentications to local identity provider accounts`);
+  if (accounts.length) {
+    await accountsCollection.insertMany(accounts);
+    await authsCollection.bulkWrite(authUpdates, { ordered: false });
+  }
+  return accounts.length;
 }
 
 /**
@@ -270,32 +311,67 @@ function nonNegativeIntegerOrZero(value) {
  * Restore the credentials and security status of local identity provider accounts to the local authentication
  * documents that reference them by `id`, and delete those accounts.  Leave accounts that have no
  * corresponding local authentication, such as accounts that local identity provider enrollment created.
+ *
+ * Iterate authentications rather than accounts, because `local-idp.accounts._id` is indexed, but `authentications.id`
+ * is not.  Process authentications in batches to limit round trips to the database.
  */
 async function revertAccounts(db, log) {
   const authsCollection = db.collection(authenticationsCollectionName);
   const accountsCollection = db.collection(accountsCollectionName);
-  const accounts = accountsCollection.find({});
+  const legacyAuths = authsCollection.find(
+    { type: 'local', id: { $exists: true } },
+    { projection: { _id: 1, id: 1 }, batchSize: batchSize }
+  );
   let revertedCount = 0;
-  for await (const account of accounts) {
-    const legacyAuth = await authsCollection.findOne({ type: 'local', id: account._id.toHexString() });
-    if (!legacyAuth) {
-      log(`leaving local account ${account._id} of user ${account.username} that has no corresponding local authentication`);
+  for await (const authBatch of batchesOf(legacyAuths, batchSize)) {
+    const accountIds = authBatch.filter(x => ObjectId.isValid(x.id)).map(x => new ObjectId(x.id));
+    const accounts = await accountsCollection.find({ _id: { $in: accountIds } }).toArray();
+    if (!accounts.length) {
       continue;
     }
-    const previousPasswords = Array.isArray(account.previousPasswords) ? account.previousPasswords : [];
-    await authsCollection.updateOne(
-      { _id: legacyAuth._id },
-      {
-        $set: {
-          password: account.password,
-          previousPasswords: [ account.password, ...previousPasswords ],
-          security: account.security || {},
+    const authIdByAccountId = new Map(authBatch.map(x => [ String(x.id), x._id ]));
+    const authUpdates = accounts.map(account => {
+      const previousPasswords = Array.isArray(account.previousPasswords) ? account.previousPasswords : [];
+      return {
+        updateOne: {
+          filter: { _id: authIdByAccountId.get(account._id.toHexString()) },
+          update: {
+            $set: {
+              password: account.password,
+              previousPasswords: [ account.password, ...previousPasswords ],
+              security: account.security || {},
+            },
+            $unset: { id: '' },
+          },
         },
-        $unset: { id: '' },
-      }
-    );
-    await accountsCollection.deleteOne({ _id: account._id });
-    revertedCount++;
+      };
+    });
+    await authsCollection.bulkWrite(authUpdates, { ordered: false });
+    await accountsCollection.deleteMany({ _id: { $in: accounts.map(x => x._id) } });
+    revertedCount += accounts.length;
+  }
+  const remainingCount = await accountsCollection.countDocuments();
+  if (remainingCount) {
+    log(`leaving ${remainingCount} local accounts that have no corresponding local authentication`);
   }
   log(`reverted ${revertedCount} local identity provider accounts to local authentications`);
+}
+
+const batchSize = 1000;
+
+/**
+ * Collect the documents of the given cursor into arrays of at most the given size.
+ */
+async function* batchesOf(cursor, size) {
+  let batch = [];
+  for await (const doc of cursor) {
+    batch.push(doc);
+    if (batch.length === size) {
+      yield batch;
+      batch = [];
+    }
+  }
+  if (batch.length) {
+    yield batch;
+  }
 }
