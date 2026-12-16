@@ -1,5 +1,5 @@
 import mongoose from 'mongoose'
-import { RoleJson } from './role'
+import { Role } from '../entities/authorization/entities.authorization'
 import { UserIcon, Avatar, Phone } from '../entities/users/entities.users'
 import { Authentication } from '../entities/authentication/entities.authentication'
 
@@ -62,7 +62,7 @@ type RoleReferenced = {
 
 type RolePopulated = {
   roleId?: never,
-  role: RoleJson
+  role: Role
 }
 
 /**
