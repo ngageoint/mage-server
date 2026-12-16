@@ -155,6 +155,9 @@ export class UserService {
     return this.httpClient.get('/api/next-users/search', { params });
   }
 
+  /**
+   * TODO: types
+   */
   createUser(user: any): Observable<any> {
     // the server treats absent optional fields as valid, but not null
     const body = Object.fromEntries(

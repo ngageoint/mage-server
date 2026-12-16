@@ -137,6 +137,7 @@ describe('CreateUserModalComponent', () => {
       displayName: 'John Doe',
       username: 'john_doe',
       email: '',
+      phone: '1234567890',
       password: 'S!t!0!n!g!P!a!s!s!1!',
       passwordconfirm: 'S!t!0!n!g!P!a!s!s!1!',
       selectedRole: mockRoles[0].id
@@ -151,6 +152,7 @@ describe('CreateUserModalComponent', () => {
       username: 'john_doe',
       displayName: 'John Doe',
       email: '',
+      phone: '1234567890',
       password: 'S!t!0!n!g!P!a!s!s!1!',
       passwordconfirm: 'S!t!0!n!g!P!a!s!s!1!',
       roleId: '1',
