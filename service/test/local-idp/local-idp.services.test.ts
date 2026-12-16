@@ -116,6 +116,26 @@ describe('accounts', function() {
       expect(result?.authenticated).to.include({ username: 'test' })
     })
 
+    it('saves the rehashed password after authenticating an account with a legacy password hash', async function() {
+
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const legacyHasher = require('../../lib/utilities/pbkdf2')()
+      const legacyHash = await new Promise<string>((resolve, reject) => {
+        legacyHasher.hashPassword('legacy', (err: any, hash: string) => err ? reject(err) : resolve(hash))
+      })
+      const created = await service.createAccount({ username: 'test', password: 'unused' })
+      assert(created && !(created instanceof Error))
+      repo.accounts.set('test', { ...created, hashedPassword: legacyHash })
+
+      const result = await service.authenticate({ username: 'test', password: 'legacy' })
+      assert(result?.authenticated, 'expected authentication to succeed')
+      const saved = await repo.readLocalAccount('test')
+      expect(saved?.hashedPassword).to.match(/::sha512$/)
+      expect(saved?.hashedPassword).to.equal(result.authenticated.hashedPassword)
+      const again = await service.authenticate({ username: 'test', password: 'legacy' })
+      expect(again?.authenticated).to.be.an('object')
+    })
+
     it('returns null when the account does not exist', async function() {
 
       expect(await service.authenticate({ username: 'nobody', password: 'right' })).to.be.null

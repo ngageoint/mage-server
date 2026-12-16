@@ -32,6 +32,51 @@ describe('local idp authentication', function() {
     expect(auth.authenticated).to.deep.equal(account)
   })
 
+  describe('legacy password hashes', function() {
+
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const legacyHasher = require('../../lib/utilities/pbkdf2')()
+
+    function legacyHash(password: string): Promise<string> {
+      return new Promise((resolve, reject) => {
+        legacyHasher.hashPassword(password, (err: any, hash: string) => err ? reject(err) : resolve(hash))
+      })
+    }
+
+    async function legacyAccount(password: string, previousPasswords: string[] = []): Promise<LocalIdpAccount> {
+      return {
+        id: 'legacy1',
+        username: 'legacy',
+        hashedPassword: await legacyHash(password),
+        previousHashedPasswords: await Promise.all(previousPasswords.map(legacyHash)),
+        security: { locked: false, lockedUntil: null, invalidLoginAttempts: 0, numberOfTimesLocked: 0 },
+        createdAt: new Date(),
+        lastUpdated: new Date(),
+      }
+    }
+
+    it('passes with a matching password and rehashes the password with the current digest', async function() {
+
+      const account = await legacyAccount('legacy password', [ 'older password' ])
+      const auth = await attemptAuthentication(account, 'legacy password', defaultLocalIdpSecurityPolicy.accountLock)
+      assert(auth.authenticated, 'expected authentication to succeed')
+      expect(auth.authenticated.hashedPassword).to.not.equal(account.hashedPassword)
+      expect(auth.authenticated.hashedPassword).to.match(/::sha512$/)
+      expect(auth.authenticated.previousHashedPasswords).to.deep.equal(account.previousHashedPasswords)
+      const again = await attemptAuthentication(auth.authenticated, 'legacy password', defaultLocalIdpSecurityPolicy.accountLock)
+      assert(again.authenticated, 'expected authentication with the rehashed password to succeed')
+      expect(again.authenticated.hashedPassword).to.equal(auth.authenticated.hashedPassword)
+    })
+
+    it('fails with a mismatched password and does not rehash', async function() {
+
+      const account = await legacyAccount('legacy password')
+      const auth = await attemptAuthentication(account, 'wrong password', defaultLocalIdpSecurityPolicy.accountLock)
+      assert(auth.failed && auth.failed.code === LocalIdpErrorCode.PasswordMismatch, 'expected password mismatch')
+      expect(auth.failed.account.hashedPassword).to.equal(account.hashedPassword)
+    })
+  })
+
   it('fails with a mismatched password', async function() {
 
     const accountSeed = await prepareNewAccount('tester', '@lmost', laxPasswords)

@@ -277,9 +277,23 @@ export async function attemptAuthentication(account: LocalIdpAccount, password: 
   }
   const passwordMatches = await verifyPasswordForAccount(account, password)
   if (passwordMatches) {
+    account = await rehashPasswordIfNeeded(account, password)
     return { authenticated: unlockAndResetSecurityStatusOfAccount(account), failed: false }
   }
   return { authenticated: false, failed: passwordMismatchError(applyPolicyForFailedAuthenticationAttempt(account, policy)) }
+}
+
+/**
+ * Hash the given verified password again if the account's password hash does not use the current hash algorithm and
+ * parameters, such as a hash that legacy local authentication produced.  Leave the previous passwords as they are,
+ * because they remain verifiable for the password history.
+ */
+async function rehashPasswordIfNeeded(account: LocalIdpAccount, password: string): Promise<LocalIdpAccount> {
+  if (!defaultHashUtil.needsRehash(account.hashedPassword)) {
+    return account
+  }
+  const hashedPassword = serializeHashedPassword(await defaultHashUtil.hashPassword(password))
+  return { ...account, hashedPassword }
 }
 
 export function unlockAndResetSecurityStatusOfAccount(account: LocalIdpAccount): LocalIdpAccount {

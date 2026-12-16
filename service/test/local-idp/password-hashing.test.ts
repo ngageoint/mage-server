@@ -5,6 +5,7 @@ import {
   defaultPasswordHashSpec,
   parseHashedPassword,
   PasswordHash,
+  PasswordHashDigest,
   PasswordHashUtil,
   serializeHashedPassword,
 } from '../../lib/local-idp/password-hashing'
@@ -14,18 +15,24 @@ describe('password hashing', function () {
   describe('serialization', function () {
 
     it('serializes a hash with all fields delimited by double colons', function () {
-      const hash: PasswordHash = { salt: 'salty', derivedKey: 'keyish', derivedKeyLength: 32, iterations: 1000 }
-      expect(serializeHashedPassword(hash)).to.equal('salty::keyish::32::1000')
+      const hash: PasswordHash = { salt: 'salty', derivedKey: 'keyish', derivedKeyLength: 32, iterations: 1000, digest: 'sha512' }
+      expect(serializeHashedPassword(hash)).to.equal('salty::keyish::32::1000::sha512')
     })
 
     it('parses a serialized hash', function () {
+      expect(parseHashedPassword('salty::keyish::32::1000::sha512')).to.deep.equal({
+        salt: 'salty', derivedKey: 'keyish', derivedKeyLength: 32, iterations: 1000, digest: 'sha512'
+      })
+    })
+
+    it('parses a legacy serialized hash without a digest as sha1', function () {
       expect(parseHashedPassword('salty::keyish::32::1000')).to.deep.equal({
-        salt: 'salty', derivedKey: 'keyish', derivedKeyLength: 32, iterations: 1000
+        salt: 'salty', derivedKey: 'keyish', derivedKeyLength: 32, iterations: 1000, digest: 'sha1'
       })
     })
 
     it('round trips base64 values containing non-alphanumeric characters', function () {
-      const hash: PasswordHash = { salt: 'a+b/c==', derivedKey: 'd/e+f=', derivedKeyLength: 64, iterations: 12000 }
+      const hash: PasswordHash = { salt: 'a+b/c==', derivedKey: 'd/e+f=', derivedKeyLength: 64, iterations: 12000, digest: 'sha512' }
       expect(parseHashedPassword(serializeHashedPassword(hash))).to.deep.equal(hash)
     })
 
@@ -104,6 +111,8 @@ describe('password hashing', function () {
         const hash = await new PasswordHashUtil(fastSpec).hashPassword('test password')
         const expected = crypto.pbkdf2Sync('test password', hash.salt, hash.iterations, hash.derivedKeyLength, 'sha512')
         expect(hash.derivedKey).to.equal(expected.toString('base64'))
+        expect(hash.digest).to.equal(PasswordHashDigest.Current)
+        expect(serializeHashedPassword(hash)).to.match(/::sha512$/)
       })
     })
 
@@ -137,8 +146,32 @@ describe('password hashing', function () {
       it('validates a hash computed independently with the same parameters', async function () {
         const salt = crypto.randomBytes(16).toString('base64')
         const derivedKey = crypto.pbkdf2Sync('test password', salt, 5, 20, 'sha512').toString('base64')
-        const hash = serializeHashedPassword({ salt, derivedKey, iterations: 5, derivedKeyLength: 20 })
+        const hash = serializeHashedPassword({ salt, derivedKey, iterations: 5, derivedKeyLength: 20, digest: 'sha512' })
         expect(await util.validPassword('test password', hash)).to.be.true
+      })
+
+      it('validates a legacy hash without a digest using sha1', async function () {
+        const salt = crypto.randomBytes(16).toString('base64')
+        const derivedKey = crypto.pbkdf2Sync('test password', salt, 5, 20, 'sha1').toString('base64')
+        const legacyHash = `${salt}::${derivedKey}::20::5`
+        expect(await util.validPassword('test password', legacyHash)).to.be.true
+        expect(await util.validPassword('wrong password', legacyHash)).to.be.false
+      })
+
+      it('validates a hash from the legacy local authentication hasher', async function () {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const legacyHasher = require('../../lib/utilities/pbkdf2')({ iterations: 5, saltLength: 16, derivedKeyLength: 20 })
+        const legacyHash = await new Promise<string>((resolve, reject) => {
+          legacyHasher.hashPassword('test password', (err: any, hash: string) => err ? reject(err) : resolve(hash))
+        })
+        expect(await util.validPassword('test password', legacyHash)).to.be.true
+      })
+
+      it('returns false when the stored digest has been altered', async function () {
+        const hash = await util.hashPassword('test password')
+        const tampered = serializeHashedPassword({ ...hash, digest: 'sha1' })
+        expect(await util.validPassword('test password', tampered)).to.be.false
+        expect(await util.validPassword('test password', serializeHashedPassword(hash).replace(/::sha512$/, ''))).to.be.false
       })
 
       it('returns false when the stored derived key has been altered', async function () {
@@ -183,12 +216,39 @@ describe('password hashing', function () {
         [ 'non-numeric iterations', 'salt::key::32::abc' ],
         [ 'zero derived key length', 'salt::key::0::10' ],
         [ 'zero iterations', 'salt::key::32::0' ],
+        [ 'unsupported digest', 'salt::key::32::10::md5' ],
+        [ 'empty digest', 'salt::key::32::10::' ],
       ]
       for (const [ desc, invalidHash ] of invalidHashes) {
         it(`rejects an invalid hash with ${desc}`, async function () {
           await expect(util.validPassword('test password', invalidHash)).to.be.rejectedWith('invalid password hash')
         })
       }
+    })
+
+    describe('needsRehash', function () {
+
+      const util = new PasswordHashUtil(fastSpec)
+
+      it('returns false for a hash with the current digest and the util spec', async function () {
+        const hash = serializeHashedPassword(await util.hashPassword('test password'))
+        expect(util.needsRehash(hash)).to.be.false
+      })
+
+      it('returns true for a legacy hash without a digest', async function () {
+        const hash = serializeHashedPassword(await util.hashPassword('test password')).replace(/::sha512$/, '')
+        expect(util.needsRehash(hash)).to.be.true
+      })
+
+      it('returns true for a hash with a different number of iterations', async function () {
+        const hash = serializeHashedPassword(await new PasswordHashUtil({ ...fastSpec, iterations: fastSpec.iterations + 1 }).hashPassword('test password'))
+        expect(util.needsRehash(hash)).to.be.true
+      })
+
+      it('returns true for a hash with a different derived key length', async function () {
+        const hash = serializeHashedPassword(await new PasswordHashUtil({ ...fastSpec, derivedKeyLength: fastSpec.derivedKeyLength * 2 }).hashPassword('test password'))
+        expect(util.needsRehash(hash)).to.be.true
+      })
     })
   })
 })
