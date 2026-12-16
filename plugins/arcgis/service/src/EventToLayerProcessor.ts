@@ -2,11 +2,11 @@ import { MageEventAttrs } from "@ngageoint/mage.service/lib/entities/events/enti
 import { FeatureLayerProcessor } from "./FeatureLayerProcessor";
 
 /**
- * Contains a MAGE event and the FeatureLayerProcessor the even is configure to sync to.
+ * Contains a Mage event and the FeatureLayerProcessor the even is configure to sync to.
  */
 export class EventToLayerProcessor {
     /**
-     * The MAGE event.
+     * The Mage event.
      */
     event: MageEventAttrs;
 
@@ -17,7 +17,7 @@ export class EventToLayerProcessor {
 
     /**
      * Constructor.
-     * @param {MageEventAttrs} event The MAGE event.
+     * @param {MageEventAttrs} event The Mage event.
      * @param {FeatureLayerProcessor[]} featureLayerProcessors The FeatureLayerProcessors the even is synching to.
      */
     constructor(event: MageEventAttrs, featureLayerProcessors: FeatureLayerProcessor[]) {

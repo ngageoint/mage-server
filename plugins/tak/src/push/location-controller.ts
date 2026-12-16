@@ -6,7 +6,7 @@ import { sendCotEvent } from '../transport.tcp'
 import { TakPushSettingsRepository } from '../entities/tak-push-settings'
 import { ResolvedTakSendTarget, TakSendTargetResolver } from './resolve-connection'
 
-// Drives the MAGE user location -> TAK push feature, separate from
+// Drives the Mage user location -> TAK push feature, separate from
 // TakPushController's observation track: real-time (one call per
 // `UserLocationSavedDomainEvent`, no polling), its own per-event toggle
 // (`locationSharingEnabled`), and no push-tracking store - there's nothing

@@ -101,17 +101,37 @@
     </div>
     }
 
+    @if (isTextType()) {
+    <mat-form-field appearance="fill">
+      <mat-label>Maximum Length</mat-label>
+      <input matInput type="number" [(ngModel)]="field.max" #maxLength="ngModel" placeholder="No Maximum"
+        name="fieldMaxLength" pattern="[1-9][0-9]*">
+      <mat-hint>Characters allowed. Leave blank for no limit.</mat-hint>
+      @if (maxLength.invalid) {
+      <mat-error>Enter a whole number of 1 or more.</mat-error>
+      }
+    </mat-form-field>
+    }
+
     @if (field.type === 'textfield' || field.type === 'email') {
     <mat-form-field appearance="fill">
       <mat-label>Default Value</mat-label>
-      <input matInput type="text" [(ngModel)]="field.value" placeholder="No Default" name="fieldValue">
+      <input matInput type="text" [(ngModel)]="field.value" placeholder="No Default" name="fieldValue"
+        [errorStateMatcher]="defaultErrorMatcher">
+      @if (isDefaultTooLong()) {
+      <mat-error>Default is longer than the maximum length.</mat-error>
+      }
     </mat-form-field>
     }
 
     @if (field.type === 'textarea') {
     <mat-form-field appearance="fill">
       <mat-label>Default Value</mat-label>
-      <textarea matInput rows="3" [(ngModel)]="field.value" placeholder="No Default" name="fieldValue"></textarea>
+      <textarea matInput rows="3" [(ngModel)]="field.value" placeholder="No Default" name="fieldValue"
+        [errorStateMatcher]="defaultErrorMatcher"></textarea>
+      @if (isDefaultTooLong()) {
+      <mat-error>Default is longer than the maximum length.</mat-error>
+      }
     </mat-form-field>
     }
 

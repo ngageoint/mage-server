@@ -15,7 +15,7 @@ export interface BuiltLocationCotEvent {
 }
 
 /**
- * Builds a CoT XML `<event>` document for a MAGE user's reported location,
+ * Builds a CoT XML `<event>` document for a Mage user's reported location,
  * for writing to a TAK server as a live unit position (`a-*`), not an
  * observation marker (`b-*`). Unlike `buildCotEventXml`, there's no
  * geometry-type guard - `UserLocation.geometry` is always a Point - and no
@@ -24,7 +24,7 @@ export interface BuiltLocationCotEvent {
  */
 export function buildLocationCotEventXml(location: UserLocation, callsign: string, eventName: string): BuiltLocationCotEvent {
   const [ lon, lat ] = location.geometry.coordinates
-  const uid = `MAGE-user-${location.userId}`
+  const uid = `mage-user-${location.userId}`
   const now = new Date()
   const stale = new Date(now.getTime() + STALE_TTL_MS)
   const { speed, bearing, battery_level: batteryLevel, altitude, accuracy } = location.properties
@@ -32,11 +32,11 @@ export function buildLocationCotEventXml(location: UserLocation, callsign: strin
   const detail: Record<string, unknown> = {
     // Required for OpenTAKServer to treat this connection's uid as a known
     // device (EUD) - same finding as the observation path (build.ts).
-    takv: { '@_device': 'MAGE', '@_platform': 'MAGE', '@_os': '', '@_version': '1.0.0' },
+    takv: { '@_device': 'Mage', '@_platform': 'Mage', '@_os': '', '@_version': '1.0.0' },
     contact: { '@_callsign': callsign },
-    // Multiple MAGE events can push to the same TAK server - without this, a
+    // Multiple Mage events can push to the same TAK server - without this, a
     // TAK operator has no way to tell which event a position came from.
-    remarks: `MAGE event: ${eventName}`
+    remarks: `Mage event: ${eventName}`
   }
   if (speed != null || bearing != null) {
     detail.track = {

@@ -483,7 +483,7 @@ describe('EventDetailsComponent', () => {
       const searchFunction = (dialog.open.calls.mostRecent().args[1] as any).data.searchFunction
       let results: any
       searchFunction('', 0, 10).subscribe((page: any) => results = page)
-      expect(userReadService.search).toHaveBeenCalledWith({ term: '', pageIndex: 0, pageSize: 10 })
+      expect(userReadService.search).toHaveBeenCalledWith({ term: '', pageIndex: 0, pageSize: 10, includeTotalCount: true })
       expect(results.items).toEqual([USER_TWO])
     })
 

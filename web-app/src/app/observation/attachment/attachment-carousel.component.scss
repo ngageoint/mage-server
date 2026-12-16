@@ -7,14 +7,8 @@
 .carousel {
   display: flex;
   height: 100%;
-  overflow-x: auto;
+  overflow: hidden;
   scroll-snap-type: x mandatory;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
 }
 
 .carousel__slide {

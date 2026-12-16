@@ -46,7 +46,7 @@ export interface Form {
   secondaryFeedField?: string
   /**
    * This is a list of references to fields that are dropdowns whose choices
-   * are MAGE users' names.
+   * are Mage users' names.
    * TODO: this could be modeled better as a general choice field that
    * specifies a data source for its choices
    * TODO: the utility of this is questionable.  there may be no clients that actually use this
@@ -188,7 +188,7 @@ export enum AttachmentPresentationType {
 
 /**
  * The attachment media types are the [IANA registered Media Type](https://www.iana.org/assignments/media-types/media-types.xhtml)
- * designations associated with the {@link content types} that MAGE supports.
+ * designations associated with the {@link content types} that Mage supports.
  */
 export const AttachmentMediaTypes: { [MediaType in AttachmentPresentationType]: readonly string[] } = Object.freeze({
   [AttachmentPresentationType.Image]: Object.freeze(['image/gif', 'image/jpeg', 'image/png', 'image/webp']),

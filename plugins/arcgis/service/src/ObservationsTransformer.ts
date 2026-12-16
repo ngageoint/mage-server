@@ -78,7 +78,7 @@ export class ObservationsTransformer {
      * Converts the specified observation into an ArcObservation that can be sent to an arcgis server.
      * @param {ObservationAttrs} observation The observation to convert.
      * @param {EventTransform} transform The Event transform.
-     * @param {User | null} user The MAGE user.
+     * @param {User | null} user The Mage user.
      * @returns {ArcObservation} The ArcObservation of the observation.
      */
     async transform(observation: ObservationAttrs, transform: EventTransform, user: User | null): Promise<ArcObservation> {
@@ -166,7 +166,7 @@ export class ObservationsTransformer {
      * Converts and adds observation values to ArcObject attributes.
      * @param {ObservationAttrs} observation The observation to convert.
      * @param {EventTransform} transform The Event transform.
-     * @param {User | null} user The MAGE user.
+     * @param {User | null} user The Mage user.
      * @param {ArcObject} arcObject The converted ArcObject.
      */
     private observationToAttributes(observation: ObservationAttrs, transform: EventTransform, user: User | null, arcObject: ArcObject) {

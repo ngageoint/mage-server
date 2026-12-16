@@ -1,9 +1,19 @@
 <div [formGroup]="formGroup()">
+  @let control = formGroup().get(definition().name);
+  @let max = definition().max;
   <mat-form-field appearance="fill">
     <mat-label>{{definition().title}}</mat-label>
     <input matInput formControlName="{{definition().name}}" [required]="definition().required">
-    @if (formGroup().get(definition().name)?.hasError('required')) {
-      <mat-error>You must enter a value</mat-error>
+    @if (control?.hasError('required')) {
+      <mat-error>
+        <span>You must enter a value</span>
+        @if (max != null) {
+          <span class="count">0 / {{max}}</span>
+        }
+      </mat-error>
+    }
+    @if (max != null) {
+      <mat-hint align="end" class="count" [class.over-limit]="control?.hasError('maxlength')">{{textLength(control?.value)}} / {{max}}</mat-hint>
     }
   </mat-form-field>
 </div>

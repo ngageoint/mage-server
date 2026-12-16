@@ -23,9 +23,9 @@ describe('buildLocationCotEventXml', () => {
   it('builds a CoT event with a stable, user-prefixed uid and the location point', () => {
     const location = fakeLocation({ userId: 'user-42' })
     const built = buildLocationCotEventXml(location, 'Alice', EVENT_NAME)
-    expect(built.uid).toBe('MAGE-user-user-42')
+    expect(built.uid).toBe('mage-user-user-42')
     const event = parseCotEvent(built.xml)
-    expect(event?.uid).toBe('MAGE-user-user-42')
+    expect(event?.uid).toBe('mage-user-user-42')
     expect(event?.point).toEqual({ lat: 48.3794, lon: 31.1656, hae: 0, ce: 9999999, le: 9999999 })
   })
 
@@ -70,10 +70,10 @@ describe('buildLocationCotEventXml', () => {
     expect(built.xml).not.toContain('<status')
   })
 
-  it('includes the MAGE event name in remarks', () => {
+  it('includes the Mage event name in remarks', () => {
     const location = fakeLocation()
     const built = buildLocationCotEventXml(location, 'Alice', EVENT_NAME)
-    expect(built.xml).toContain('MAGE event: Hurricane Response')
+    expect(built.xml).toContain('Mage event: Hurricane Response')
   })
 
   it('sets a shorter stale TTL than the observation builder', () => {

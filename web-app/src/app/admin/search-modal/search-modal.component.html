@@ -4,8 +4,8 @@
     <mat-form-field appearance="fill" subscriptSizing="dynamic" class="search-field">
         <mat-icon matPrefix fontSet="material-symbols-outlined">search</mat-icon>
         <mat-label>{{ data.searchPlaceholder }}</mat-label>
-        <input matInput [(ngModel)]="currentSearchTerm" (ngModelChange)="onSearchTermChanged($event)" autocomplete="off">
-        @if (currentSearchTerm) {
+        <input matInput [ngModel]="searchText()" (ngModelChange)="onSearchTermChanged($event)" autocomplete="off">
+        @if (searchText()) {
             <button matSuffix matIconButton (click)="onSearchCleared()" aria-label="Clear">
                 <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
             </button>
@@ -13,7 +13,8 @@
     </mat-form-field>
 
     <div class="results-container">
-        <mat-selection-list [multiple]="false" hideSingleSelectionIndicator class="search-results-list" data-testid="search-results-table">
+        <mat-selection-list [multiple]="false" hideSingleSelectionIndicator class="search-results-list"
+            [class.loading]="results.isLoading()" data-testid="search-results-table">
             @for (item of items(); track item) {
                 <mat-list-option [value]="item" [selected]="isSelected(item)"
                     (click)="onRowClick(item, $event)">
@@ -28,17 +29,23 @@
             }
         </mat-selection-list>
 
-        @if (items().length === 0) {
+        @if (items().length === 0 && !results.isLoading()) {
             <div class="no-results" data-testid="no-results">
                 <mat-icon fontSet="material-symbols-outlined">search_off</mat-icon>
                 <span>No results found</span>
+            </div>
+        }
+
+        @if (results.isLoading()) {
+            <div class="loading-overlay" data-testid="loading">
+                <mat-spinner diameter="32"></mat-spinner>
             </div>
         }
     </div>
 </mat-dialog-content>
 
 @if (totalCount() > 0) {
-    <mat-paginator [length]="totalCount()" [pageSize]="pageSize" [pageSizeOptions]="[]"
+    <mat-paginator [length]="totalCount()" [pageSize]="pageSize" [pageIndex]="pageIndex()" [pageSizeOptions]="[]"
         (page)="onPageChange($event)" data-testid="paginator">
     </mat-paginator>
 }

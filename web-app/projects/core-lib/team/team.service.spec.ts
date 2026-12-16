@@ -101,4 +101,22 @@ describe('team service', () => {
       expect(receivedParams.get('omit_event_teams')).toEqual('true')
     })
   })
+
+  describe('member searching', () => {
+
+    it('sends the term and total count parameters', () => {
+
+      service.getNonMembers({ teamId: 'team1', term: 'abc', pageIndex: 1, pageSize: 5, includeTotalCount: true }).subscribe(() => {})
+
+      const testReq = httpTest.expectOne(req => {
+        return req.method === 'GET' && req.url === '/api/teams/team1/nonMembers'
+      })
+      testReq.flush({ pageIndex: 1, pageSize: 5, items: [] })
+
+      const receivedParams = testReq.request.params
+      expect(receivedParams.keys().sort()).toEqual([ 'page', 'page_size', 'term', 'total' ])
+      expect(receivedParams.get('term')).toEqual('abc')
+      expect(receivedParams.get('total')).toEqual('true')
+    })
+  })
 })

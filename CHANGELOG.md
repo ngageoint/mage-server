@@ -13,6 +13,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 * `GET /api/events/:eventId/observations/:observationId` returns the same JSON as the observation list, with the creator's and important flagger's names populated; the legacy `fields` parameter is no longer supported
 #### Bug Fixes
 * Re-indexing a single event's observation search (`POST /api/search-index/events/:eventId`) no longer always fails with 403, even for admins; an unknown event now returns 404
+* Upload filenames use `crypto.randomBytes` instead of the deprecated `crypto.pseudoRandomBytes`
 #### Security
 
 ### Web App
@@ -21,6 +22,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 * The admin Authentication page has a Login Button section for editing an existing third-party authentication's button text, colors, and icon, with a preview that is the actual sign-in button
 * Button colors can be typed as hex as well as picked, and an uploaded button icon can be removed
 * Third-party (OAuth/SAML/OIDC) sign-in opens in a small window centered over Mage instead of a new browser tab, and clicking the button again re-focuses an open sign-in window
+* Text fields and text areas with a maximum length show a live character count (e.g. `40 / 100`) and flag entries over the limit; admins can set the maximum length in the form editor
 * Observation and location time filters default to All instead of Today
 * The map loads a lightweight view of observations and fetches the full observation when a marker is clicked, so the map no longer downloads every observation's form data and attachments
 #### Bug Fixes
@@ -28,12 +30,27 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 * Third-party sign-in now tells the user when the browser blocks the sign-in window, instead of silently doing nothing
 * Clicking a third-party sign-in button again while its sign-in window is open no longer handles the sign-in twice, and abandoned sign-in attempts stop listening for a result
 * Third-party sign-in no longer misses its result when another page or browser extension posts a message while the sign-in window is open
-* The admin user details page lists only the user's teams instead of every team, and the team dashboard and bulk user import no longer include event teams
+* Third-party sign-in now completes when it finishes in another tab, such as from an email verification link, and a cancelled or failed sign-in shows an error instead of success
 * Reordering form fields in the admin form editor now persists the new order to other clients (observation view/edit, exports, mobile), which order fields by `id`; drag and drop again reassigns field ids in the new order
 
 ### Plugins
 #### Features
 * TAK plugin can now push Mage observations and user locations to a TAK Server as CoT events, with independent per-event toggles for each - see `plugins/tak/README.md`
+
+## [6.7.3](https://github.com/ngageoint/mage-server/releases/tag/6.7.3)
+### Service
+#### Security
+* Resolved `glob` and `minimatch` audit findings from the `archiver` dependency used for exports
+
+### Web App
+#### Bug Fixes
+* Admin team member search now filters by the search term, and paging keeps the total count past the first page
+* Admin team lists now apply their members and event-team filters, so user details no longer lists every team, and the team dashboard and bulk import no longer include event-only teams
+
+## [6.7.2](https://github.com/ngageoint/mage-server/releases/tag/6.7.2)
+### Service
+#### Security
+* Package updates for latest security scans
 
 ## [6.7.1](https://github.com/ngageoint/mage-server/releases/tag/6.7.1)
 ### Service
@@ -280,7 +297,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 #### Features
 
-- Docker image now installs MAGE packages from NPM registry instead of local tarballs.
+- Docker image now installs Mage packages from NPM registry instead of local tarballs.
 - Use a [shrinkwrap](https://docs.npmjs.com/cli/v9/commands/npm-shrinkwrap) file for consistent `@ngageoint/mage.service` installs.
 
 #### Bug Fixes
@@ -371,15 +388,15 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 ##### Breaking Changes
 
-- MAGE now requires Node.js >= 14. Node <= 12 is end-of-life. Node >= 16 is
+- Mage now requires Node.js >= 14. Node <= 12 is end-of-life. Node >= 16 is
   recommended. See https://nodejs.org/en/about/releases/.
 
 ##### Features
 
 - External data feeds - Integrate relevant data from external sources on your
-  MAGE map and list views.
+  Mage map and list views.
 - Configurable admin contact - Admins can now configure the admin contact
-  information the MAGE apps present to users when an error occurs.
+  information the Mage apps present to users when an error occurs.
 - Hooks for localization support based on `accept-language` HTTP header
 - New architecture with dependency injection and plugin APIs
 - TypeScript
@@ -470,7 +487,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 - Multi form support. Users will be able to add multiple forms to an observation when the server configuration allows. Administrators can restrict total amount of forms, as well as min/max for individual forms.
 - Attachments are now form fields. All existing forms will be migrated to include and "Attachments" form field as the first first field in each form. Administrators can edit forms to include any number of attachments fields. In addition administrators can restrict the number of attachments allowed in each field as well as the types of attachments.
-- Local user signup captcha. All new local users will need to enter a captcha to create a local MAGE account.
+- Local user signup captcha. All new local users will need to enter a captcha to create a local Mage account.
 - New authentication functionality ability under admin->settings (e.g. create, edit, etc.).
 - Moving security settings to more secure location.
 - Adding support for connecting to a generic OAuth server.
@@ -593,9 +610,9 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 ##### Features
 
 - Added administrative settings to enable automatic approval of new user accounts and devices. If you are using a third party authentication strategy
-  where user accounts have already been vetted, you can reduce the barrier to entry into MAGE by using this setting to automatically approve user accounts.
+  where user accounts have already been vetted, you can reduce the barrier to entry into Mage by using this setting to automatically approve user accounts.
   In addition you can reduce the device admin approval barrier to entry by automatically approving all new devices. Administrators can still
-  disable devices for any reason, therby removing access to MAGE for that device.
+  disable devices for any reason, therby removing access to Mage for that device.
 - Improved map layers panel. Drag and drop layers to change map z-index, change layer opacity, zoom to layer bounds, and style feature layers.
 - GeoPackage upgrade and optimizations. Feature tiles are now created server side, reducing load on browser.
 - Observation view/edit header is sticky and will not scroll with content.
@@ -640,7 +657,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 ##### Bug Fixes
 
 - Bundle and host the Material Design CSS and fonts instead of pulling them
-  from the Google CDN so the MAGE webapp does not need an Internet connection.
+  from the Google CDN so the Mage webapp does not need an Internet connection.
 
 ## [5.3.1](https://github.com/ngageoint/mage-server/releases/tag/5.3.1)
 
@@ -658,7 +675,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 ##### Features
 
-- GeoServer plugin which creates OGC WMS/WFS endpoints from MAGE.
+- GeoServer plugin which creates OGC WMS/WFS endpoints from Mage.
 - Sort observation fields in CSV export in form order.
 - Upgrade multer, file uploads are now configured per route.
 - Display for the feed can now be configured per form
@@ -721,7 +738,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 ##### Features
 
 - Added new environment variable and configuration to support secure login session cookie. NOTE:
-  the MAGE login session is a very short lived session that exists between valid authentication and
+  the Mage login session is a very short lived session that exists between valid authentication and
   device id authorization.
 
 ##### Bug Fixes
@@ -775,8 +792,8 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 - Continuously attempt to connect to MongoDB when the server app starts, exiting after a [configured](environment/magerc.sh) timeout
 - Automatically run [database migrations](README.md#mage-database-setup) when the server starts, after connecting to MongoDB successfully
 - Do not accept HTTP client connections until the database connection is successful and all migrations have run
-- Added a [`docker-compose`](docker/docker-compose.yml) file and [`Dockerfile`](docker/server/Dockerfile) to [run MAGE](docker/README.md) as a Docker app
-- Added environment [support](environment/env.js) and [placeholders](environment/magerc.sh) configuration for MongoDB [x509 authentication](https://docs.mongodb.com/v3.6/core/security-x.509/) and 2-way [SSL](https://docs.mongodb.com/v3.6/tutorial/configure-ssl/) between MAGE Server and MongoDB
+- Added a [`docker-compose`](docker/docker-compose.yml) file and [`Dockerfile`](docker/server/Dockerfile) to [run Mage](docker/README.md) as a Docker app
+- Added environment [support](environment/env.js) and [placeholders](environment/magerc.sh) configuration for MongoDB [x509 authentication](https://docs.mongodb.com/v3.6/core/security-x.509/) and 2-way [SSL](https://docs.mongodb.com/v3.6/tutorial/configure-ssl/) between Mage Server and MongoDB
 
 ##### Bug Fixes
 
@@ -963,7 +980,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 
 ##### Features
 
-- OSM geocoder added. Search addresses from the MAGE map. On successful search the map will pan an zoom to that location.
+- OSM geocoder added. Search addresses from the Mage map. On successful search the map will pan an zoom to that location.
 
 ##### Bug Fixes
 
@@ -1002,7 +1019,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 - 'Event Users' dropdown in form builder. This dropdown is dynamically populated with all users in the event.
 - Create your own user icon from the user edit page.
 - Added environment module to support local and Cloud Foundry deployments.
-- When creating a new MAGE server the initial user and device are now creating through the web interface, rather then by a database patch.
+- When creating a new Mage server the initial user and device are now creating through the web interface, rather then by a database patch.
 - Added some Excel specific fields to CSV export data.
 
 ##### Bug Fixes

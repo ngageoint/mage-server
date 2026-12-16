@@ -1,5 +1,6 @@
 import * as ngAnimations from '@angular/animations';
 import * as ngCore from '@angular/core';
+import * as ngCoreRxjsInterop from '@angular/core/rxjs-interop';
 import * as ngCommon from '@angular/common';
 import * as ngCommonHttp from '@angular/common/http';
 import * as ngForms from '@angular/forms';
@@ -122,6 +123,7 @@ export class PluginService {
     const providedLibs: Record<string, any> = {
       '@angular/animations': ngAnimations,
       '@angular/core': ngCore,
+      '@angular/core/rxjs-interop': ngCoreRxjsInterop,
       '@angular/common': ngCommon,
       '@angular/common/http': ngCommonHttp,
       '@angular/forms': ngForms,

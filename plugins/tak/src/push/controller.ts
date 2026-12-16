@@ -26,7 +26,7 @@ export interface TakPushStatus {
   recentlySynced: RecentlySyncedObservation[]
 }
 
-// Drives the MAGE observation -> TAK push feature for events that have
+// Drives the Mage observation -> TAK push feature for events that have
 // sharing enabled. `pushEventObservations` is the one real operation -
 // everything else is a thin read of the settings/tracking stores.
 export class TakPushController {

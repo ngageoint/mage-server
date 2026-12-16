@@ -7,6 +7,7 @@ import {
 } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -62,6 +63,9 @@ export class FieldDialogComponent {
     newOptionTitle = '';
     isEditMode = false;
 
+    // show the error right away, since changing the maximum can make an untouched default too long
+    readonly defaultErrorMatcher: ErrorStateMatcher = { isErrorState: () => this.isDefaultTooLong() };
+
     constructor() {
         this.isEditMode = this.data.editMode || false;
 
@@ -81,13 +85,9 @@ export class FieldDialogComponent {
                 this.field.multiselect = true;
             }
         } else {
-            this.field = {
-                type: this.data.fieldTypes && this.data.fieldTypes.length > 0 ? this.data.fieldTypes[0].name : 'textfield',
-                title: '',
-                required: false,
-                multiselect: false,
-                choices: []
-            };
+            this.field = this.newField(
+                this.data.fieldTypes && this.data.fieldTypes.length > 0 ? this.data.fieldTypes[0].name : 'textfield'
+            );
         }
 
         if (this.field.type === 'attachment') {
@@ -97,12 +97,24 @@ export class FieldDialogComponent {
         }
     }
 
+    /**
+     * Start over with only the title, because the other settings can mean something else for
+     * the new type, e.g. `min` is a value for numbers but a length for text.
+     */
     onFieldTypeChange(newType: string): void {
-        if (newType === 'attachment') {
-            if (!this.field.allowedAttachmentTypes) {
-                this.field.allowedAttachmentTypes = [];
-            }
-        }
+        this.field = this.newField(newType, this.field.title);
+        this.newOptionTitle = '';
+    }
+
+    private newField(type: string, title = ''): Field {
+        return {
+            type,
+            title,
+            required: false,
+            multiselect: false,
+            choices: [],
+            ...(type === 'attachment' ? { allowedAttachmentTypes: [] } : {})
+        };
     }
 
     onCancel(): void {
@@ -129,7 +141,24 @@ export class FieldDialogComponent {
         if (this.isFieldNameDuplicate()) {
             return false;
         }
+        if (this.isTextType() && (!this.isMaxLengthValid() || this.isDefaultTooLong())) {
+            return false;
+        }
         return true;
+    }
+
+    isTextType(): boolean {
+        return this.field.type === 'textfield' || this.field.type === 'textarea';
+    }
+
+    isDefaultTooLong(): boolean {
+        const { max, value } = this.field;
+        return this.isTextType() && max != null && typeof value === 'string' && value.trim().length > max;
+    }
+
+    private isMaxLengthValid(): boolean {
+        const max = this.field.max;
+        return max == null || (Number.isInteger(max) && max >= 1);
     }
 
     hasNoAttachmentTypes(): boolean {

@@ -18,7 +18,7 @@ declare namespace Icon {
 declare class Icon {
   constructor(eventId?: MageEventId | null, formId?: FormId | null | 'null', primary?: string | null | 'null', variant?: string | null | 'null')
   /**
-   * Return the path of the base directory that stores all icons for the MAGE
+   * Return the path of the base directory that stores all icons for the Mage
    * server instance.
    */
   getBasePath(): string
@@ -27,7 +27,7 @@ declare class Icon {
   getIcons(callback: Callback<Icon.IconDocumentResolved[]>): void
   getIcon(callback: Callback<Icon.IconDocumentResolved>): void
   /**
-   * Copy the MAGE global default icon file to the default icon directory for
+   * Copy the Mage global default icon file to the default icon directory for
    * this icon's event and form.
    */
   saveDefaultIconToEventForm(callback: Callback<Icon.IconDocumentResolved>): void

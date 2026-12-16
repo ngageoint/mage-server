@@ -39,7 +39,7 @@ const eventWithForm = new MageEvent({
 
 const config: ArcGISPluginConfig = { ...defaultArcGISPluginConfig } as ArcGISPluginConfig;
 
-// builds a MAGE observation with the title/description/population form filled out
+// builds a Mage observation with the title/description/population form filled out
 const buildObservation = (index: number): ObservationAttrs => ({
   id: `observation-${index}`,
   eventId: 4321,

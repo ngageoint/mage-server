@@ -66,7 +66,7 @@ export class ObservationPermissionsServiceImpl implements ObservationPermissionS
       }
       /*
       TODO:
-      This create permission check preserves backward compatibility for a MAGE
+      This create permission check preserves backward compatibility for a Mage
       client that uses a role with permission only to create observations, but
       not update them.  Adding attachments requires two or more requests, one
       to create the observation document with attachment meta-data embdedded in

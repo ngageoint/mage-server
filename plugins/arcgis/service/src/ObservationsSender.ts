@@ -432,7 +432,7 @@ export class ObservationsSender {
 }
 
 /**
- * Determine the attachment file name arcgis will store/expect for a MAGE attachment.
+ * Determine the attachment file name arcgis will store/expect for a Mage attachment.
  * @param {ArcAttachment} attachment The observation attachment.
  * @returns {string} attachment file name.
  */

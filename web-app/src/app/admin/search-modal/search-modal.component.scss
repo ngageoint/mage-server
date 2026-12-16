@@ -4,10 +4,11 @@
 }
 
 .results-container {
-  max-height: 360px;
+  position: relative;
+  min-height: 160px;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 8px;
 }
@@ -15,6 +16,19 @@
 .search-results-list {
   width: 100%;
   padding: 0;
+
+  // Hidden rather than removed while loading, so the box keeps its size under the spinner
+  &.loading {
+    visibility: hidden;
+  }
+}
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .no-results {
