@@ -41,7 +41,6 @@ export class FeedItemComponent {
   readonly timestamp = computed(() => this.content().timestamp);
   readonly primary = computed(() => this.content().primary);
   readonly secondary = computed(() => this.content().secondary);
-  readonly hasContent = computed(() => this.content().hasContent);
 
   readonly mapFeature = computed(() => {
     const feed = this.feed();

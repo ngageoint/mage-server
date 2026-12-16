@@ -1,5 +1,5 @@
-import { Component, input, viewChild, inject, computed } from '@angular/core';
-import { MatRipple, MatRippleModule } from '@angular/material/core';
+import { Component, input, inject, computed } from '@angular/core';
+import { MatRippleModule } from '@angular/material/core';
 import { Feed } from '@ngageoint/mage.web-core-lib/feed';
 import { Feature } from 'geojson';
 import { SidebarService } from '../../../sidebar/sidebar.service';
@@ -28,7 +28,6 @@ export class FeedItemSummaryComponent {
   readonly feed = input.required<Feed>();
   readonly item = input.required<Feature>();
 
-  readonly ripple = viewChild.required(MatRipple);
   readonly content = computed(() => getFeedItemContent(this.feed(), this.item()))
   
   readonly timestamp = computed(() => this.content().timestamp);
@@ -47,11 +46,5 @@ export class FeedItemSummaryComponent {
   onItemSelect(): void {
     this.sidebarService.selectFeedItem(this.feed(), this.item());
     this.mapService.zoomToFeatureInLayer(this.item(), `feed-${this.feed().id}`);
-  }
-
-  onRipple(): void {
-    this.ripple().launch({
-      centered: true
-    })
   }
 }
