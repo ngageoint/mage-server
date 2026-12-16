@@ -1,7 +1,4 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { MatIconModule } from '@angular/material/icon';
-import { MatListModule as MatListModule } from '@angular/material/list';
-import { MomentModule } from 'src/app/moment/moment.module';
 import { FeedItemMapPopupComponent } from './feed-item-map-popup.component';
 import { SidebarService } from 'src/app/sidebar/sidebar.service';
 
@@ -12,12 +9,7 @@ describe('FeedItemMapPopupComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      imports: [
-        MatIconModule,
-        MomentModule,
-        MatListModule
-      ],
-      declarations: [FeedItemMapPopupComponent],
+      imports: [FeedItemMapPopupComponent],
       providers: [
         { provide: SidebarService, useValue: { selectFeedItem: () => {} } }
       ]
@@ -28,7 +20,8 @@ describe('FeedItemMapPopupComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(FeedItemMapPopupComponent);
     component = fixture.componentInstance;
-    component.feed = { id: 'test', service: 'svc', topic: 'tpc', title: 'Test Feed' } as any;
+    fixture.componentRef.setInput('feed', { id: 'test', service: 'svc', topic: 'tpc', title: 'Test Feed' } as any);
+    fixture.componentRef.setInput('item', {  } as any);
     fixture.detectChanges();
   });
 

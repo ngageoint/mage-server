@@ -17,6 +17,7 @@ export interface FeedItemEvent {
 @Injectable({
   providedIn: 'root'
 })
+
 export class FeedItemService {
   private itemSource = new Subject<FeedItemEvent>();
 

@@ -73,8 +73,8 @@ export class MapPopupService {
   public popupFeedItem(marker: Layer, feed: Feed, item: Feature): void {
     const componentFactory = this.componentFactoryResolver.resolveComponentFactory(FeedItemMapPopupComponent);
     const component = componentFactory.create(this.injector);
-    component.instance.item = item;
-    component.instance.feed = feed;
+    component.setInput('item', item);
+    component.setInput('feed', feed);
     this.applicationRef.attachView(component.hostView);
 
     marker

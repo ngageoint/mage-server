@@ -17,7 +17,7 @@ import { AdminFeedEditTopicComponent } from './admin-feed-edit-topic/admin-feed-
 import { AdminFeedEditTopicConfigurationComponent } from './admin-feed-edit-topic/admin-feed-edit-topic-configuration.component';
 import { AdminFeedEditItemPropertiesComponent } from './admin-feed-edit-item-properties/admin-feed-edit-item-properties.component';
 import { AdminFeedEditConfigurationComponent } from './admin-feed-edit-configuration.component';
-import { FeedItemSummaryModule } from '../../../../feed/feed-item/feed-item-summary/feed-item-summary.module';
+import { FeedItemSummaryComponent } from '../../../../feed/feed-item/feed-item-summary/feed-item-summary.component';
 
 @Component({
     selector: 'app-feed-edit',
@@ -36,7 +36,7 @@ import { FeedItemSummaryModule } from '../../../../feed/feed-item/feed-item-summ
         AdminFeedEditTopicConfigurationComponent,
         AdminFeedEditItemPropertiesComponent,
         AdminFeedEditConfigurationComponent,
-        FeedItemSummaryModule
+        FeedItemSummaryComponent
     ]
 })
 export class AdminFeedEditComponent implements OnInit {
