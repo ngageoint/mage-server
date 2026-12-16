@@ -11,17 +11,21 @@ const indexKey = { name: 1 };
  * Rename the `authenticationconfigurations` collection to `identity_providers`, and replace the unique index on
  * `name` and `type` with a unique index on only `name`.
  *
- * Mongoose may create the empty `identity_providers` collection and its indexes before migrations run, because the
- * legacy authentication configuration model references the new collection, so an empty `identity_providers` collection
- * may already exist.
+ * Mongoose may create the empty `identity_providers` collection and its indexes concurrently with migrations, because
+ * the legacy authentication configuration model references the new collection and the model initializes asynchronously
+ * when the app starts.  An empty `identity_providers` collection may therefore already exist, or may appear at any point
+ * during this migration, so the rename atomically drops the empty target collection.  Dropping the target in a separate
+ * step before the rename would leave a window for Mongoose to create the collection again, causing the rename to fail
+ * with a `NamespaceExists` error.  If Mongoose instead attempts to create the collection after the rename, Mongoose
+ * ignores the `NamespaceExists` error.
  */
 module.exports.up = async function (done) {
   try {
     const legacyCollection = await findCollection(this.db, legacyCollectionName);
     if (legacyCollection) {
       await ensureUniqueNames(legacyCollection);
-      await dropIfEmpty(this.db, collectionName, legacyCollectionName);
-      await legacyCollection.rename(collectionName);
+      await ensureEmptyIfExists(this.db, collectionName, legacyCollectionName);
+      await legacyCollection.rename(collectionName, { dropTarget: true });
       this.log(`renamed collection ${legacyCollectionName} to ${collectionName}`);
     }
     else {
@@ -42,8 +46,8 @@ module.exports.down = async function (done) {
   try {
     const collection = await findCollection(this.db, collectionName);
     if (collection) {
-      await dropIfEmpty(this.db, legacyCollectionName, collectionName);
-      await collection.rename(legacyCollectionName);
+      await ensureEmptyIfExists(this.db, legacyCollectionName, collectionName);
+      await collection.rename(legacyCollectionName, { dropTarget: true });
       this.log(`renamed collection ${collectionName} to ${legacyCollectionName}`);
     }
     else {
@@ -80,9 +84,9 @@ async function ensureUniqueNames(collection) {
 }
 
 /**
- * Drop the target collection of a rename if it exists and is empty, or fail if it contains documents.
+ * Fail if the target collection of a rename exists and contains documents, so the rename does not drop any data.
  */
-async function dropIfEmpty(db, targetName, sourceName) {
+async function ensureEmptyIfExists(db, targetName, sourceName) {
   const target = await findCollection(db, targetName);
   if (!target) {
     return;
@@ -91,7 +95,6 @@ async function dropIfEmpty(db, targetName, sourceName) {
   if (count > 0) {
     throw new Error(`cannot rename ${sourceName} to ${targetName} because ${targetName} already contains ${count} documents`);
   }
-  await target.drop();
 }
 
 async function dropIndexWithKey(collection, key, log) {
