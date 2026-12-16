@@ -5,7 +5,7 @@ import { Feed } from '@ngageoint/mage.web-core-lib/feed';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MomentModule } from 'src/app/moment/moment.module';
-import { getFeedItemContent } from '../feed-item.component.utils';
+import { getFeedItemContent } from '../feed-item.component.content';
 
 @Component({
     selector: 'feed-item-map-popup',

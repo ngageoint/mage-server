@@ -1,10 +1,10 @@
 <div class="feed">
   <mat-toolbar>
-    <span class="feed__title">{{ feed()?.title }}</span>
+    <span class="feed__title">{{ feed().title }}</span>
   </mat-toolbar>
 
   <div class="items">
-    @for (item of items(); track item.id) {
+    @for (item of items(); track $index) {
       <feed-item-summary [item]="item" [feed]="feed()"></feed-item-summary>
     }
   </div>

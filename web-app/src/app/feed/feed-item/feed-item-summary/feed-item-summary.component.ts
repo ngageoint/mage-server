@@ -7,7 +7,7 @@ import { MapService } from '../../../map/map.service';
 import { SessionService } from 'mage-web-app/http/session.service';
 import { MatIconModule } from '@angular/material/icon';
 import { MatCardModule } from '@angular/material/card';
-import { getFeedItemContent } from '../feed-item.component.utils';
+import { getFeedItemContent } from '../feed-item.component.content';
 import { MomentModule } from 'mage-web-app/moment/moment.module';
 import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
 

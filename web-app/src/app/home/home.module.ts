@@ -101,7 +101,6 @@ import { ObservationEditModule } from '../observation/observation-edit/observati
 
 import { FeedItemComponent } from '../feed/feed-item/feed-item.component';
 import { FeedItemMapPopupComponent } from '../feed/feed-item/feed-item-map/feed-item-map-popup.component';
-import { FeedItemSummaryModule } from '../feed/feed-item/feed-item-summary/feed-item-summary.module';
 import { SidebarTabComponent } from '../sidebar/sidebar-tab.component';
 import { UserPopupComponent } from '../user/user-popup/user-popup.component';
 import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
@@ -255,7 +254,6 @@ class AngularModule { }
     ObservationFilterDialogComponent,
     SearchBarComponent,
     FeedIconModule,
-    FeedItemSummaryModule,
     GeometryModule,
     MapClipComponent,
     IngressModule,
@@ -268,7 +266,6 @@ class AngularModule { }
     InputMaskModule.forRoot(),
     RouterModule.forChild(routes),
     FeedItemComponent,
-    FeedItemMapPopupComponent,
     FeedListComponent,
   ],
   exports: [RouterModule]

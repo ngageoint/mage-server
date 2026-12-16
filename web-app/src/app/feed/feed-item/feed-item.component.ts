@@ -1,6 +1,6 @@
 import { Component, input, inject, computed } from '@angular/core';
 import { Feed, StyledFeature } from '@ngageoint/mage.web-core-lib/feed';
-import { SidebarService } from 'src/app/sidebar/sidebar.service';
+import { SidebarService } from '../../sidebar/sidebar.service';
 import { contentPathOfIcon } from '@ngageoint/mage.web-core-lib/static-icon';
 import { SessionService } from 'mage-web-app/http/session.service';
 import { MapService } from '../../map/map.service';
@@ -10,7 +10,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatCardModule } from '@angular/material/card';
 import { MatListModule } from '@angular/material/list';
-import { getFeedItemContent } from './feed-item.component.utils';
+import { getFeedItemContent } from './feed-item.component.content';
 import { GeometryModule } from '../../geometry/geometry.module';
 import { FeedIconModule } from '@ngageoint/mage.web-core-lib/feed/feed-icon'
 import { MapClipComponent } from '../../map/clip/clip.component';
@@ -38,7 +38,7 @@ export class FeedItemComponent {
 
   readonly content = computed(() => getFeedItemContent(this.feed(), this.item()));
 
-  readonly timestamp = computed(() => this.content().timestamp); // replacing original 'date'
+  readonly timestamp = computed(() => this.content().timestamp);
   readonly primary = computed(() => this.content().primary);
   readonly secondary = computed(() => this.content().secondary);
   readonly hasContent = computed(() => this.content().hasContent);
@@ -46,8 +46,6 @@ export class FeedItemComponent {
   readonly mapFeature = computed(() => {
     const feed = this.feed();
     const item = this.item();
-
-    if (!feed || !item) return undefined;
 
     const icon = feed.mapStyle?.icon;
     const mapStyle = icon? { iconUrl: `${contentPathOfIcon(icon)}?access_token=${this.sessionService.getToken()}` }
@@ -59,8 +57,6 @@ export class FeedItemComponent {
   readonly properties = computed(() => {
     const feed = this.feed();
     const itemProperties = this.item()?.properties;
-
-    if (!feed || !itemProperties) return [];
 
     const schemaProperties = feed.itemPropertiesSchema?.properties;
 

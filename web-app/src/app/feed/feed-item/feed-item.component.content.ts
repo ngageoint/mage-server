@@ -1,7 +1,6 @@
 import { Feed } from '@ngageoint/mage.web-core-lib/feed';
 import { Feature } from 'geojson';
 
-// Expected output
 export interface FeedItemContent {
     timestamp?: number;
     primary?: string;
@@ -9,7 +8,6 @@ export interface FeedItemContent {
     hasContent?: boolean
 }
 
-// What's called
 export function getFeedItemContent(
     feed: Feed | undefined,
     item: Feature | undefined,
@@ -24,7 +22,6 @@ export function getFeedItemContent(
     return { timestamp, primary, secondary, hasContent }
 }
 
-// Internal Helper Function
 function propertyValue(
     properties: Feature['properties'] | undefined,
     name: string | undefined
