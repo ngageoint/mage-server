@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ExportComponent, ViewState } from './export.component';
 
 describe('ExportComponent', () => {
@@ -12,11 +11,10 @@ describe('ExportComponent', () => {
 
     beforeEach(waitForAsync(() => {
         TestBed.configureTestingModule({
-            declarations: [ExportComponent],
+            imports: [ExportComponent],
             providers: [
                 provideHttpClient(withInterceptorsFromDi()),
-                provideHttpClientTesting(),
-                provideNoopAnimations()
+                provideHttpClientTesting()
             ],
             schemas: [NO_ERRORS_SCHEMA]
         }).compileComponents();
@@ -34,12 +32,12 @@ describe('ExportComponent', () => {
 
     it('should switch to create view', () => {
         component.onCreate();
-        expect(component.state.view).toEqual(ViewState.Create);
+        expect(component.view()).toEqual(ViewState.Create);
     });
 
     it('should switch back to list view', () => {
         component.onCreate();
         component.onCreateClose();
-        expect(component.state.view).toEqual(ViewState.List);
+        expect(component.view()).toEqual(ViewState.List);
     });
 });

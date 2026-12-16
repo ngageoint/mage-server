@@ -19,7 +19,7 @@
 
   <feed-item *ngIf="feedItem" animate.enter="component__view--enter" animate.leave="component__view--leave" class="component__view" [item]="feedItem.item" [feed]="feedItem.feed"></feed-item>
 
-  <export-view *ngIf="viewExport" animate.enter="component__view--enter" animate.leave="component__view--leave" class="component__view" [item]="viewExport" (close)="onExportViewClose()"></export-view>
+  <export-view *ngIf="viewExport" animate.enter="component__view--enter" animate.leave="component__view--leave" class="component__view" [item]="viewExport" (closed)="onExportViewClose()"></export-view>
 
   <observation-list class="feed-container" *ngIf="currentTab.id === 'observations'"></observation-list>
   <user-list class="feed-container" *ngIf="currentTab.id === 'people'"></user-list>

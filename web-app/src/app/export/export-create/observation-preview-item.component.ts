@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core'
+import { Component, computed, input, inject } from '@angular/core'
 import { EventService } from '../../event/event.service'
 import { Observation } from '../../entities/observation/entities.observation'
 import { MageEvent, Form, FormField } from '../../entities/event/entities.event'
@@ -16,24 +16,22 @@ interface FeedField {
   selector: 'observation-preview-item',
   templateUrl: './observation-preview-item.component.html',
   styleUrls: ['./observation-preview-item.component.scss'],
-  standalone: true,
   imports: [GeometryModule, MomentModule]
 })
 export class ObservationPreviewItemComponent {
-  event = input<MageEvent>()
-  observation = input<Observation>()
+  readonly event = input.required<MageEvent>()
+  readonly observation = input.required<Observation>()
 
-  private observationForms = computed<ObservationForm[]>(() => this.buildObservationForms())
+  private readonly observationForms = computed<ObservationForm[]>(() => this.buildObservationForms())
 
-  primaryFeedField = computed<FeedField>(() => this.computeFeedField('primaryFeedField'))
-  secondaryFeedField = computed<FeedField>(() => this.computeFeedField('secondaryFeedField'))
+  readonly primaryFeedField = computed<FeedField>(() => this.computeFeedField('primaryFeedField'))
+  readonly secondaryFeedField = computed<FeedField>(() => this.computeFeedField('secondaryFeedField'))
 
-  constructor(private eventService: EventService) { }
+  private readonly eventService: EventService = inject(EventService);
 
   private buildObservationForms(): ObservationForm[] {
     const event = this.event()
     const observation = this.observation()
-    if (!observation || !event) return []
 
     const formMap = this.eventService.getFormsForEvent(event, {}).reduce((map, form) => {
       map[form.id] = form
@@ -45,8 +43,8 @@ export class ObservationPreviewItemComponent {
 
   private computeFeedField(key: 'primaryFeedField' | 'secondaryFeedField'): FeedField {
     const observation = this.observation()
-    const propertyForms = observation?.properties?.forms
-    if (!propertyForms?.length) return {}
+    const propertyForms = observation.properties.forms
+    if (!propertyForms.length) return {}
 
     const firstPropertyForm = propertyForms[0]
     const observationForm = this.observationForms().find(form => form.id === firstPropertyForm.formId)

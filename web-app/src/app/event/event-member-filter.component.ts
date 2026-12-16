@@ -49,7 +49,7 @@ interface MemberOptionGroup {
 })
 export class EventMemberFilterComponent {
   eventId = input<EventId | null | undefined>()
-  teams = input<Team[]>([])
+  teams = input<Team[], Team[] | null | undefined>([], { transform: value => value ?? [] })
   initialFilter = input<MemberFilterSelection | null>(null)
 
   memberFilterChanged = output<MemberFilterSelection>()

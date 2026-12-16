@@ -1,10 +1,10 @@
 <div class="preview-list-item">
-  <img [src]="observation()?.style?.iconUrl" />
+  <img [src]="observation().style.iconUrl" alt="" />
   <div class="preview-item-content">
     <div class="preview-item-overline">
-      <span>{{observation()?.user?.displayName}}</span>
+      <span>{{observation().user?.displayName}}</span>
       <span>·</span>
-      <span>{{observation()?.properties?.timestamp | moment}}</span>
+      <span>{{observation().properties.timestamp | moment}}</span>
     </div>
     @if (primaryFeedField().value) {
       <div class="preview-item-primary">
