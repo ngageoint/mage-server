@@ -76,6 +76,9 @@ export class MongooseUserRepository extends BaseMongooseRepository<UserDocument,
   }
 
   async findById(id: UserId): Promise<User | null> {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return null
+    }
     const doc = await this.model.findById(id)
     if (doc) {
       return this.entityForDocument(doc)

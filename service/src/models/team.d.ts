@@ -35,6 +35,4 @@ export function updateTeam(id: any, update: any, callback: any): void;
 export function deleteTeam(team: any, callback: any): void;
 export function addUser(team: any, user: any, callback: any): void;
 export function removeUser(team: any, user: any, callback: any): void;
-export function updateUserInAcl(teamId: any, userId: any, role: any, callback: any): any;
-export function removeUserFromAcl(teamId: any, userId: any, callback: any): void;
 export function removeUserFromAllAcls(user: any, callback: any): void;

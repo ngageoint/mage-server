@@ -62,6 +62,14 @@ describe('users mongoose repository', function () {
     })
   })
 
+  describe('finding a user by id', function () {
+
+    it('returns null for an invalid id', async function () {
+      const fetched = await repo.findById('not-an-object-id')
+      expect(fetched).to.be.null
+    })
+  })
+
   describe('finding users', function () {
 
     const authenticationId = (new mongoose.Types.ObjectId()).toHexString()

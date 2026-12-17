@@ -566,7 +566,24 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
       .removeEventAclUser(this.eventId, entry.user.id)
       .pipe(this.takeUntilDestroyed())
       .subscribe({
-        next: (entries) => this.setAccess(entries),
+        next: (entries) => {
+          this.setAccess(entries)
+          if (this.accessPage().items.length === 0 && this.accessPageIndex() > 0) {
+            this.accessPageIndex.update((index) => index - 1)
+          }
+
+          const undoAction = this.hasUpdatePermission() ? 'Undo' : undefined
+          const snackBarRef = this.snackBar.open(`Removed ${entry.user.displayName} from event access`, undoAction, { duration: 5000 })
+          snackBarRef.onAction().subscribe(() => {
+            this.eventsService.setEventAclRole(this.eventId, entry.user.id, entry.role).subscribe({
+              next: (restored) => this.setAccess(restored),
+              error: (error) => {
+                console.error('Error restoring event access:', error)
+                this.snackBar.open('Error restoring event access', 'Close', { duration: 5000 })
+              }
+            })
+          })
+        },
         error: (error) => {
           console.error('Error removing event access:', error)
           this.snackBar.open('Error removing event access', 'Close', { duration: 5000 })

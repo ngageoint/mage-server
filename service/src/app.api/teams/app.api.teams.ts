@@ -22,4 +22,5 @@ export interface SearchTeams {
 
 export interface TeamsPermissionService {
   ensureReadTeamsPermission(context: AppRequestContext): Promise<null | PermissionDeniedError>
+  ensureUpdateTeamPermission(context: AppRequestContext, team: Team): Promise<null | PermissionDeniedError>
 }
