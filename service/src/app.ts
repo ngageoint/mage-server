@@ -171,10 +171,11 @@ import {
 import { RoleBasedMapPermissionService } from './permissions/permissions.settings';
 import { SettingRepository } from './entities/settings/entities.settings';
 import { MongooseTeamRepository, TeamModel } from './adapters/teams/adapters.teams.db.mongoose'
-import { TeamsAppLayer, TeamsRoutes } from './adapters/teams/adapters.teams.controllers.web'
+import { NextTeamsRoutes, TeamRoutes, TeamsAppLayer } from './adapters/teams/adapters.teams.controllers.web'
 import { TeamId, TeamRepository } from './entities/teams/entities.teams'
 import { RoleBasedTeamsPermissionService } from './permissions/permissions.teams'
 import { SearchTeams } from './app.impl/teams/app.impl.teams'
+import * as teamAclImpl from './app.impl/teams/app.impl.teams.acl'
 import * as exportsImpl from './app.impl/exports/app.impl.exports';
 import { ExportModel, MongooseExportsRepository } from './adapters/exports/adapters.exports.db.mongoose';
 import { ExportFormat, ExportsRepository, ExportStore } from './entities/exports/entities.exports';
@@ -299,7 +300,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
 
   const dbLayer = await initDatabase();
   const repos = await initRepositories(dbLayer, config);
-  const tasks = await initTasks(repos, log.child({ component: 'export-archive' }));
+  const tasks = initTasks(repos, log.child({ component: 'export-archive' }));
   const attachmentHooks: AttachmentHook[] = [];
   const appLayer = await initAppLayer(dbLayer, repos, attachmentHooks);
   const { webController, addPluginRoutes } = await initWebLayer(
@@ -835,15 +836,15 @@ async function initAppLayer(db: DatabaseLayer, repos: Repositories, attachmentHo
   const events = await initEventsAppLayer(repos)
   const exports = await initExportsAppLayer(repos, log.child({ component: 'export' }))
   const locations = await initLocationsAppLayer(repos)
-  const roles = await initRolesAppLayer(repos)
+  const roles = initRolesAppLayer(repos)
   const observations = await initObservationsAppLayer(repos, attachmentHooks)
-  const icons = await initIconsAppLayer(repos)
-  const feeds = await initFeedsAppLayer(repos)
+  const icons = initIconsAppLayer(repos)
+  const feeds = initFeedsAppLayer(repos)
   const users = await initUsersAppLayer(repos)
   const userPreferences = initUserPreferencesAppLayer(repos)
-  const teams = await initTeamsAppLayer(repos)
+  const teams = initTeamsAppLayer(repos, log.child({ component: 'teams' }))
   const systemInfo = initSystemInfoAppLayer(repos, localIdp)
-  const settings = await initSettingsAppLayer(repos, log.child({ component: 'settings' }))
+  const settings = initSettingsAppLayer(repos, log.child({ component: 'settings' }))
   const searchIndex = await initSearchIndexAppLayer(repos)
 
   return {
@@ -917,7 +918,7 @@ async function initLocationsAppLayer(repos: Repositories): Promise<AppLayer['loc
   };
 }
 
-async function initRolesAppLayer(repos: Repositories): Promise<AppLayer['roles']> {
+function initRolesAppLayer(repos: Repositories): AppLayer['roles'] {
   const rolePermissionService = new RolePermissionServiceImpl();
   // TODO: replace with a UserRepository write method once User is migrated
   // to this architecture. for now this delegates to the legacy models/user.js #removeRoleFromUsers.
@@ -1077,11 +1078,14 @@ function initUserPreferencesAppLayer(repos: Repositories): UserPreferencesAppLay
   };
 }
 
-async function initTeamsAppLayer(repos: Repositories): Promise<AppLayer['teams']> {
+function initTeamsAppLayer(repos: Repositories, logger: Logger): AppLayer['teams'] {
   const usersPermissions = new RoleBasedTeamsPermissionService()
   const searchTeams = SearchTeams(repos.teams.teamRepo, usersPermissions)
   return {
-    searchTeams
+    searchTeams,
+    listTeamAcl: teamAclImpl.ListTeamAcl(usersPermissions, repos.teams.teamRepo, repos.users.userRepo),
+    setTeamAclRole: teamAclImpl.SetTeamAclRole(usersPermissions, repos.teams.teamRepo, repos.users.userRepo, logger),
+    removeTeamAclUser: teamAclImpl.RemoveTeamAclUser(usersPermissions, repos.teams.teamRepo, repos.users.userRepo, logger)
   }
 }
 
@@ -1324,10 +1328,10 @@ function initSystemInfoAppLayer(repos: Repositories, localIdpService: MageLocalI
   };
 }
 
-async function initSettingsAppLayer(
+function initSettingsAppLayer(
   repos: Repositories,
   logger: Logger
-): Promise<AppLayer['settings']> {
+): AppLayer['settings'] {
   const mapPermissions = new RoleBasedMapPermissionService();
   const getMapSettings = FetchMapSettings(repos.settings.settingRepo, mapPermissions, logger);
   const updateMapSettings = UpdateMapSettings(repos.settings.settingRepo, mapPermissions, logger);
@@ -1396,7 +1400,7 @@ async function initWebLayer(
   const settingsRoutes = SettingsRoutes(app.settings, appRequestFactory);
   webController.use('/api/settings', [bearerAuthentication, settingsRoutes]);
 
-  const teamsRoutes = TeamsRoutes(app.teams, appRequestFactory)
+  const nextTeamsRoutes = NextTeamsRoutes(app.teams, appRequestFactory)
   /*
   TODO: cannot mount at /api/teams/search because the /api/teams/:teamId route
   comes first and catches the request.  when old routes move to new sub-router,
@@ -1404,7 +1408,13 @@ async function initWebLayer(
   */
   webController.use('/api/next-teams', [
     bearerAuthentication,
-    teamsRoutes
+    nextTeamsRoutes
+  ])
+
+  const teamRoutes = TeamRoutes(app.teams, appRequestFactory)
+  webController.use('/api/teams', [
+    bearerAuthentication,
+    teamRoutes
   ])
 
   const enrollmentRoutes = EnrollmentRoutes(app.enrollment, appRequestFactory);
@@ -1430,7 +1440,7 @@ async function initWebLayer(
   const systemInfoRoutes = SystemInfoRoutes(app.systemInfo, appRequestFactory);
   webController.use('/api', [optionalBearerAuthentication, systemInfoRoutes]);
 
-  const observationRequestFactory: WebAppRequestFactory<observationsApi.ObservationRequest> = <Params extends object = {}>(
+  const observationRequestFactory: WebAppRequestFactory<observationsApi.ObservationRequest> = <Params extends object = Record<string, never>>(
     req: express.Request,
     params?: Params
   ) => {
@@ -1542,7 +1552,7 @@ async function initWebLayer(
   }
 }
 
-async function initTasks(repos: Repositories, logger: Logger): Promise<Task[]> {
+function initTasks(repos: Repositories, logger: Logger): Task[] {
   const exportTask = new ExportArchiveTask(
     environment.exportDirectory,
     environment.exportSweepInterval,

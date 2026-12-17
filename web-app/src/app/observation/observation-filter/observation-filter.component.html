@@ -33,17 +33,20 @@
 
     <div>
       <div class="mat-body-2 filter-label">Filter by</div>
-      <div class="filter-toggles">
-        <button matIconButton [class.filter-toggle--active]="hasAttachments()" (click)="hasAttachments.set(!hasAttachments())" matTooltip="Has Attachments" matTooltipPosition="above">
-          <mat-icon [class.material-icons-outlined]="!hasAttachments()">attach_file</mat-icon>
-        </button>
-        <button matIconButton [class.filter-toggle--active]="isUserFavorite()" (click)="isUserFavorite.set(!isUserFavorite())" matTooltip="My Favorites" matTooltipPosition="above">
-          <mat-icon>{{ isUserFavorite() ? 'favorite' : 'favorite_border' }}</mat-icon>
-        </button>
-        <button matIconButton [class.filter-toggle--active]="isFlaggedImportant()" (click)="isFlaggedImportant.set(!isFlaggedImportant())" matTooltip="Important" matTooltipPosition="above">
-          <mat-icon>{{ isFlaggedImportant() ? 'flag' : 'outlined_flag' }}</mat-icon>
-        </button>
-      </div>
+      <mat-chip-listbox multiple class="filter-chips" aria-label="Filter by">
+        <mat-chip-option [selected]="hasAttachments()" (selectionChange)="hasAttachments.set($event.selected)" matTooltip="Only observations with attachments" matTooltipPosition="above">
+          <mat-icon matChipAvatar class="material-symbols-outlined">attach_file</mat-icon>
+          Attachments
+        </mat-chip-option>
+        <mat-chip-option [selected]="isUserFavorite()" (selectionChange)="isUserFavorite.set($event.selected)" matTooltip="Only observations you've favorited" matTooltipPosition="above">
+          <mat-icon matChipAvatar class="material-symbols-outlined">favorite</mat-icon>
+          My Favorites
+        </mat-chip-option>
+        <mat-chip-option [selected]="isFlaggedImportant()" (selectionChange)="isFlaggedImportant.set($event.selected)" matTooltip="Only observations flagged as important" matTooltipPosition="above">
+          <mat-icon matChipAvatar class="material-symbols-outlined">flag</mat-icon>
+          Important
+        </mat-chip-option>
+      </mat-chip-listbox>
     </div>
 
     <observation-field-filter [forms]="mageEvent?.forms" [condition]="condition()" [showIncompleteError]="showIncompleteConditionError()" (conditionChanged)="onConditionChanged($event)"></observation-field-filter>

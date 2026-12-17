@@ -54,7 +54,6 @@ import { SearchComponent } from '../map/controls/search.component';
 import { LayersComponent } from '../map/layers/layers.component'
 import { LayersControlComponent } from '../map/controls/layers-control.component';
 import { MapComponent } from '../map/map.component';
-import { ColorPickerModule } from '../color-picker/color-picker.module';
 import { ExportComponent } from '../export/export.component';
 import { ExportCreateComponent } from '../export/export-create/export-create.component';
 import { ObservationPreviewItemComponent } from '../export/export-create/observation-preview-item.component';
@@ -101,7 +100,6 @@ import { ObservationEditModule } from '../observation/observation-edit/observati
 
 import { FeedItemComponent } from '../feed/feed-item/feed-item.component';
 import { FeedItemMapPopupComponent } from '../feed/feed-item/feed-item-map/feed-item-map-popup.component';
-import { FeedItemSummaryModule } from '../feed/feed-item/feed-item-summary/feed-item-summary.module';
 import { SidebarTabComponent } from '../sidebar/sidebar-tab.component';
 import { UserPopupComponent } from '../user/user-popup/user-popup.component';
 import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
@@ -190,7 +188,7 @@ const routes: Routes = [{
     MatListModule,
     NgxMatSelectSearchModule,
     ScrollingModule,
-    SaturationModule
+    SaturationModule,
   ]
 })
 class AngularModule { }
@@ -205,14 +203,10 @@ class AngularModule { }
     ExportListComponent,
     ExportListItemComponent,
     ExportViewComponent,
-    FeedItemComponent,
-    FeedItemMapPopupComponent,
-    FeedListComponent,
     HomeComponent,
     LayersControlComponent,
     LocationComponent,
     MapComponent,
-
     NavigationComponent,
     PasswordResetSuccessDialog,
     PollingIntervalComponent,
@@ -230,7 +224,6 @@ class AngularModule { }
   ],
   imports: [
     AngularModule,
-    ColorPickerModule,
     ContactDialogComponent,
     DatetimePickerComponent,
     EventMemberFilterComponent,
@@ -259,7 +252,6 @@ class AngularModule { }
     ObservationFilterDialogComponent,
     SearchBarComponent,
     FeedIconModule,
-    FeedItemSummaryModule,
     GeometryModule,
     MapClipComponent,
     IngressModule,
@@ -270,7 +262,9 @@ class AngularModule { }
     StaticIconModule,
     UserAvatarModule,
     InputMaskModule.forRoot(),
-    RouterModule.forChild(routes)
+    RouterModule.forChild(routes),
+    FeedItemComponent,
+    FeedListComponent,
   ],
   exports: [RouterModule]
 })

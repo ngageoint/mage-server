@@ -213,7 +213,7 @@ export class ObservationEditComponent implements OnDestroy {
 
       activeFormFields(formDefinition.fields).forEach((field) => {
         const value = this.isNewObservation() && !(field.name in observationForm)
-          ? field.value
+          ? structuredClone(field.value)
           : observationForm[field.name];
         fieldGroup.addControl(field.name, this.fieldControl(field, value));
       });
@@ -420,7 +420,7 @@ export class ObservationEditComponent implements OnDestroy {
 
         const fieldsGroup = this.formEntryGroup(null, form);
         activeFormFields(form.fields).forEach((field) => {
-          fieldsGroup.addControl(field.name, this.fieldControl(field, field.value));
+          fieldsGroup.addControl(field.name, this.fieldControl(field, structuredClone(field.value)));
         });
 
         this.forms.push(fieldsGroup);

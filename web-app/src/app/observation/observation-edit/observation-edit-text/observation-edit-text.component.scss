@@ -2,3 +2,17 @@ mat-form-field {
   width: 100%;
   margin-bottom: 16px;
 }
+
+mat-error {
+  display: flex;
+  align-items: baseline;
+}
+
+.count {
+  margin-inline-start: auto;
+  color: var(--mat-sys-on-surface-variant);
+
+  &.over-limit {
+    color: var(--mat-sys-error);
+  }
+}

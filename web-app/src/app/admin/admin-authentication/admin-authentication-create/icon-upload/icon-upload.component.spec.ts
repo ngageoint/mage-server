@@ -23,14 +23,12 @@ describe('IconUploadComponent', () => {
 
     const iconUpload = fixture.debugElement.query(By.directive(IconUploadComponent)).componentInstance as IconUploadComponent;
     const file = new File([new Uint8Array([137, 80, 78, 71])], 'icon.png', { type: 'image/png' });
-    iconUpload.onImageChange({ target: { files: [file] } });
-
-    const emitted = new Promise<void>(resolve => {
+    const iconChanged = new Promise<void>(resolve => {
       const sub = iconUpload.iconChange.subscribe(() => { sub.unsubscribe(); resolve(); });
     });
     iconUpload.onImageChange({ target: { files: [file] } });
-    await emitted
-    await fixture.whenStable()
+    await iconChanged;
+    await fixture.whenStable();
 
     const previewIcon: HTMLImageElement | null = fixture.nativeElement.querySelector('authentication-button img');
     expect(previewIcon?.src).toMatch(/^data:image\/png;base64,/);
