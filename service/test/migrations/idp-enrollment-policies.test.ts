@@ -2,11 +2,11 @@ import { describe, it, before, after } from 'mocha'
 import { expect } from 'chai'
 import { Db, Document, ObjectId, WithId } from 'mongodb'
 import * as mongoTest from '../mongo.test'
-import * as migration from '../../lib/migrations/034-user-enrollment-policy'
+import * as migration from '../../lib/migrations/034-idp-enrollment-policies'
 
 const collectionName = 'identity_providers'
 
-describe('user enrollment policy migration', function() {
+describe('identity provider enrollment policies migration', function() {
 
   before(mongoTest.mongoTestBeforeAllHook())
 
@@ -55,12 +55,12 @@ describe('user enrollment policy migration', function() {
   }
 
   it('has a migration id', function() {
-    expect(migration.id).to.equal('user-enrollment-policy')
+    expect(migration.id).to.equal('idp-enrollment-policies')
   })
 
   describe('migrate up', function() {
 
-    it('moves enrollment settings to the user enrollment policy', async function() {
+    it('moves enrollment settings to the user and device enrollment policies', async function() {
 
       const teamIds = [ new ObjectId(), new ObjectId() ]
       const [ localId, oidcId ] = await insertAuthConfigs(
@@ -100,8 +100,8 @@ describe('user enrollment policy migration', function() {
         assignToTeams: [],
         assignToEvents: [],
       })
+      expect(local.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true })
       expect(local.settings).to.deep.equal({
-        devicesReqAdmin: { enabled: true },
         accountLock: { enabled: false },
       })
       const oidc = await findAuthConfig(oidcId)
@@ -111,10 +111,10 @@ describe('user enrollment policy migration', function() {
         assignToTeams: teamIds,
         assignToEvents: [ 3, 5 ],
       })
+      expect(oidc.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false })
       expect(oidc.settings).to.deep.equal({
         clientID: 'abc123',
         scope: [ 'openid', 'profile' ],
-        devicesReqAdmin: { enabled: false },
       })
     })
 
@@ -136,7 +136,7 @@ describe('user enrollment policy migration', function() {
       await migrateUp()
 
       const after = await findAuthConfig(_id)
-      const { userEnrollmentPolicy, settings, ...afterOther } = after
+      const { userEnrollmentPolicy, deviceEnrollmentPolicy, settings, ...afterOther } = after
       const { settings: beforeSettings, ...beforeOther } = before
       expect(afterOther).to.deep.equal(beforeOther)
       expect(settings).to.deep.equal({})
@@ -177,7 +177,37 @@ describe('user enrollment policy migration', function() {
         assignToTeams: [],
         assignToEvents: [],
       })
+      expect(authConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true })
       expect(authConfig).to.not.have.property('settings')
+    })
+
+    it('requires device approval when the device approval setting is absent', async function() {
+
+      const [ _id ] = await insertAuthConfigs({ name: 'saml', type: 'saml', settings: { usersReqAdmin: { enabled: false } } })
+
+      await migrateUp()
+
+      const authConfig = await findAuthConfig(_id)
+      expect(authConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true })
+    })
+
+    it('requires device approval unless the device approval setting is explicitly disabled', async function() {
+
+      // matches the legacy provisioning evaluation of `devicesReqAdmin.enabled !== false`
+      const [ noFlagId, nullFlagId, disabledId ] = await insertAuthConfigs(
+        { name: 'no flag', type: 'saml', settings: { devicesReqAdmin: {} } },
+        { name: 'null flag', type: 'saml', settings: { devicesReqAdmin: { enabled: null } } },
+        { name: 'disabled', type: 'saml', settings: { devicesReqAdmin: { enabled: false } } },
+      )
+
+      await migrateUp()
+
+      expect((await findAuthConfig(noFlagId)).deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true })
+      expect((await findAuthConfig(nullFlagId)).deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true })
+      expect((await findAuthConfig(disabledId)).deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false })
+      for (const _id of [ noFlagId, nullFlagId, disabledId ]) {
+        expect((await findAuthConfig(_id)).settings).to.deep.equal({})
+      }
     })
 
     it('converts valid team and event ids and omits invalid ids', async function() {
@@ -200,15 +230,16 @@ describe('user enrollment policy migration', function() {
       expect(authConfig.userEnrollmentPolicy.assignToEvents).to.deep.equal([ 1, 2 ])
     })
 
-    it('does not modify authentication configurations that already have a user enrollment policy', async function() {
+    it('does not modify authentication configurations that already have both enrollment policies', async function() {
 
       const roleId = new ObjectId()
       const existingPolicy = { accountApprovalRequired: false, assignRole: roleId, assignToTeams: [], assignToEvents: [ 7 ] }
       const [ _id ] = await insertAuthConfigs({
         name: 'local',
         type: 'local',
-        settings: { usersReqAdmin: { enabled: true }, newUserEvents: [ 8 ] },
+        settings: { usersReqAdmin: { enabled: true }, newUserEvents: [ 8 ], devicesReqAdmin: { enabled: true } },
         userEnrollmentPolicy: existingPolicy,
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
       })
       const before = await findAuthConfig(_id)
 
@@ -217,10 +248,69 @@ describe('user enrollment policy migration', function() {
       expect(await findAuthConfig(_id)).to.deep.equal(before)
     })
 
+    it('migrates only the device enrollment policy when the user enrollment policy exists', async function() {
+
+      const roleId = new ObjectId()
+      const existingPolicy = { accountApprovalRequired: false, assignRole: roleId, assignToTeams: [], assignToEvents: [ 7 ] }
+      const [ _id ] = await insertAuthConfigs({
+        name: 'local',
+        type: 'local',
+        settings: { usersReqAdmin: { enabled: true }, newUserEvents: [ 8 ], devicesReqAdmin: { enabled: false } },
+        userEnrollmentPolicy: existingPolicy,
+      })
+
+      await migrateUp()
+
+      const authConfig = await findAuthConfig(_id)
+      expect(authConfig.userEnrollmentPolicy).to.deep.equal(existingPolicy)
+      expect(authConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false })
+      expect(authConfig.settings).to.deep.equal({ usersReqAdmin: { enabled: true }, newUserEvents: [ 8 ] })
+    })
+
+    it('migrates only the user enrollment policy when the device enrollment policy exists', async function() {
+
+      const [ _id ] = await insertAuthConfigs({
+        name: 'local',
+        type: 'local',
+        settings: { usersReqAdmin: { enabled: false }, devicesReqAdmin: { enabled: true } },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
+      })
+
+      await migrateUp()
+
+      const authConfig = await findAuthConfig(_id)
+      expect(authConfig.userEnrollmentPolicy).to.deep.equal({
+        accountApprovalRequired: false,
+        assignRole: userRoleId,
+        assignToTeams: [],
+        assignToEvents: [],
+      })
+      expect(authConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false })
+      expect(authConfig.settings).to.deep.equal({ devicesReqAdmin: { enabled: true } })
+    })
+
+    it('migrates the device enrollment policy when the user role does not exist but no user enrollment policy is missing', async function() {
+
+      await db.collection('roles').deleteMany({ name: 'USER_ROLE' })
+      const existingPolicy = { accountApprovalRequired: true, assignRole: new ObjectId(), assignToTeams: [], assignToEvents: [] }
+      const [ _id ] = await insertAuthConfigs({
+        name: 'local',
+        type: 'local',
+        settings: { devicesReqAdmin: { enabled: false } },
+        userEnrollmentPolicy: existingPolicy,
+      })
+
+      await migrateUp()
+
+      const authConfig = await findAuthConfig(_id)
+      expect(authConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false })
+      expect(authConfig.settings).to.deep.equal({})
+    })
+
     it('fails without modifying authentication configurations when the user role does not exist', async function() {
 
       await db.collection('roles').deleteMany({ name: 'USER_ROLE' })
-      const [ _id ] = await insertAuthConfigs({ name: 'local', type: 'local', settings: { usersReqAdmin: { enabled: true } } })
+      const [ _id ] = await insertAuthConfigs({ name: 'local', type: 'local', settings: { usersReqAdmin: { enabled: true }, devicesReqAdmin: { enabled: true } } })
       const before = await findAuthConfig(_id)
 
       let caught: unknown = null
@@ -241,32 +331,81 @@ describe('user enrollment policy migration', function() {
 
   describe('migrate down', function() {
 
-    it('moves the user enrollment policy to the legacy enrollment settings', async function() {
+    it('moves the enrollment policies to the legacy enrollment settings', async function() {
 
       const teamId = new ObjectId()
       const [ _id ] = await insertAuthConfigs({
         name: 'google',
         type: 'openidconnect',
-        settings: { clientID: 'abc123', devicesReqAdmin: { enabled: true } },
+        settings: { clientID: 'abc123' },
         userEnrollmentPolicy: {
           accountApprovalRequired: false,
           assignRole: userRoleId,
           assignToTeams: [ teamId ],
           assignToEvents: [ 3 ],
-        }
+        },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
       })
 
       await migrateDown()
 
       const authConfig = await findAuthConfig(_id)
       expect(authConfig).to.not.have.property('userEnrollmentPolicy')
+      expect(authConfig).to.not.have.property('deviceEnrollmentPolicy')
       expect(authConfig.settings).to.deep.equal({
         clientID: 'abc123',
-        devicesReqAdmin: { enabled: true },
+        devicesReqAdmin: { enabled: false },
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 3 ],
       })
+    })
+
+    it('moves only the existing enrollment policies to the legacy settings', async function() {
+
+      const [ userOnlyId, deviceOnlyId ] = await insertAuthConfigs(
+        {
+          name: 'user only',
+          type: 'oauth',
+          settings: { clientID: 'abc123' },
+          userEnrollmentPolicy: { accountApprovalRequired: true, assignRole: userRoleId, assignToTeams: [], assignToEvents: [] },
+        },
+        {
+          name: 'device only',
+          type: 'oauth',
+          settings: { clientID: 'def456' },
+          deviceEnrollmentPolicy: { deviceApprovalRequired: true },
+        },
+      )
+
+      await migrateDown()
+
+      expect((await findAuthConfig(userOnlyId)).settings).to.deep.equal({
+        clientID: 'abc123',
+        usersReqAdmin: { enabled: true },
+        newUserTeams: [],
+        newUserEvents: [],
+      })
+      expect((await findAuthConfig(deviceOnlyId)).settings).to.deep.equal({
+        clientID: 'def456',
+        devicesReqAdmin: { enabled: true },
+      })
+    })
+
+    it('creates the legacy settings when the settings are absent', async function() {
+
+      const [ _id ] = await insertAuthConfigs({
+        name: 'oauth',
+        type: 'oauth',
+        settings: null,
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
+      })
+
+      await migrateDown()
+
+      const authConfig = await findAuthConfig(_id)
+      expect(authConfig).to.not.have.property('deviceEnrollmentPolicy')
+      expect(authConfig.settings).to.deep.equal({ devicesReqAdmin: { enabled: false } })
     })
 
     it('restores the original settings after migrating up', async function() {

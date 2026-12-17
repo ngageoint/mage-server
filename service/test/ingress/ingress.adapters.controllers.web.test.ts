@@ -62,6 +62,9 @@ describe('enrollment web controller', function() {
             assignRole: 'guest',
             assignToEvents: [],
             assignToTeams: [],
+          },
+          deviceEnrollmentPolicy: {
+            deviceApprovalRequired: true,
           }
         },
         local: {

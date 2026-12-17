@@ -63,14 +63,15 @@ describe('authentication configuration routes', function () {
 
   describe('GET', function () {
 
-    it('maps the user enrollment policy to legacy settings', async function () {
+    it('maps the enrollment policies to legacy settings', async function () {
 
       mockTokenWithPermission('READ_AUTH_CONFIG');
       const local = newConfig({
         name: 'local',
         type: 'local',
         title: 'Local',
-        settings: { devicesReqAdmin: { enabled: true } },
+        settings: {},
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
         userEnrollmentPolicy: {
           accountApprovalRequired: false,
           assignRole: roleId,
@@ -96,17 +97,20 @@ describe('authentication configuration routes', function () {
       expect(res.body).to.have.length(2);
       const [ localJson, googleJson ] = res.body;
       expect(localJson).to.not.have.property('userEnrollmentPolicy');
+      expect(localJson).to.not.have.property('deviceEnrollmentPolicy');
       expect(localJson.settings).to.deep.equal({
-        devicesReqAdmin: { enabled: true },
+        devicesReqAdmin: { enabled: false },
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 3, 5 ],
         ...laxLegacySecuritySettings,
       });
       expect(googleJson).to.not.have.property('userEnrollmentPolicy');
+      expect(googleJson).to.not.have.property('deviceEnrollmentPolicy');
       expect(googleJson.settings).to.deep.equal({
         clientID: 'abc123',
         usersReqAdmin: { enabled: true },
+        devicesReqAdmin: { enabled: true },
         newUserTeams: [],
         newUserEvents: [],
       });
@@ -147,7 +151,7 @@ describe('authentication configuration routes', function () {
 
   describe('PUT', function () {
 
-    it('maps legacy settings to user enrollment policy fields without replacing the assigned role', async function () {
+    it('maps legacy settings to enrollment policy fields without replacing the assigned role', async function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
       const existing = newConfig({
@@ -163,13 +167,14 @@ describe('authentication configuration routes', function () {
         name: 'local',
         type: 'local',
         title: 'Local',
-        settings: { devicesReqAdmin: { enabled: false } },
+        settings: {},
         userEnrollmentPolicy: {
           accountApprovalRequired: false,
           assignRole: roleId,
           assignToTeams: [ teamId ],
           assignToEvents: [ 2 ],
-        }
+        },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
       });
       const update = sinon.stub(AuthenticationConfiguration, 'update').resolves(updated);
 
@@ -195,8 +200,9 @@ describe('authentication configuration routes', function () {
       expect(update.calledOnce).to.be.true;
       const [ id, updateConfig ] = update.firstCall.args;
       expect(id).to.equal(existing._id.toHexString());
-      expect(updateConfig.settings).to.deep.equal({ devicesReqAdmin: { enabled: false } });
+      expect(updateConfig.settings).to.deep.equal({});
       expect(updateConfig).to.not.have.property('userEnrollmentPolicy');
+      expect(updateConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false });
       expect(updateConfig).to.include({ 'userEnrollmentPolicy.accountApprovalRequired': false });
       expect(updateConfig['userEnrollmentPolicy.assignToTeams']).to.deep.equal([ teamId.toHexString() ]);
       expect(updateConfig['userEnrollmentPolicy.assignToEvents']).to.deep.equal([ 2 ]);
@@ -206,6 +212,7 @@ describe('authentication configuration routes', function () {
         'userEnrollmentPolicy.assignToTeams',
       ]);
       expect(res.body).to.not.have.property('userEnrollmentPolicy');
+      expect(res.body).to.not.have.property('deviceEnrollmentPolicy');
       expect(res.body.settings).to.deep.equal({
         devicesReqAdmin: { enabled: false },
         usersReqAdmin: { enabled: false },
@@ -233,6 +240,32 @@ describe('authentication configuration routes', function () {
       expect(updateConfig['userEnrollmentPolicy.accountApprovalRequired']).to.be.true;
       expect(updateConfig['userEnrollmentPolicy.assignToTeams']).to.deep.equal([]);
       expect(updateConfig['userEnrollmentPolicy.assignToEvents']).to.deep.equal([]);
+      expect(updateConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true });
+    });
+
+    it('requires device approval unless the legacy device approval setting is explicitly disabled', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      const existing = newConfig({ name: 'local', type: 'local', settings: {} });
+      configs.push(existing);
+      const update = sinon.stub(AuthenticationConfiguration, 'update').resolves(existing);
+
+      const putDevicesReqAdmin = devicesReqAdmin => request(app)
+        .put(`/api/authentication/configuration/${existing._id}`)
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .send({ _id: existing._id.toHexString(), name: 'local', type: 'local', enabled: 'true', settings: { devicesReqAdmin } })
+        .expect(200);
+
+      await putDevicesReqAdmin({});
+      await putDevicesReqAdmin({ enabled: 'false' });
+      await putDevicesReqAdmin({ enabled: false });
+
+      expect(update.getCalls().map(x => x.args[1].deviceEnrollmentPolicy)).to.deep.equal([
+        { deviceApprovalRequired: true },
+        { deviceApprovalRequired: true },
+        { deviceApprovalRequired: false },
+      ]);
     });
 
     describe('local security policy', function () {
@@ -282,7 +315,9 @@ describe('authentication configuration routes', function () {
         });
         const { accountLock } = await localIdp.service.readSecurityPolicy();
         expect({ ...accountLock }).to.deep.equal({ enabled: true, lockAfterInvalidLoginCount: 6, lockDurationSeconds: 600, disableAfterLockCount: 4 });
-        expect(update.firstCall.args[1].settings).to.deep.equal({ devicesReqAdmin: { enabled: true } });
+        expect(update.firstCall.args[1].settings).to.deep.equal({});
+        expect(update.firstCall.args[1].deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true });
+        expect(res.body.settings.devicesReqAdmin).to.deep.equal({ enabled: true });
         expect(res.body.settings.passwordPolicy).to.deep.equal({
           minCharsEnabled: true,
           minChars: 3,
@@ -363,14 +398,14 @@ describe('authentication configuration routes', function () {
       title: 'Local',
       enabled: 'true',
       settings: {
-        devicesReqAdmin: { enabled: true },
+        devicesReqAdmin: { enabled: false },
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 4 ],
       }
     };
 
-    it('maps legacy settings to the user enrollment policy and assigns the default role', async function () {
+    it('maps legacy settings to the enrollment policies and assigns the default role', async function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
       sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, { id: roleId.toHexString(), name: 'USER_ROLE', permissions: [] });
@@ -385,7 +420,8 @@ describe('authentication configuration routes', function () {
 
       expect(create.calledOnce).to.be.true;
       const createConfig = create.firstCall.args[0];
-      expect(createConfig.settings).to.deep.equal({ devicesReqAdmin: { enabled: true } });
+      expect(createConfig.settings).to.deep.equal({});
+      expect(createConfig.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: false });
       expect(createConfig.userEnrollmentPolicy).to.deep.equal({
         accountApprovalRequired: false,
         assignRole: roleId.toHexString(),
@@ -393,8 +429,9 @@ describe('authentication configuration routes', function () {
         assignToEvents: [ 4 ],
       });
       expect(res.body).to.not.have.property('userEnrollmentPolicy');
+      expect(res.body).to.not.have.property('deviceEnrollmentPolicy');
       expect(res.body.settings).to.deep.equal({
-        devicesReqAdmin: { enabled: true },
+        devicesReqAdmin: { enabled: false },
         usersReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 4 ],
@@ -432,7 +469,7 @@ describe('authentication configuration routes', function () {
         .expect(200);
 
       expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({ numbersEnabled: true, numbers: 2 });
-      expect(create.firstCall.args[0].settings).to.deep.equal({ devicesReqAdmin: { enabled: true } });
+      expect(create.firstCall.args[0].settings).to.deep.equal({});
     });
 
     it('fails without creating the configuration when the legacy account lock settings are invalid', async function () {
@@ -454,7 +491,7 @@ describe('authentication configuration routes', function () {
 
   describe('DELETE', function () {
 
-    it('maps the user enrollment policy of the deleted configuration to legacy settings', async function () {
+    it('maps the enrollment policies of the deleted configuration to legacy settings', async function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
       const deleted = newConfig({
@@ -462,6 +499,7 @@ describe('authentication configuration routes', function () {
         type: 'openidconnect',
         settings: { clientID: 'abc123' },
         userEnrollmentPolicy: { accountApprovalRequired: false, assignRole: roleId, assignToTeams: [ teamId ], assignToEvents: [ 1 ] },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
       });
       configs.push(deleted, newConfig({ name: 'local', type: 'local', settings: {} }));
       sinon.stub(AuthenticationConfiguration, 'getById').resolves(deleted);
@@ -478,6 +516,7 @@ describe('authentication configuration routes', function () {
       expect(res.body.settings).to.deep.equal({
         clientID: 'abc123',
         usersReqAdmin: { enabled: false },
+        devicesReqAdmin: { enabled: false },
         newUserTeams: [ teamId.toHexString() ],
         newUserEvents: [ 1 ],
       });

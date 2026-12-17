@@ -20,6 +20,9 @@ const AuthenticationConfigurationSchema = new Schema(
       assignRole: { type: Schema.Types.ObjectId, ref: 'Role' },
       assignToTeams: { type: [ Schema.Types.ObjectId ], ref: 'Team', default: [] },
       assignToEvents: { type: [ Number ], ref: 'Event', default: [] },
+    },
+    deviceEnrollmentPolicy: {
+      deviceApprovalRequired: { type: Boolean, default: true },
     }
   },
   {

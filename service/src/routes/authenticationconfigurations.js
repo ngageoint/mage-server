@@ -14,9 +14,10 @@ const util = require('util')
   , AuthenticationInitializer = require('../authentication');
 
 /**
- * The legacy API represents the user enrollment policy as these entries of the protocol-specific `settings`.
+ * The legacy API represents the user and device enrollment policies as these entries of the protocol-specific
+ * `settings`.
  */
-const legacyEnrollmentSettingKeys = [ 'usersReqAdmin', 'newUserTeams', 'newUserEvents' ];
+const legacyEnrollmentSettingKeys = [ 'usersReqAdmin', 'newUserTeams', 'newUserEvents', 'devicesReqAdmin' ];
 const defaultEnrollmentRoleName = 'USER_ROLE';
 
 /**
@@ -38,18 +39,29 @@ function enrollmentPolicyForLegacySettings(settings) {
 }
 
 /**
- * Map the user enrollment policy of the given transformed authentication configuration JSON to the legacy enrollment
- * entries of `settings`, and remove the policy, so the response matches the legacy API.
+ * Map the legacy `devicesReqAdmin` entry of the given request settings to a device enrollment policy.  Match the legacy
+ * provisioning behavior, which requires device approval unless the setting is explicitly disabled.
+ */
+function deviceEnrollmentPolicyForLegacySettings(settings) {
+  const devicesReqAdmin = settings.devicesReqAdmin || {};
+  return { deviceApprovalRequired: devicesReqAdmin.enabled !== false };
+}
+
+/**
+ * Map the user and device enrollment policies of the given transformed authentication configuration JSON to the legacy
+ * enrollment entries of `settings`, and remove the policies, so the response matches the legacy API.
  */
 function legacyJsonForConfig(configJson) {
   if (!configJson) {
     return configJson;
   }
-  const { userEnrollmentPolicy, ...legacyJson } = configJson;
+  const { userEnrollmentPolicy, deviceEnrollmentPolicy, ...legacyJson } = configJson;
   const policy = userEnrollmentPolicy || {};
+  const devicePolicy = deviceEnrollmentPolicy || {};
   legacyJson.settings = {
     ...(configJson.settings || {}),
     usersReqAdmin: { enabled: policy.accountApprovalRequired !== false },
+    devicesReqAdmin: { enabled: devicePolicy.deviceApprovalRequired !== false },
     newUserTeams: (policy.assignToTeams || []).map(String),
     newUserEvents: [ ...(policy.assignToEvents || []) ],
   };
@@ -326,6 +338,7 @@ module.exports = function (app, security) {
       Object.keys(enrollmentPolicy).forEach(key => {
         updatedConfig[`userEnrollmentPolicy.${key}`] = enrollmentPolicy[key];
       });
+      updatedConfig.deviceEnrollmentPolicy = deviceEnrollmentPolicyForLegacySettings(settings);
 
       lock.acquire(enabledKey, async function (done) {
         const previousConfig = await AuthenticationConfiguration.getById(req.params.id);
@@ -435,6 +448,7 @@ module.exports = function (app, security) {
       });
 
       const userEnrollmentPolicy = enrollmentPolicyForLegacySettings(settings);
+      newConfig.deviceEnrollmentPolicy = deviceEnrollmentPolicyForLegacySettings(settings);
       /*
        TODO: the legacy api does not represent the role to assign, so assign the role legacy authentication assigned.
        this should be obsolete once the legacy AuthenticationConfiguration model is fully migrated to the

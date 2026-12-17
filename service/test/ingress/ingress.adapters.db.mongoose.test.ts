@@ -63,14 +63,14 @@ describe('mongoose identity provider repository', function() {
         lastUpdated: new Date(),
         settings: {
           clientID: 'abc123',
-          devicesReqAdmin: { enabled: true },
         },
         userEnrollmentPolicy: {
           accountApprovalRequired: false,
           assignRole: roleId,
           assignToTeams: [ teamId ],
           assignToEvents: [ 3, 5 ],
-        }
+        },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
       })
 
       const idp = await repo.findIdpByName('google')
@@ -85,7 +85,8 @@ describe('mongoose identity provider repository', function() {
           assignRole: roleId.toHexString(),
           assignToTeams: [ teamId.toHexString() ],
           assignToEvents: [ 3, 5 ],
-        }
+        },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: false },
       } satisfies IdentityProvider)
     })
 
@@ -135,6 +136,18 @@ describe('mongoose identity provider repository', function() {
       expect(idp?.title).to.equal('untitled')
     })
 
+    describe('device enrollment policy', function() {
+
+      it('requires device approval when the device enrollment policy is absent', async function() {
+
+        await insertLegacyIdp({ name: 'unmigrated', type: 'local', title: 'Unmigrated', settings: { devicesReqAdmin: { enabled: false } } })
+
+        const idp = await repo.findIdpByName('unmigrated')
+
+        expect(idp?.deviceEnrollmentPolicy).to.deep.equal({ deviceApprovalRequired: true })
+      })
+    })
+
     describe('user enrollment policy', function() {
 
       it('returns null when the user enrollment policy is absent', async function() {
@@ -182,7 +195,8 @@ describe('mongoose identity provider repository', function() {
           assignRole: roleId.toHexString(),
           assignToTeams: [],
           assignToEvents: [],
-        }
+        },
+        deviceEnrollmentPolicy: { deviceApprovalRequired: true },
       } satisfies IdentityProvider)
     })
 

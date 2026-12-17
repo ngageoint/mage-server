@@ -34,7 +34,7 @@ type LegacyAuthenticationConfigurationDocument = {
   type: string
   title?: string
   /**
-   * Migration `033-user-enrollment-policy` populates the policy for existing documents, but documents that the legacy
+   * Migration `034-idp-enrollment-policies` populates the policy for existing documents, but documents that the legacy
    * admin web app creates have no role to assign.
    */
   userEnrollmentPolicy?: {
@@ -42,6 +42,12 @@ type LegacyAuthenticationConfigurationDocument = {
     assignRole?: mongoose.Types.ObjectId
     assignToTeams: mongoose.Types.ObjectId[]
     assignToEvents: number[]
+  }
+  /**
+   * Migration `034-idp-enrollment-policies` populates the policy for existing documents.
+   */
+  deviceEnrollmentPolicy?: {
+    deviceApprovalRequired: boolean
   }
 }
 
@@ -95,6 +101,10 @@ export class MongooseIdentityProviderRepository implements IdentityProviderRepos
         assignRole: policy.assignRole.toHexString(),
         assignToTeams: policy.assignToTeams.map(x => x.toHexString()),
         assignToEvents: [ ...policy.assignToEvents ],
+      },
+      deviceEnrollmentPolicy: {
+        // match the legacy provisioning behavior that requires approval unless explicitly disabled
+        deviceApprovalRequired: doc.deviceEnrollmentPolicy?.deviceApprovalRequired !== false,
       }
     }
   }

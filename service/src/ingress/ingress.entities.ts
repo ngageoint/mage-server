@@ -37,7 +37,7 @@ export type IdentityProvider = {
   // enabled: boolean
   // lastUpdated: Date
   userEnrollmentPolicy: UserEnrollmentPolicy
-  // deviceEnrollmentPolicy: DeviceEnrollmentPolicy
+  deviceEnrollmentPolicy: DeviceEnrollmentPolicy
   // textColor?: string
   // buttonColor?: string
   // icon?: Buffer
@@ -54,6 +54,13 @@ export type UserEnrollmentPolicy = {
   assignRole: RoleId
   assignToTeams: TeamId[]
   assignToEvents: MageEventId[]
+}
+
+export type DeviceEnrollmentPolicy = {
+  /**
+   * When true, an administrator must approve and activate new devices associated with user accounts.
+   */
+  deviceApprovalRequired: boolean
 }
 
 /**

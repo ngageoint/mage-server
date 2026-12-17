@@ -36,6 +36,9 @@ const localIdp: IdentityProvider = Object.freeze({
     assignRole: 'guest',
     assignToEvents: [],
     assignToTeams: [],
+  },
+  deviceEnrollmentPolicy: {
+    deviceApprovalRequired: true,
   }
 })
 
