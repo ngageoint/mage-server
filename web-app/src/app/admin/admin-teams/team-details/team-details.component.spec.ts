@@ -640,6 +640,28 @@ describe('TeamDetailsComponent', () => {
       expect(component.accessPage().items).toEqual([ownerEntry, guestEntry])
     })
 
+    it('removeAclUser should not offer undo when the current user removes their own access', async () => {
+      const managerEntry: TeamAclEntry = {
+        user: { id: 'manager1', username: 'manager', displayName: 'Manager', email: 'manager@example.com' },
+        role: TeamMemberRole.MANAGER,
+        permissions: ['read', 'update']
+      }
+      mockSessionService.user = { id: 'manager1', role: { permissions: [] } }
+      mockTeamsService.getTeamById.and.returnValue(of({
+        ...mockTeam,
+        acl: { ...mockTeam.acl, manager1: { role: TeamMemberRole.MANAGER, permissions: ['read', 'update'] } }
+      }))
+      mockAdminTeamsService.getTeamAcl.and.returnValue(of([ownerEntry, managerEntry]))
+      await load()
+      mockAdminTeamsService.removeTeamAclUser.and.returnValue(of([ownerEntry]))
+      const snackBarOpen = spyOn((component as any).snackBar, 'open').and.returnValue({ onAction: () => of() } as any)
+
+      component.removeAclUser(new MouseEvent('click'), managerEntry)
+
+      expect(component.hasUpdatePermission()).toBe(false)
+      expect(snackBarOpen).toHaveBeenCalledWith('Removed Manager from team access', undefined, { duration: 5000 })
+    })
+
     it('removeAclUser should show an error when removing fails', async () => {
       await load()
       mockAdminTeamsService.removeTeamAclUser.and.returnValue(throwError(() => new Error('fail')))

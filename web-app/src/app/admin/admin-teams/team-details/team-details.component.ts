@@ -359,7 +359,8 @@ export class TeamDetailsComponent implements OnInit, OnDestroy {
             this.accessPageIndex.update((index) => index - 1)
           }
 
-          const snackBarRef = this.snackBar.open(`Removed ${entry.user.displayName} from team access`, 'Undo', { duration: 5000 })
+          const undoAction = this.hasUpdatePermission() ? 'Undo' : undefined
+          const snackBarRef = this.snackBar.open(`Removed ${entry.user.displayName} from team access`, undoAction, { duration: 5000 })
           snackBarRef.onAction().subscribe(() => {
             this.adminTeamsService.setTeamAclRole(this.teamId, entry.user.id, entry.role).subscribe({
               next: (restored) => this.setAccess(restored),

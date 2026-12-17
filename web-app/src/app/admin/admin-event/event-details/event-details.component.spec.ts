@@ -414,6 +414,36 @@ describe('EventDetailsComponent', () => {
       expect(eventsService.getEventAcl).not.toHaveBeenCalled()
     })
 
+    it('should restore the previous role when undo is clicked after removing a user', async () => {
+      canUpdateEvent()
+      await load()
+      eventsService.removeEventAclUser.and.returnValue(of([OWNER_ENTRY]))
+      eventsService.setEventAclRole.and.returnValue(of([OWNER_ENTRY, GUEST_ENTRY]))
+      const snackBar = TestBed.inject(MatSnackBar) as jasmine.SpyObj<MatSnackBar>
+      snackBar.open.and.returnValue({ onAction: () => of(undefined) } as any)
+
+      component.removeAclUser(new MouseEvent('click'), GUEST_ENTRY)
+
+      expect(snackBar.open).toHaveBeenCalledWith(`Removed ${USER_TWO.displayName} from event access`, 'Undo', { duration: 5000 })
+      expect(eventsService.setEventAclRole).toHaveBeenCalledWith('1', USER_TWO.id, GUEST_ENTRY.role)
+      expect(component.aclEntries()).toEqual([OWNER_ENTRY, GUEST_ENTRY])
+    })
+
+    it('should show an error when undoing a user removal fails', async () => {
+      canUpdateEvent()
+      await load()
+      eventsService.removeEventAclUser.and.returnValue(of([OWNER_ENTRY]))
+      eventsService.setEventAclRole.and.returnValue(throwError(() => new Error('Restore failed')))
+      spyOn(console, 'error')
+      const snackBar = TestBed.inject(MatSnackBar) as jasmine.SpyObj<MatSnackBar>
+      snackBar.open.and.returnValue({ onAction: () => of(undefined) } as any)
+
+      component.removeAclUser(new MouseEvent('click'), GUEST_ENTRY)
+
+      expect(snackBar.open).toHaveBeenCalledWith('Error restoring event access', 'Close', { duration: 5000 })
+      expect(component.aclEntries()).toEqual([OWNER_ENTRY])
+    })
+
     it('should go back a page when removing the last user on the current page', async () => {
       canUpdateEvent()
       eventsService.getEventAcl.and.returnValue(of([OWNER_ENTRY, GUEST_ENTRY]))
@@ -440,6 +470,7 @@ describe('EventDetailsComponent', () => {
 
       expect(component.hasUpdatePermission()).toBe(false)
       expect(fixture.nativeElement.textContent).not.toContain('Search access')
+      expect(TestBed.inject(MatSnackBar).open).toHaveBeenCalledWith('Removed Current User from event access', undefined, { duration: 5000 })
     })
 
     it('should stop managing owners when the current user demotes themselves', async () => {
