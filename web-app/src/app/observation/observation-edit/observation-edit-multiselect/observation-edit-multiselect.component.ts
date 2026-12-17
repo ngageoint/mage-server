@@ -79,15 +79,8 @@ export class ObservationEditMultiselectComponent implements OnInit {
   }
 
   remove(choice: string): void {
-    const index = this.control.value.indexOf(choice)
-
-    if (index >= 0) {
-      this.control.value.splice(index, 1)
-    }
-
-    if (this.control.value.length === 0) {
-      this.control.setValue(null)
-    }
+    const choices = this.control.value.filter((value: string) => value !== choice)
+    this.control.setValue(choices.length ? choices : null)
   }
 
   selected(event: MatAutocompleteSelectedEvent): void {
