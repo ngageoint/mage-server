@@ -203,7 +203,10 @@ export async function prepareNewAccount(username: string, password: string, pass
  * account, then hash the password and return a copy of the account with the new password.  The account's
  * {@link LocalIdpAccount.previousHashedPasswords previous passwords} exclude the current password, so the password
  * history comprises the current password followed by the previous passwords, and the account retains at most
- * `passwordHistoryCount - 1` previous passwords, plus the new current password.
+ * `passwordHistoryCount - 1` previous passwords, plus the new current password.  Also
+ * {@link unlockAndResetSecurityStatusOfAccount() unlock and reset the security status} of the account, so an admin can
+ * restore access to an account that the account lock policy locked by setting the account's password.  Changing one's
+ * own password requires authenticating first, which already resets the security status.
  */
 export async function applyPasswordChange(account: LocalIdpAccount, password: string, passwordRequirements: PasswordRequirements): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError> {
   const passwordHistory = [ account.hashedPassword, ...account.previousHashedPasswords ]
@@ -214,11 +217,11 @@ export async function applyPasswordChange(account: LocalIdpAccount, password: st
   const hashedPassword = serializeHashedPassword(await defaultHashUtil.hashPassword(password))
   const historyCount = passwordRequirements.passwordHistoryCount
   const retainCount = Number.isSafeInteger(historyCount) && historyCount! > 1 ? historyCount! - 1 : 0
-  return {
+  return unlockAndResetSecurityStatusOfAccount({
     ...account,
     hashedPassword,
     previousHashedPasswords: passwordHistory.slice(0, retainCount),
-  }
+  })
 }
 
 export function verifyPasswordForAccount(account: LocalIdpAccount, password: string): Promise<boolean> {

@@ -185,6 +185,53 @@ describe('accounts', function() {
       assert(reused && !(reused instanceof Error), 'expected password beyond history to pass')
     })
 
+    it('unlocks and resets the security status of a locked account', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      for (let i = 0; i < lockPolicy.lockAfterInvalidLoginCount; i++) {
+        await service.authenticate({ username: 'test', password: 'wrong' })
+      }
+      expect((await repo.readLocalAccount('test'))?.security).to.include({ locked: true, numberOfTimesLocked: 1 })
+
+      const changed = await service.changePassword({ username: 'test', password: 'new' })
+      assert(changed && !(changed instanceof Error))
+      const resetStatus = { locked: false, lockedUntil: null, invalidLoginAttempts: 0, numberOfTimesLocked: 0 }
+      expect(changed.security).to.deep.equal(resetStatus)
+      expect((await repo.readLocalAccount('test'))?.security).to.deep.equal(resetStatus)
+      const result = await service.authenticate({ username: 'test', password: 'new' })
+      expect(result?.authenticated).to.be.an('object')
+    })
+
+    it('unlocks an account locked indefinitely after exceeding the lock count', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      const account = await repo.readLocalAccount('test')
+      assert(account)
+      repo.accounts.set('test', {
+        ...account,
+        security: { locked: true, lockedUntil: null, invalidLoginAttempts: 2, numberOfTimesLocked: lockPolicy.disableAfterLockCount }
+      })
+      const locked = await service.authenticate({ username: 'test', password: 'old' })
+      expect(locked?.failed).to.include({ code: LocalIdpErrorCode.AccountLocked })
+
+      const changed = await service.changePassword({ username: 'test', password: 'new' })
+      assert(changed && !(changed instanceof Error))
+      const result = await service.authenticate({ username: 'test', password: 'new' })
+      expect(result?.authenticated).to.be.an('object')
+    })
+
+    it('does not unlock the account when the password does not meet the requirements', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      for (let i = 0; i < lockPolicy.lockAfterInvalidLoginCount; i++) {
+        await service.authenticate({ username: 'test', password: 'wrong' })
+      }
+      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 10 } }
+      const result = await service.changePassword({ username: 'test', password: 'short' })
+      assert(result instanceof Error)
+      expect((await repo.readLocalAccount('test'))?.security).to.include({ locked: true })
+    })
+
     it('returns null when the account does not exist', async function() {
 
       expect(await service.changePassword({ username: 'nobody', password: 'new' })).to.be.null

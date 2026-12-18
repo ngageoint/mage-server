@@ -433,6 +433,53 @@ describe("user update tests", function () {
       .then(() => done(), done);
   });
 
+  it('should unlock a locked local account when an admin updates the user password', async function () {
+    mockTokenWithPermission(['UPDATE_USER', 'UPDATE_USER_ROLE']);
+
+    const id = new mongoose.Types.ObjectId();
+    const mockUser = new UserModel({
+      _id: id,
+      username: 'test',
+      displayName: 'test',
+      active: true,
+      enabled: true,
+      authentication: new Authentication.Model({
+        _id: new mongoose.Types.ObjectId(),
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+      })
+    });
+
+    sinon.mock(UserModel)
+      .expects('findById').withArgs(id.toHexString())
+      .chain('populate', 'roleId')
+      .chain('populate', 'authentication')
+      .resolves(mockUser);
+    sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
+
+    localIdp.repo.securityPolicy = {
+      ...localIdp.repo.securityPolicy,
+      accountLock: { enabled: true, lockAfterInvalidLoginCount: 1, lockDurationSeconds: 600, disableAfterLockCount: 1 }
+    };
+    await localIdp.service.createAccount({ username: 'test', password: 'password' });
+    await localIdp.service.authenticate({ username: 'test', password: 'wrong' });
+    const locked = await localIdp.service.authenticate({ username: 'test', password: 'password' });
+    expect(locked.failed).to.have.property('code', 'LocalIdpError.AccountLocked');
+
+    await request(app)
+      .put('/api/users/' + id.toString() + '/password')
+      .set('Accept', 'application/json')
+      .set('Authorization', 'Bearer 12345')
+      .send({
+        password: 'passwordpassword',
+        passwordconfirm: 'passwordpassword'
+      })
+      .expect(200);
+
+    const auth = await localIdp.service.authenticate({ username: 'test', password: 'passwordpassword' });
+    expect(auth.authenticated).to.be.an('object');
+  });
+
   it('should fail to update user password w/o UPDATE_USER_ROLE permission', function (done) {
     mockTokenWithPermission('UPDATE_USER');
 
