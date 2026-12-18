@@ -52,11 +52,11 @@
     <div class="form-row">
       <mat-form-field appearance="fill" class="password-form-field">
         <mat-label>Password</mat-label>
-        <input matInput [type]="showPassword ? 'text' : 'password'" placeholder="Password" formControlName="password"
+        <input matInput [type]="showPassword() ? 'text' : 'password'" placeholder="Password" formControlName="password"
           required />
-        <button matIconButton type="button" matSuffix (click)="showPassword = !showPassword">
+        <button matIconButton type="button" matSuffix (click)="showPassword.set(!showPassword())">
           <mat-icon>{{
-            showPassword ? 'visibility_off' : 'visibility'
+            showPassword() ? 'visibility_off' : 'visibility'
             }}</mat-icon>
         </button>
         @if (signup.controls.password.touched && signup.controls.password.errors; as errors) {
@@ -72,11 +72,11 @@
 
       <mat-form-field appearance="fill">
         <mat-label>Confirm Password</mat-label>
-        <input matInput [type]="showConfirmPassword ? 'text' : 'password'" placeholder="Confirm Password"
+        <input matInput [type]="showConfirmPassword() ? 'text' : 'password'" placeholder="Confirm Password"
           formControlName="passwordconfirm" required />
-        <button matIconButton type="button" matSuffix (click)="showConfirmPassword = !showConfirmPassword">
+        <button matIconButton type="button" matSuffix (click)="showConfirmPassword.set(!showConfirmPassword())">
           <mat-icon>{{
-            showConfirmPassword ? 'visibility_off' : 'visibility'
+            showConfirmPassword() ? 'visibility_off' : 'visibility'
             }}</mat-icon>
         </button>
         @if (signup.controls.passwordconfirm.touched && signup.controls.passwordconfirm.hasError('required')) {
@@ -92,17 +92,17 @@
       </mat-form-field>
     </div>
 
-    @if (passwordHelpText || passwordErrorMessages.length) {
+    @if (passwordHelpText() || passwordErrorMessages().length) {
       <p class="password-hint" [class.password-hint--error]="signup.controls.password.hasError('policy')">
         <mat-icon fontSet="material-symbols-outlined">{{ signup.controls.password.hasError('policy') ? 'error_outline' : 'info' }}</mat-icon>
-        {{ passwordHelpText || passwordErrorMessages[0] }}
+        {{ passwordHelpText() || passwordErrorMessages()[0] }}
       </p>
     }
     <div class="password-strength">
       <mat-progress-bar mode="determinate" [value]="passwordStrength()?.value"
         [style.--password-bar-color]="passwordStrength()?.color" class="custom-password-bar">
       </mat-progress-bar>
-      <span class="password-strength__value" [style.color]="passwordStrength()?.color">{{ passwordStrength?.text }}</span>
+      <span class="password-strength__value" [style.color]="passwordStrength()?.color">{{ passwordStrength()?.text }}</span>
     </div>
 
     <div class="auth-captcha-container">
@@ -117,12 +117,12 @@
       </div>
     }
 
-      @if (captcha.uri && !loadingCaptcha()) {
+      @if (captcha().uri && !loadingCaptcha()) {
         <div class="auth-captcha">
-          <img [src]="captcha.uri" alt="captcha image" width="100%" height="100%" />
+          <img [src]="captcha().uri" alt="captcha image" width="100%" height="100%" />
         </div>
       }
-      @if (captcha.uri) {
+      @if (captcha().uri) {
       <div class="auth-captcha-refresh">
         <button matIconButton (click)="getCaptcha()">
           <mat-icon>refresh</mat-icon>

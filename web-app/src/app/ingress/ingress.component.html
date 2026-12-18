@@ -1,33 +1,44 @@
-<div class="container" [class.compact]="!landing" @disableOnEnter>
-  <div class="state" *ngIf="ingress.state === IngressState.Signin" @slide>
-    <authentication [landing]="landing" [api]="api" (authenticated)="onAuthenticated($event)" (signup)="onSignup()" (created)="onCreated($event)"></authentication>
-  </div>
-
-  <div class="state" *ngIf="ingress.state === IngressState.Authorization" @slide>
-    <authorization [token]="getAuthenticationToken()" [compact]="!landing" (authorized)="onAuthorized($event)"></authorization>
-  </div>
-
-  <div *ngIf="ingress.state === IngressState.Disclaimer" @slide class="state">
-    <disclaimer [title]="api?.disclaimer?.title" [text]="api?.disclaimer?.text" [compact]="!landing" (close)="onDisclaimer($event)"></disclaimer>
-  </div>
-
-  <div *ngIf="ingress.state === IngressState.Signup" @slide class="state">
-    <signup (complete)="onCreated($event)"></signup>
-  </div>
-
-  <div *ngIf="ingress.state === IngressState.ActiveAccount" @slide class="state">
-    <account-status [status]="'active'" (complete)="onAccountStatus()"></account-status>
-  </div>
-
-  <div *ngIf="ingress.state === IngressState.InactiveAccount" @slide class="state">
-    <account-status [status]="'inactive'" (complete)="onAccountStatus()"></account-status>
-  </div>
-
-  <div *ngIf="ingress.state === IngressState.DisabledAccount" @slide class="state">
-    <account-status [status]="'disabled'" (complete)="onAccountStatus()"></account-status>
-  </div>
-
-  <div *ngIf="ingress.state === IngressState.Initialize" @slide class="state">
-    <initialize (initialized)="onInitialized($event)"></initialize>
-  </div>
+<div class="container" [class.compact]="!landing()">
+  @switch (ingress().state) {
+    @case (IngressState.Signin) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <authentication [landing]="landing()" [api]="api()" (authenticated)="onAuthenticated($event)" (signup)="onSignup()" (created)="onCreated($event)"></authentication>
+      </div>
+    }
+    @case (IngressState.Authorization) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <authorization [token]="getAuthenticationToken()" [compact]="!landing()" (authorized)="onAuthorized($event)"></authorization>
+      </div>
+    }
+    @case (IngressState.Disclaimer) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <disclaimer [title]="api()?.disclaimer?.title" [text]="api()?.disclaimer?.text" [compact]="!landing()" (close)="onDisclaimer($event)"></disclaimer>
+      </div>
+    }
+    @case (IngressState.Signup) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <signup (complete)="onCreated($event)"></signup>
+      </div>
+    }
+    @case (IngressState.ActiveAccount) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <account-status [status]="'active'" (complete)="onAccountStatus()"></account-status>
+      </div>
+    }
+    @case (IngressState.InactiveAccount) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <account-status [status]="'inactive'" (complete)="onAccountStatus()"></account-status>
+      </div>
+    }
+    @case (IngressState.DisabledAccount) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <account-status [status]="'disabled'" (complete)="onAccountStatus()"></account-status>
+      </div>
+    }
+    @case (IngressState.Initialize) {
+      <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
+        <initialize (initialized)="onInitialized($event)"></initialize>
+      </div>
+    }
+  }
 </div>

@@ -1,16 +1,16 @@
 <form [formGroup]="authenticationForm" (ngSubmit)="onSignin()">
   <div>
     <mat-form-field appearance="fill">
-      <mat-label>{{strategy()?.title}} Username</mat-label>
-      <input matInput placeholder="{{strategy()?.title}} Username" formControlName="username" required>
+      <mat-label>{{strategy().title}} Username</mat-label>
+      <input matInput placeholder="{{strategy().title}} Username" formControlName="username" required>
       <mat-error>Username is required</mat-error>
     </mat-form-field>
   </div>
 
   <div>
     <mat-form-field appearance="fill">
-      <mat-label>{{strategy()?.title}} Password</mat-label>
-      <input matInput placeholder="{{strategy()?.title}} Password" type="password" formControlName="password" required>
+      <mat-label>{{strategy().title}} Password</mat-label>
+      <input matInput placeholder="{{strategy().title}} Password" type="password" formControlName="password" required>
       <mat-error>Password is required</mat-error>
     </mat-form-field>
   </div>
@@ -25,13 +25,13 @@
   </authentication-button>
 
   @if (error(); as err) {
-    <div class="error-container" [@slide]>
+    <div class="error-container" animate.enter="slide.enter" animate.leave="slide.leave">
       <div class="error">
         <span class="material-symbols-outlined error__icon">sentiment_dissatisfied</span>
         <div class="error__message">
           <div>{{err.message}} 
             @if (contact()) {
-                <span class="contact" [innerHTML]="contact"></span>
+                <span class="contact" [innerHTML]="contact()"></span>
             }
           </div>
         </div>

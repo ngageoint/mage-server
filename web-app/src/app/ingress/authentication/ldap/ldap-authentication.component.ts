@@ -1,10 +1,11 @@
 import { Component, input, output, inject, signal } from '@angular/core'
-import { FormControl, FormGroup, Validators } from '@angular/forms'
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms'
 import { Api, AuthenticationStrategy } from '../../../api/api.entity'
 import { UserService } from '../../../user/user.service'
 import { LinkGenerator } from '../../../contact/utilities/link-generator'
 import { AuthenticationButtonComponent } from '../button/authentication-button.component'
 import { MatFormFieldModule } from '@angular/material/form-field'
+import { MatInputModule } from '@angular/material/input'
 
 @Component({
     selector: 'ldap-authentication',
@@ -12,9 +13,12 @@ import { MatFormFieldModule } from '@angular/material/form-field'
     styleUrls: ['./ldap-authentication.component.scss'],
     imports: [
       AuthenticationButtonComponent,
-      MatFormFieldModule
+      MatFormFieldModule,
+      MatInputModule,
+      ReactiveFormsModule
     ]
   })
+
 export class LdapAuthenticationComponent {
   readonly api = input.required<Api>();
   readonly strategy = input.required<AuthenticationStrategy>();
