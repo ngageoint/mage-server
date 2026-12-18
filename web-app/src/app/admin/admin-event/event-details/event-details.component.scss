@@ -212,6 +212,10 @@
 
 .search-field {
   width: 100%;
+
+  button[matSuffix] {
+    margin-right: 8px;
+  }
 }
 
 .list-content {

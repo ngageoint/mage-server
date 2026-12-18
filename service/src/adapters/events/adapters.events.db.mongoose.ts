@@ -107,6 +107,7 @@ export class MongooseMageEventRepository extends BaseMongooseRepository<MageEven
     return teamDocs.map((x: mongoose.Document) => {
       const team = x.toJSON()
       team.id = team.id.toHexString()
+      team.acl = new Map(Object.entries(team.acl ?? {}))
       delete (team as any).__v
       return team
     })

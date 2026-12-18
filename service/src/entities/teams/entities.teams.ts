@@ -19,20 +19,37 @@ export interface Team {
   teamEventId?: MageEventId
 }
 
-export interface TeamAcl {
-  [userId: string]: {
-    role: TeamMemberRole,
-    permissions: TeamMemberRolePermission[]
-  }
+export type TeamAcl = Map<UserId, TeamAclRole>
+
+export interface TeamAclRole {
+  role: TeamMemberRole
+  permissions: TeamMemberRolePermission[]
 }
 
 export type TeamMemberRole = 'OWNER' | 'MANAGER' | 'GUEST'
 export type TeamMemberRolePermission  = 'read' | 'update' | 'delete'
 
+export const TeamMemberRolePermissions: { [role in TeamMemberRole]: TeamMemberRolePermission[] } = {
+  OWNER: [ 'read', 'update', 'delete' ],
+  MANAGER: [ 'read', 'update' ],
+  GUEST: [ 'read' ]
+}
+
 export interface TeamRepository {
   findById(id: TeamId): Promise<Team | null>
   findAllByIds(ids: TeamId[]): Promise<{ [id: string]: Team | null }>
   find<MappedResult>(which?: TeamFindParameters, mapping?: (team: Team) => MappedResult): Promise<PageOf<MappedResult>>
+  /**
+   * Add the given user to the team ACL with the given role, or change the
+   * user's role if the user is already in the ACL.  Return the updated team,
+   * or null if the team does not exist.
+   */
+  setAclRole(id: TeamId, user: UserId, role: TeamMemberRole): Promise<Team | null>
+  /**
+   * Remove the given user from the team ACL.  Return the updated team, or null
+   * if the team does not exist.
+   */
+  removeAclUser(id: TeamId, user: UserId): Promise<Team | null>
 }
 
 export interface TeamFindParameters extends PagingParameters {

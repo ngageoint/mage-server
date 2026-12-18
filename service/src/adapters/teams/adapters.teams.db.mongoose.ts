@@ -1,7 +1,8 @@
 import _ from 'lodash'
 import mongoose, { RootFilterQuery } from 'mongoose'
 import { PageOf, pageOf } from '../../entities/entities.global'
-import { Team, TeamFindParameters, TeamId, TeamRepository } from '../../entities/teams/entities.teams'
+import { Team, TeamAclRole, TeamFindParameters, TeamId, TeamMemberRole, TeamRepository } from '../../entities/teams/entities.teams'
+import { UserId } from '../../entities/users/entities.users'
 import * as legacy from '../../models/team'
 import { BaseMongooseRepository, pageQuery } from '../base/adapters.base.db.mongoose'
 
@@ -21,14 +22,19 @@ export class MongooseTeamRepository extends BaseMongooseRepository<TeamDocument,
   constructor(model: mongoose.Model<TeamDocument>) {
     super(model, {
       docToEntity: doc => {
-        const json = doc.toObject<Team>({ versionKey: false })
+        const json = doc.toObject<Omit<Team, 'acl'> & { acl?: Record<UserId, TeamAclRole> }>({ versionKey: false })
         return {
           ...json,
           id: doc._id.toHexString(),
-          userIds: doc.userIds.map(id => idString(id))
+          userIds: doc.userIds.map(id => idString(id)),
+          acl: new Map(Object.entries(json.acl ?? {}))
         }
       }
     })
+  }
+
+  async findById(id: TeamId): Promise<Team | null> {
+    return mongoose.Types.ObjectId.isValid(id) ? super.findById(id) : null
   }
 
   async create(): Promise<Team> {
@@ -41,6 +47,16 @@ export class MongooseTeamRepository extends BaseMongooseRepository<TeamDocument,
 
   async removeById(id: TeamId): Promise<Team | null> {
     throw new Error('method not allowed')
+  }
+
+  async setAclRole(id: TeamId, user: UserId, role: TeamMemberRole): Promise<Team | null> {
+    const updated = await this.model.findByIdAndUpdate(id, { $set: { [`acl.${user}`]: role } }, { new: true })
+    return updated ? this.entityForDocument(updated) : null
+  }
+
+  async removeAclUser(id: TeamId, user: UserId): Promise<Team | null> {
+    const updated = await this.model.findByIdAndUpdate(id, { $unset: { [`acl.${user}`]: true } }, { new: true })
+    return updated ? this.entityForDocument(updated) : null
   }
 
   async find<T = Team>(which: TeamFindParameters, mapping?: (x: Team) => T): Promise<PageOf<T>> {

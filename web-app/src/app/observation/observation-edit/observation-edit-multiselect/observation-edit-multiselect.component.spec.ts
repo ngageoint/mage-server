@@ -206,6 +206,17 @@ describe('ObservationEditMultiselectComponent', () => {
     expect(control.value).toBeNull()
   })
 
+  it('should not change the default choices when removing a choice', () => {
+    const defaultChoices = ['red', 'green']
+    const control = component.formGroup().get('select')
+    control.setValue(defaultChoices)
+
+    component.remove('red')
+
+    expect(control.value).toEqual(['green'])
+    expect(defaultChoices).toEqual(['red', 'green'])
+  })
+
   it('should not remove non existing choice', () => {
     const event: MatChipInputEvent = {
       input: null,
