@@ -9,8 +9,7 @@ describe('ExportEmptyComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      imports: [MatButtonModule, MatIconModule],
-      declarations: [ExportEmptyComponent]
+      imports: [MatButtonModule, MatIconModule, ExportEmptyComponent]
     }).compileComponents();
   }));
 

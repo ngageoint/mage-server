@@ -7,3 +7,28 @@
   height: 100%;
   overflow-y: auto;
 }
+
+.export-content--enter {
+  animation: export-content-fade-in 250ms;
+}
+
+.export-content--leave {
+  animation: export-content-fade-out 250ms;
+}
+
+@keyframes export-content-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes export-content-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-content--enter,
+  .export-content--leave {
+    animation: none;
+  }
+}

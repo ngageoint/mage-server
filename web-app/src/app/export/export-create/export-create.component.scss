@@ -191,6 +191,31 @@ mat-form-field {
   z-index: 1;
 }
 
+.export-preview-overlay--enter {
+  animation: export-preview-slide-in 250ms ease-out;
+}
+
+.export-preview-overlay--leave {
+  animation: export-preview-slide-out 200ms ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .export-preview-overlay--enter,
+  .export-preview-overlay--leave {
+    animation: none;
+  }
+}
+
+@keyframes export-preview-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes export-preview-slide-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
 .export-preview {
   flex: 1;
   display: flex;
