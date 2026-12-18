@@ -9,7 +9,8 @@ const request = require('supertest')
   , UserOperations = require('../../lib/models/user')
   , UserModel = UserOperations.Model
   , AuthenticationModel = require('../../lib/models/authentication')
-  , AuthenticationConfigurationModel = require('../../lib/models/authenticationconfiguration');
+  , AuthenticationConfigurationModel = require('../../lib/models/authenticationconfiguration')
+  , { installLocalIdpService } = require('../local-idp/local-idp.mock.test');
 
 const expect = chai.expect;
 const should = chai.should();
@@ -60,7 +61,6 @@ describe("device create tests", function () {
       .expects('getUserById').withArgs(userId.toHexString())
       .resolves({
         _id: userId,
-        authenticationId: new mongoose.Types.ObjectId()
       });
 
     const reqDevice = {
@@ -104,11 +104,10 @@ describe("device create tests", function () {
       settings: {}
     });
 
-    const auth = new AuthenticationModel.Local({
+    const auth = new AuthenticationModel.Model({
       _id: new mongoose.Types.ObjectId(),
       type: 'local',
-      password: 'password',
-      authenticationConfigurationId: authConfig
+      idpId: authConfig
     });
 
     const user = new UserModel({
@@ -117,7 +116,7 @@ describe("device create tests", function () {
       displayName: 'Unregistered Device Test',
       roleId: new mongoose.Types.ObjectId(),
       active: true,
-      authenticationId: auth
+      authentication: auth
     });
 
     const reqDevice = {
@@ -137,17 +136,13 @@ describe("device create tests", function () {
       .expects('getConfiguration')
       .resolves(authConfig);
 
-    sinon.mock(auth)
-      .expects('validatePassword').withArgs('test')
-      .yields(null, true);
+    const { service: localIdpService } = installLocalIdpService();
+    await localIdpService.createAccount({ username: user.username, password: 'test' });
 
     const mockUserOps = sinon.mock(UserOperations);
     mockUserOps
       .expects('getUserByUsername').withArgs(user.username)
       .yields(null, user);
-    mockUserOps
-      .expects('validLogin')
-      .resolves(user);
 
     const mockDeviceOps = sinon.mock(DeviceModel);
     mockDeviceOps
@@ -173,7 +168,7 @@ describe("device create tests", function () {
     expect(res.body.registered).to.be.false
   });
 
-  it("should skip create unregistered device if exists", function (done) {
+  it("should skip create unregistered device if exists", async function () {
     mockTokenWithPermission('NO_PERMISSION');
 
     const uid = new mongoose.Types.ObjectId();
@@ -185,11 +180,10 @@ describe("device create tests", function () {
       settings: {}
     });
 
-    const auth = new AuthenticationModel.Local({
+    const auth = new AuthenticationModel.Model({
       _id: new mongoose.Types.ObjectId(),
       type: 'local',
-      password: 'password',
-      authenticationConfigurationId: authConfig
+      idpId: authConfig
     });
 
     const userId = new mongoose.Types.ObjectId();
@@ -199,12 +193,8 @@ describe("device create tests", function () {
       displayName: 'test',
       active: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: auth
+      authentication: auth
     });
-
-    sinon.mock(auth)
-      .expects('validatePassword')
-      .yields(null, true);
 
     sinon.mock(AuthenticationConfigurationModel)
       .expects('getConfiguration')
@@ -215,9 +205,7 @@ describe("device create tests", function () {
       .withArgs('test')
       .yields(null, mockUser);
 
-    sinon.mock(auth)
-      .expects('save')
-      .resolves(auth);
+    const { service: localIdpService } = installLocalIdpService();
 
     const reqDevice = {
       username: 'test',
@@ -228,9 +216,17 @@ describe("device create tests", function () {
       userId: mockUser.id
     }
 
-    sinon.mock(DeviceModel).expects('createDevice').resolves(reqDevice);
+    const mockDeviceOps = sinon.mock(DeviceModel);
+    mockDeviceOps
+      .expects('getDeviceByUid').withArgs(uid.toHexString())
+      .resolves(reqDevice);
+    mockDeviceOps
+      .expects('createDevice')
+      .never();
 
-    request(app)
+    await localIdpService.createAccount({ username: 'test', password: 'test' });
+
+    await request(app)
       .post('/api/devices')
       .set('Accept', 'application/json')
       .set('Authorization', 'Bearer 12345')
@@ -241,8 +237,9 @@ describe("device create tests", function () {
         const device = res.body;
         should.exist(reqDevice);
         device.should.have.property('uid').that.equals(uid.toHexString());
-      })
-      .end(done);
+      });
+
+    mockDeviceOps.verify();
   });
 
   it("should fail to create registered device w/o uid", function (done) {

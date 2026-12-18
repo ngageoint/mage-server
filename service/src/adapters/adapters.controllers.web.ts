@@ -1,5 +1,5 @@
 import express from 'express'
-import { ErrEntityNotFound, ErrInfrastructure, ErrInvalidInput, ErrPermissionDenied, MageError, PermissionDeniedError } from '../app.api/app.api.errors'
+import { ErrEntityNotFound, ErrEntityNotUnique, ErrInfrastructure, ErrInvalidInput, ErrPermissionDenied, MageError, PermissionDeniedError } from '../app.api/app.api.errors'
 import { AppRequest } from '../app.api/app.api.global'
 import { MageEvent, MageEventId, MageEventRepository } from '../entities/events/entities.events'
 
@@ -48,6 +48,8 @@ export const mageAppErrorHandler: express.ErrorRequestHandler = (err: any, req: 
       return res.status(403).json(`permission denied: ${(err as PermissionDeniedError).data.permission}`)
     case ErrEntityNotFound:
       return res.status(404).json(err.message)
+    case ErrEntityNotUnique:
+      return res.status(409).json(err.message)
     case ErrInvalidInput:
       return res.status(400).json(err.message)
     case ErrInfrastructure:
@@ -75,6 +77,8 @@ export const compatibilityMageAppErrorHandler: express.ErrorRequestHandler = (er
       return res.status(403).json({ message: `permission denied: ${(err as PermissionDeniedError).data.permission}` })
     case ErrEntityNotFound:
       return res.status(404).json({ message: err.message })
+    case ErrEntityNotUnique:
+      return res.status(409).json({ message: err.message })
     case ErrInvalidInput:
       return res.status(400).json({ message: err.message })
     case ErrInfrastructure:

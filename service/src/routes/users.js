@@ -9,7 +9,9 @@ module.exports = function(app, security) {
     log = require('../logger').child({ component: 'users' }),
     fs = require('fs-extra'),
     Role = require('../models/role'),
+    Token = require('../models/token'),
     Authentication = require('../models/authentication'),
+    { createLocalAccountForUser } = require('../authentication/local'),
     api = require('../api'),
     access = require('../access'),
     verification = require('../authentication/verification'),
@@ -21,6 +23,30 @@ module.exports = function(app, security) {
       defaultEventPermissionsService: eventPermissions
     } = require('../permissions/permissions.events'),
     passport = security.authentication.passport;
+
+  /**
+   * Change the password of the local account of the given user, then remove the user's tokens to end all the user's
+   * sessions.
+   */
+  async function changeLocalPassword(user, password, res, reqUser) {
+    const changed = await security.authentication.localIdpService.changePassword({ username: user.username, password });
+    if (!changed) {
+      return res.status(404).send('Local account not found');
+    }
+    if (changed instanceof Error) {
+      return res.status(400).send(changed.message);
+    }
+    await new Promise((resolve, reject) => {
+      Token.removeTokensForUser(user, err => err ? reject(err) : resolve());
+    });
+    // TODO: is changedBy supposed to capture an admin changing the password?
+    log.info('user password changed', {
+      user: user.username,
+      changedBy: reqUser?.username || user.username,
+      changedTime: new Date().toISOString()
+    });
+    res.sendStatus(200);
+  }
 
   // separate multer instance since defaultHandler's limits can't be set after construction
   const userContentUpload = Upload({ fileSize: environment.userContentMaxSize });
@@ -180,59 +206,6 @@ module.exports = function(app, security) {
     next();
   }
 
-  // Create a new user (ADMIN)
-  // If authentication for admin fails go to next route and
-  // create user as non-admin, roles will be empty
-  app.post(
-    '/api/users',
-    isAuthenticated('bearer'),
-    access.authorize('CREATE_USER'),
-    userContentUpload.fields([{ name: 'avatar' }, { name: 'icon' }]),
-    handleUserContentUploadError,
-    validateUsername,
-    validateAccount,
-    parseIconUpload,
-    function(req, res, next) {
-      const roleId = req.param('roleId');
-      if (!roleId) return res.status(400).send('roleId is a required field');
-
-      const user = {
-        username: req.username,
-        roleId: roleId,
-        active: true, // Authorized to update users, activate account by default
-        displayName: req.account.displayName,
-        email: req.account.email,
-        phones: req.account.phones,
-        authentication: {
-          type: 'local',
-          password: req.account.password,
-          authenticationConfiguration: {
-            name: 'local'
-          }
-        }
-      };
-
-      const files = req.files || {};
-      const [avatar] = files.avatar || [];
-      const [icon] = files.icon || [];
-      new api.User()
-        .create(user, { avatar, icon })
-        .then(newUser => {
-          log.info('user account created', {
-            user: newUser.username,
-            displayName: newUser.displayName,
-            role: newUser.roleId && newUser.roleId.name ? newUser.roleId.name : String(newUser.roleId),
-            createdBy: req.user.username,
-            createdTime: new Date().toISOString()
-          });
-
-          newUser = userTransformer.transform(newUser, { path: req.getRoot() });
-          res.json(newUser);
-        })
-        .catch(err => next(err));
-    }
-  );
-
   // Create a new user
   // Anyone can create a new user, but the new user will not be active
   app.post('/api/users/signups', validateUsername, function(req, res, next) {
@@ -313,13 +286,6 @@ module.exports = function(app, security) {
           displayName: req.account.displayName,
           email: req.account.email,
           phones: req.account.phones,
-          authentication: {
-            type: 'local',
-            password: req.account.password,
-            authenticationConfiguration: {
-              name: 'local'
-            }
-          }
         };
 
         log.info('account signup requested', {
@@ -329,8 +295,18 @@ module.exports = function(app, security) {
           phones: user.phones
         });
 
-        new api.User()
-          .create(user)
+        const credentials = { username: user.username, password: req.account.password };
+        createLocalAccountForUser(credentials, localAccount => {
+          return new api.User().create({
+            ...user,
+            authentication: {
+              idpAccountId: localAccount.id,
+              authenticationConfiguration: {
+                name: 'local'
+              }
+            }
+          });
+        })
           .then(newUser => {
             newUser = userTransformer.transform(newUser, {
               path: req.getRoot()
@@ -421,7 +397,6 @@ module.exports = function(app, security) {
     userContentUpload.single('avatar'),
     handleUserContentUploadError,
     function(req, res, next) {
-      if (req.param('username')) req.user.username = req.param('username');
       if (req.param('displayName'))
         req.user.displayName = req.param('displayName');
       if (req.param('email')) req.user.email = req.param('email');
@@ -454,7 +429,7 @@ module.exports = function(app, security) {
     '/api/users/myself/password',
     passport.authenticate('local', { session: false }),
     function(req, res, next) {
-      if (req.user.authentication.type !== 'local') {
+      if (Authentication.identityProviderTypeOf(req.user.authentication) !== 'local') {
         return res.sendStatus(404);
       }
 
@@ -472,18 +447,7 @@ module.exports = function(app, security) {
         return res.status(400).send('Passwords do not match');
       }
 
-      req.user.authentication.password = password;
-
-      Authentication.updateAuthentication(req.user.authentication)
-        .then(() => {
-          log.info('user changed own password', {
-            user: req.user.username,
-            changedBy: req.user.username,
-            changedTime: new Date().toISOString()
-          });
-          res.sendStatus(200);
-        })
-        .catch(err => next(err));
+      changeLocalPassword(req.user, password, res).catch(next);
     }
   );
 
@@ -544,7 +508,6 @@ module.exports = function(app, security) {
     function(req, res, next) {
       const user = req.userParam;
 
-      if (req.param('username')) user.username = req.param('username');
       if (req.param('displayName')) user.displayName = req.param('displayName');
       if (req.param('email')) user.email = req.param('email');
 
@@ -650,7 +613,7 @@ module.exports = function(app, security) {
     function(req, res, next) {
       const user = req.userParam;
 
-      if (user.authentication.type !== 'local') {
+      if (Authentication.identityProviderTypeOf(user.authentication) !== 'local') {
         return res.sendStatus(404);
       }
 
@@ -668,18 +631,7 @@ module.exports = function(app, security) {
         return res.status(400).send('Passwords do not match');
       }
 
-      user.authentication.password = password;
-
-      Authentication.updateAuthentication(user.authentication)
-        .then(() => {
-          log.info('user password changed', {
-            user: user.username,
-            changedBy: req.user.username,
-            changedTime: new Date().toISOString()
-          });
-          res.sendStatus(200);
-        })
-        .catch(err => next(err));
+      changeLocalPassword(user, password, res, req.user).catch(next);
     }
   );
 
@@ -700,7 +652,13 @@ module.exports = function(app, security) {
           deletedTime: new Date().toISOString()
         });
 
-        res.sendStatus(204);
+        const isLocal = Authentication.identityProviderTypeOf(user.authentication) === 'local';
+        const deleteLocalAccount = isLocal ?
+          security.authentication.localIdpService.deleteAccount(user.username) :
+          Promise.resolve();
+        deleteLocalAccount
+          .then(() => res.sendStatus(204))
+          .catch(next);
       });
     }
   );

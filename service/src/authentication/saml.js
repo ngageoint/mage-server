@@ -78,7 +78,7 @@ function configure(strategy) {
       return done('Failed to load user id from SAML profile');
     }
 
-    User.getUserByAuthenticationStrategy(strategy.type, uid, function (err, user) {
+    User.getUserByAuthenticationStrategy(strategy, uid, function (err, user) {
       if (err) return done(err);
 
       if (!user) {
@@ -93,8 +93,7 @@ function configure(strategy) {
             active: false,
             roleId: role.id,
             authentication: {
-              type: strategy.name,
-              id: uid,
+              idpAccountId: uid,
               authenticationConfiguration: {
                 name: strategy.name
               }
@@ -104,16 +103,18 @@ function configure(strategy) {
           new api.User().create(user).then(newUser => {
             if (!newUser.authentication.authenticationConfiguration.enabled) {
               log.warn(newUser.authentication.authenticationConfiguration.title + " authentication is not enabled");
-              return done(null, false, { message: 'Authentication method is not enabled, please contact a Mage administrator for assistance.' });
+              return done(null, false, { message: 'Authentication method is disabled.  Please contact a Mage administrator for assistance.' });
             }
             return done(null, newUser);
           }).catch(err => done(err));
         });
       } else if (!user.active) {
-        return done(null, user, { message: "User is not approved, please contact your Mage administrator to approve your account." });
+        return done(null, user, { message: "User is not approved.  Please contact your Mage administrator to approve your account." });
+      } else if (!user.authentication.authenticationConfiguration) {
+        return done(null, user, { message: 'Authentication method is not configured.  Please contact a Mage administrator for assistance.' });
       } else if (!user.authentication.authenticationConfiguration.enabled) {
         log.warn(user.authentication.authenticationConfiguration.title + " authentication is not enabled");
-        return done(null, user, { message: 'Authentication method is not enabled, please contact a Mage administrator for assistance.' });
+        return done(null, user, { message: 'Authentication method is disabled.  Please contact a Mage administrator for assistance.' });
       } else {
         return done(null, user);
       }
@@ -136,8 +137,8 @@ function configure(strategy) {
         return next();
       }
 
-      if (!user.authentication.authenticationConfigurationId) {
-        log.warn('Failed user login attempt: ' + user.authentication.type + ' is not configured');
+      if (!user.authentication.idpId) {
+        log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
         return next();
       }
 

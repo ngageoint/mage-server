@@ -20,8 +20,8 @@ class MigrationContext {
       url: dbUrl,
       options: connOptions,
     }
-    this.migrator = new Migrator(config, (msg) => {
-      log.info(msg)
+    this.migrator = new Migrator(config, (src, ...args) => {
+      log.info(`migration ${src}: ${args.map(String).join(' ')}`)
     })
   }
 

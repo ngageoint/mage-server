@@ -1,4 +1,18 @@
 import environment from './environment/env';
+import { MongooseIdentityProviderRepository, MongooseAuthenticationBindingRepository, LegacyAuthenticationConfigurationModel, LegacyAuthenticationModel } from './ingress/ingress.adapters.db.mongoose'
+import { EnrollmentAppLayer, EnrollmentRoutes } from './ingress/ingress.enrollment.adapters.controllers.web'
+import { createEnrollLocalUserByProxyOperation } from './ingress/ingress.enrollment.app.impl'
+import { IdentityProviderRepository, AuthenticationBindingRepository } from './ingress/ingress.entities'
+import { AssignTeamMember, createEnrollmentService, AssignEventParticipant, RemoveUser } from './ingress/ingress.services.impl'
+import {
+  createLocalIdpModels,
+  LocalIdpAccountModel,
+  LocalIdpSecurityPolicyModel,
+  MongooseLocalIdpRepository
+} from './local-idp/local-idp.adapters.db.mongoose'
+import { LocalIdpRepository } from './local-idp/local-idp.entities'
+import { createLocalIdentityProviderService } from './local-idp/local-idp.services.impl'
+import { MageLocalIdentityProviderService } from './local-idp/local-idp.services.api'
 import log from './logger';
 import { Logger } from './entities/entities.logging';
 import {
@@ -50,7 +64,7 @@ import {
   MageEventModel,
   MongooseMageEventRepository
 } from './adapters/events/adapters.events.db.mongoose';
-import { MageEventRepository } from './entities/events/entities.events';
+import { MageEventId, MageEventRepository } from './entities/events/entities.events'
 import { EventFeedsRoutes } from './adapters/events/adapters.events.controllers.web';
 import { EventAclRoutes } from './adapters/events/adapters.events.acl.controllers.web';
 import { MongooseEventAclRepository } from './adapters/events/adapters.events.acl.db.mongoose';
@@ -92,7 +106,7 @@ import {
   UserModel,
   MongooseUserRepository
 } from './adapters/users/adapters.users.db.mongoose';
-import { UserRepository, UserExpanded } from './entities/users/entities.users';
+import { UserRepository, UserExpanded, UserId } from './entities/users/entities.users'
 import { EnvironmentService } from './entities/systemInfo/entities.systemInfo';
 import {
   WebRoutesHooks,
@@ -102,7 +116,7 @@ import {
   UsersAppLayer,
   UsersRoutes
 } from './adapters/users/adapters.users.controllers.web';
-import { SearchUsers } from './app.impl/users/app.impl.users';
+import { createSearchUsersOperation } from './app.impl/users/app.impl.users'
 import { RoleBasedUsersPermissionService, RoleBasedUserPreferencesPermissionService } from './permissions/permissions.users';
 import { UserPreferencesAppLayer, UserPreferencesRoutes } from './adapters/preferences/adapters.preferences.controllers.web';
 import { GetEventPreferences } from './app.impl/preferences/app.impl.preferences';
@@ -137,6 +151,7 @@ import { EnvironmentServiceImpl } from './adapters/systemInfo/adapters.systemInf
 import { ApiVersion, SystemInfoAppLayer } from './app.api/systemInfo/app.api.systemInfo';
 import { CreateReadSystemInfo } from './app.impl/systemInfo/app.impl.systemInfo';
 import Settings from './models/setting';
+import Authentication from './models/authentication';
 import AuthenticationConfiguration from './models/authenticationconfiguration';
 import AuthenticationConfigurationTransformer from './transformers/authenticationconfiguration';
 import { SystemInfoRoutes } from './adapters/systemInfo/adapters.systemInfo.controllers.web';
@@ -156,8 +171,8 @@ import {
 import { RoleBasedMapPermissionService } from './permissions/permissions.settings';
 import { SettingRepository } from './entities/settings/entities.settings';
 import { MongooseTeamRepository, TeamModel } from './adapters/teams/adapters.teams.db.mongoose'
-import { TeamRoutes, TeamsAppLayer, NextTeamsRoutes } from './adapters/teams/adapters.teams.controllers.web'
-import { TeamRepository } from './entities/teams/entities.teams'
+import { NextTeamsRoutes, TeamRoutes, TeamsAppLayer } from './adapters/teams/adapters.teams.controllers.web'
+import { TeamId, TeamRepository } from './entities/teams/entities.teams'
 import { RoleBasedTeamsPermissionService } from './permissions/permissions.teams'
 import { SearchTeams } from './app.impl/teams/app.impl.teams'
 import * as teamAclImpl from './app.impl/teams/app.impl.teams.acl'
@@ -192,8 +207,6 @@ import { FileSystemUserIconContentStore } from './adapters/users/adapters.users.
 import { UserIconContentStore } from './entities/users/entities.users';
 import { GeoJsonExportTransform } from './app.impl/exports/app.impl.exports.geojson';
 import { GeoPackageExportTransform } from './app.impl/exports/app.impl.exports.geopackage';
-
-// Attachment imports
 import { AttachmentHook, setAttachmentHooks } from './plugins.api/plugins.api.attachments';
 import { startAttachmentProcessing } from './main.impl/main.impl.attachment_processing';
 
@@ -230,6 +243,9 @@ export type BootConfig = {
     webUIPlugins?: string[]
   }
 }
+
+const DomainEvents = new EventEmitter({ captureRejections: true })
+  .on('error', (err: unknown) => console.error('uncaught error in domain event handler:', err))
 
 let service: MageService | null = null
 
@@ -286,7 +302,7 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
   const repos = await initRepositories(dbLayer, config);
   const tasks = initTasks(repos, log.child({ component: 'export-archive' }));
   const attachmentHooks: AttachmentHook[] = [];
-  const appLayer = await initAppLayer(repos, attachmentHooks);
+  const appLayer = await initAppLayer(dbLayer, repos, attachmentHooks);
   const { webController, addPluginRoutes } = await initWebLayer(
     repos,
     appLayer,
@@ -416,8 +432,16 @@ export const boot = async function(config: BootConfig): Promise<MageService> {
 type DatabaseLayer = {
   conn: mongoose.Connection
   connectionFactoryForPlugin: (pluginId: string) => GetDbConnection
+  ingress: {
+    identityProvider: LegacyAuthenticationConfigurationModel
+    authentication: LegacyAuthenticationModel
+  }
+  localIdp: {
+    securityPolicy: LocalIdpSecurityPolicyModel
+    account: LocalIdpAccountModel
+  }
   devices: {
-    device: DeviceModel;
+    device: DeviceModel
   }
   feeds: {
     feedServiceTypeIdentity: FeedServiceTypeIdentityModel
@@ -425,13 +449,14 @@ type DatabaseLayer = {
     feed: FeedModel
   }
   teams: {
+    teamModelLib: typeof import('./models/team')
     team: TeamModel
   }
   events: {
     event: MageEventModel
   }
   exports: {
-    export: ExportModel;
+    export: ExportModel
   }
   icons: {
     staticIcon: StaticIconModel
@@ -457,7 +482,8 @@ type DatabaseLayer = {
 }
 
 type AppLayer = {
-  teams: TeamsAppLayer
+  enrollment: EnrollmentAppLayer
+  localIdp: MageLocalIdentityProviderService
   events: {
     addFeedToEvent: eventsApi.AddFeedToEvent
     listEventFeeds: eventsApi.ListEventFeeds
@@ -512,6 +538,7 @@ type AppLayer = {
   systemInfo: SystemInfoAppLayer
   settings: SettingsAppLayer
   searchIndex: SearchIndexAppLayer
+  teams: TeamsAppLayer
 }
 
 async function initDatabase(): Promise<DatabaseLayer> {
@@ -574,6 +601,11 @@ async function initDatabase(): Promise<DatabaseLayer> {
   return {
     conn,
     connectionFactoryForPlugin: PluginConnectionFactory,
+    ingress: {
+      identityProvider: AuthenticationConfiguration.Model,
+      authentication: Authentication.Model
+    },
+    localIdp: createLocalIdpModels(conn),
     devices: {
       device: DeviceModel(conn)
     },
@@ -610,6 +642,7 @@ async function initDatabase(): Promise<DatabaseLayer> {
       setting: settingModel
     },
     teams: {
+      teamModelLib: TeamDBModule,
       team: TeamDBModule.Model
     },
   };
@@ -642,6 +675,11 @@ type Repositories = {
   icons: {
     staticIconRepo: StaticIconRepository
   }
+  ingress: {
+    idpRepo: IdentityProviderRepository
+    authBindingRepo: AuthenticationBindingRepository
+  }
+  localIdpRepo: LocalIdpRepository
   users: {
     userRepo: UserRepository
     preferenceRepo: UserPreferenceRepository
@@ -671,14 +709,7 @@ const jsonSchemaService: JsonSchemaService = {
       validate: async () => null
     };
   }
-};
-
-const DomainEvents = new EventEmitter({ captureRejections: true }).on(
-  'error',
-  (err: unknown) => {
-    console.error('uncaught error in domain event handler:', err);
-  }
-);
+}
 
 async function initRepositories(
   models: DatabaseLayer,
@@ -735,13 +766,11 @@ async function initRepositories(
     models.users.preference
   );
   const settingRepo = new MongooseSettingsRepository(models.settings.setting);
-  const attachmentStore = await initializeAttachmentStore(
-    environment.attachmentBaseDirectory
-  );
-  const systemInfoService = new EnvironmentServiceImpl(models.conn);
+  const attachmentStore = await initializeAttachmentStore(environment.attachmentBaseDirectory)
+  const systemInfoService = new EnvironmentServiceImpl(models.conn)
 
   if (attachmentStore instanceof FileSystemAttachmentStoreInitError) {
-    throw attachmentStore;
+    throw attachmentStore
   }
 
   return {
@@ -774,6 +803,11 @@ async function initRepositories(
     icons: {
       staticIconRepo
     },
+    ingress: {
+      idpRepo: new MongooseIdentityProviderRepository(models.ingress.identityProvider),
+      authBindingRepo: new MongooseAuthenticationBindingRepository(models.ingress.authentication)
+    },
+    localIdpRepo: new MongooseLocalIdpRepository(models.localIdp.securityPolicy, models.localIdp.account),
     users: {
       userRepo,
       preferenceRepo: userPreferenceRepo,
@@ -796,7 +830,9 @@ async function initRepositories(
   };
 }
 
-async function initAppLayer(repos: Repositories, attachmentHooks: AttachmentHook[]): Promise<AppLayer> {
+async function initAppLayer(db: DatabaseLayer, repos: Repositories, attachmentHooks: AttachmentHook[]): Promise<AppLayer> {
+  const localIdp = createLocalIdentityProviderService(repos.localIdpRepo)
+  const enrollment = await initEnrollmentAppLayer(db, repos, localIdp)
   const events = await initEventsAppLayer(repos)
   const exports = await initExportsAppLayer(repos, log.child({ component: 'export' }))
   const locations = await initLocationsAppLayer(repos)
@@ -807,11 +843,13 @@ async function initAppLayer(repos: Repositories, attachmentHooks: AttachmentHook
   const users = await initUsersAppLayer(repos)
   const userPreferences = initUserPreferencesAppLayer(repos)
   const teams = initTeamsAppLayer(repos, log.child({ component: 'teams' }))
-  const systemInfo = initSystemInfoAppLayer(repos)
+  const systemInfo = initSystemInfoAppLayer(repos, localIdp)
   const settings = initSettingsAppLayer(repos, log.child({ component: 'settings' }))
   const searchIndex = await initSearchIndexAppLayer(repos)
 
   return {
+    enrollment,
+    localIdp,
     events,
     exports,
     locations,
@@ -984,14 +1022,50 @@ async function initExportsAppLayer(
   };
 }
 
-async function initUsersAppLayer(
-  repos: Repositories
-): Promise<AppLayer['users']> {
-  const usersPermissions = new RoleBasedUsersPermissionService();
-  const searchUsers = SearchUsers(repos.users.userRepo, usersPermissions);
+async function initUsersAppLayer(repos: Repositories): Promise<AppLayer['users']> {
+  const usersPermissions = new RoleBasedUsersPermissionService()
+  const searchUsers = createSearchUsersOperation(repos.users.userRepo, usersPermissions)
   return {
     searchUsers
-  };
+  }
+}
+
+async function initEnrollmentAppLayer(db: DatabaseLayer, repos: Repositories, localIdpService: MageLocalIdentityProviderService): Promise<AppLayer['enrollment']> {
+  const assignTeamMember: AssignTeamMember = (userId: UserId, teamId: TeamId) =>
+    db.teams.teamModelLib.addUser({ _id: teamId }, { id: userId }).then((team) => {
+      if (team) {
+        return true
+      }
+      console.warn(`failed to assign user ${userId} to team ${teamId} - team not found`)
+      return false
+    })
+  const assignEventParticipant: AssignEventParticipant = (userId: UserId, eventId: MageEventId) =>
+    db.teams.teamModelLib.getTeamForEvent({ _id: eventId })
+      .then(team => {
+        if (team) {
+          return assignTeamMember(userId, team.id)
+        }
+        console.warn(`failed to assign user ${userId} to event ${eventId} - event team not found`)
+        return false
+      })
+  // deleting the document, as opposed to a query, runs the legacy middleware that also removes the user's references
+  const removeUser: RemoveUser = async (userId: UserId) => (await db.users.user.findById(userId))?.deleteOne()
+  const userPermissions = new RoleBasedUsersPermissionService()
+  const enrollmentService = createEnrollmentService(
+    repos.users.userRepo,
+    repos.roles.roleRepo,
+    repos.ingress.idpRepo,
+    repos.ingress.authBindingRepo,
+    assignEventParticipant,
+    assignTeamMember,
+    removeUser,
+  )
+  const enrollLocalUserByProxy = createEnrollLocalUserByProxyOperation(
+    localIdpService,
+    enrollmentService,
+    userPermissions,
+  )
+  return { enrollLocalUserByProxy }
 }
 
 function initUserPreferencesAppLayer(repos: Repositories): UserPreferencesAppLayer {
@@ -1233,7 +1307,7 @@ function initFeedsAppLayer(repos: Repositories): AppLayer['feeds'] {
   };
 }
 
-function initSystemInfoAppLayer(repos: Repositories): SystemInfoAppLayer {
+function initSystemInfoAppLayer(repos: Repositories, localIdpService: MageLocalIdentityProviderService): SystemInfoAppLayer {
   const permissionsService = new RoleBasedSystemInfoPermissionService();
   const packageJson = require('../package.json');
   const [major, minor, patch] = packageJson.apiVersion.split('.').map(Number);
@@ -1247,7 +1321,8 @@ function initSystemInfoAppLayer(repos: Repositories): SystemInfoAppLayer {
       Settings,
       AuthenticationConfiguration,
       AuthenticationConfigurationTransformer,
-      permissionsService
+      permissionsService,
+      localIdpService
     ),
     permissionsService
   };
@@ -1274,6 +1349,9 @@ async function initWebLayer(
   webController: express.Application;
   addPluginRoutes: (pluginId: string, initPluginRoutes: WebRoutesHooks) => void;
 }> {
+  // inject services the legacy web layer requires before loading it
+  const { default: AuthenticationInitializer } = await import('./authentication/index.js')
+  AuthenticationInitializer.localIdpService = app.localIdp
   // load routes the old way
   const webLayer = await import('./express.js')
   const webController = webLayer.app;
@@ -1339,6 +1417,9 @@ async function initWebLayer(
     teamRoutes
   ])
 
+  const enrollmentRoutes = EnrollmentRoutes(app.enrollment, appRequestFactory);
+  webController.use('/api/users', [bearerAuthentication, enrollmentRoutes])
+
   const usersRoutes = UsersRoutes(app.users, appRequestFactory);
   /*
   TODO: cannot mount at /api/users/search because the /api/users/:userId route
@@ -1353,13 +1434,13 @@ async function initWebLayer(
   const iconsRoutes = StaticIconRoutes(app.icons, appRequestFactory);
   webController.use('/api/icons', [bearerAuthentication, iconsRoutes]);
 
-  const systemInfoRoutes = SystemInfoRoutes(app.systemInfo, appRequestFactory);
-  webController.use('/api', [optionalBearerAuthentication, systemInfoRoutes]);
-
   const searchIndexRoutes = SearchIndexRoutes(app.searchIndex, appRequestFactory);
   webController.use('/api/search-index', [bearerAuthentication, searchIndexRoutes]);
 
-  const observationRequestFactory: WebAppRequestFactory<observationsApi.ObservationRequest> = <Params extends object = {}>(
+  const systemInfoRoutes = SystemInfoRoutes(app.systemInfo, appRequestFactory);
+  webController.use('/api', [optionalBearerAuthentication, systemInfoRoutes]);
+
+  const observationRequestFactory: WebAppRequestFactory<observationsApi.ObservationRequest> = <Params extends object = Record<string, never>>(
     req: express.Request,
     params?: Params
   ) => {

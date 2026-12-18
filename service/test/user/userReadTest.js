@@ -124,7 +124,7 @@ describe("user read tests", function () {
       .expects('findById')
       .withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(new UserModel({
         _id: id,
         username: 'test'
@@ -184,7 +184,7 @@ describe("user read tests", function () {
       .expects('findById')
       .withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)
@@ -217,7 +217,7 @@ describe("user read tests", function () {
       .expects('findById')
       .withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)
@@ -250,7 +250,7 @@ describe("user read tests", function () {
       .expects('findById')
       .withArgs(id.toString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)

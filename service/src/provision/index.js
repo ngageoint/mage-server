@@ -30,8 +30,8 @@ Provision.prototype.check = function (type, name, options) {
 
   return function (req, res, next) {
     AuthenticationConfiguration.getConfiguration(type, name).then(authConfig => {
-      const localDeviceSettings = authConfig.settings.devicesReqAdmin || {};
-      const strategy = localDeviceSettings.enabled !== false ? 'uid' : 'none';
+      const devicePolicy = authConfig.deviceEnrollmentPolicy || {};
+      const strategy = devicePolicy.deviceApprovalRequired !== false ? 'uid' : 'none';
 
       const provision = strategies[strategy];
       if (!provision) next(new Error('No registered provisioning strategy "' + strategy + '"'));

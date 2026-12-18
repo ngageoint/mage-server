@@ -62,7 +62,7 @@ describe("user delete tests", function () {
     sinon.mock(UserModel)
       .expects('findById')
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(mockUser)

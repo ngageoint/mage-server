@@ -97,7 +97,7 @@ describe("user avatar/icon content-scan tests", function () {
       .expects('findById')
       .withArgs(targetId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(target);
 
     request(app)
