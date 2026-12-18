@@ -11,7 +11,6 @@ import { RouteReuseByComponentStrategy } from './route-reuse.strategy';
 import { LocalStorageService } from './http/local-storage.service';
 import { TokenInterceptorService } from './http/token.interceptor';
 import { BannerComponent } from './banner/baner.component';
-import { IngressModule } from './ingress/ingress.module';
 
 @NgModule({ declarations: [
         AppComponent
@@ -20,8 +19,7 @@ import { IngressModule } from './ingress/ingress.module';
         CommonModule,
         BrowserModule,
         MatDialogModule,
-        BannerComponent,
-        IngressModule], providers: [
+        BannerComponent], providers: [
         provideAnimations(),
         LocalStorageService,
         TokenInterceptorService,

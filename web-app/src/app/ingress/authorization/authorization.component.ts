@@ -1,6 +1,7 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { FormControl, Validators } from '@angular/forms';
-import { UserService } from 'src/app/user/user.service';
+import { Component, input, output, inject } from '@angular/core';
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { UserService } from '../../user/user.service';
+import { MatFormFieldModule } from '@angular/material/form-field';
 
 export interface AuthorizationEvent {
   token: string
@@ -10,22 +11,23 @@ export interface AuthorizationEvent {
     selector: 'authorization',
     templateUrl: './authorization.component.html',
     styleUrls: ['./authorization.component.scss'],
-    standalone: false
+    imports: [
+      MatFormFieldModule,
+      ReactiveFormsModule
+    ]
 })
 export class AuthorizationComponent {
-  @Input() token: string
-  @Input() compact = false
-  @Output() authorized = new EventEmitter<AuthorizationEvent>()
+  readonly token = input.required<string>();
+  readonly compact = input<boolean>(false);
+  readonly authorized = output<AuthorizationEvent>();
 
-  deviceId = new FormControl('', [Validators.required])
+  readonly deviceId = new FormControl('', { nonNullable: true, validators: [Validators.required]})
 
-  constructor(
-    private userService: UserService
-  ) {}
+  private readonly userService = inject(UserService);
 
   authorize(): void {
     this.deviceId.setErrors(null)
-    this.userService.authorize(this.token, this.deviceId.value).subscribe({
+    this.userService.authorize(this.token(), this.deviceId.value).subscribe({
       next: (response) => {
          this.authorized.emit({ token: response.token })
       },

@@ -4,7 +4,7 @@ import { LandingComponent } from './landing.component';
 import { InfoComponent } from './info.component';
 import { RouterModule, Routes } from '@angular/router';
 import { ApiResolver } from '../api/api.resolver';
-import { IngressModule } from '../ingress/ingress.module';
+import { IngressComponent } from '../ingress/ingress.component';
 import { NoSessionGuard } from '../ingress/no-session-guard.service';
 
 const routes: Routes = [{
@@ -23,7 +23,7 @@ const routes: Routes = [{
   ],
   imports: [
     CommonModule,
-    IngressModule,
+    IngressComponent,
     RouterModule.forChild(routes)
   ],
   exports: [ RouterModule ]

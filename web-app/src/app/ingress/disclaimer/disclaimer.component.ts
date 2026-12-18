@@ -1,35 +1,38 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core'
+import { Component, input, output } from '@angular/core'
+import { MatButtonModule } from '@angular/material/button'
 
-export enum DiscalimerCloseReason  {
+export enum DisclaimerCloseReason  {
   ACCEPT, REJECT
 }
 
-export interface DiscalimeCloseEvent {
-  reason: DiscalimerCloseReason
+export interface DisclaimerCloseEvent {
+  reason: DisclaimerCloseReason
 }
 
 @Component({
     selector: 'disclaimer',
     templateUrl: './disclaimer.component.html',
     styleUrls: ['./disclaimer.component.scss'],
-    standalone: false
+    imports: [
+      MatButtonModule
+    ]
 })
 export class DisclaimerComponent {
-  @Input() title!: string
-  @Input() text!: string
-  @Input() compact = false
+  readonly title = input<string>();
+  readonly text = input<string>();
+  readonly compact = input<boolean>(false);
 
-  @Output() close = new EventEmitter<DiscalimeCloseEvent>()
+  readonly close = output<DisclaimerCloseEvent>();
 
   onAccept(): void {
     this.close.emit({
-      reason: DiscalimerCloseReason.ACCEPT
+      reason: DisclaimerCloseReason.ACCEPT
     })
   }
 
   onReject(): void {
     this.close.emit({
-      reason: DiscalimerCloseReason.REJECT
+      reason: DisclaimerCloseReason.REJECT
     })
   }
 

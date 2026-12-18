@@ -1,5 +1,5 @@
-<h3 mat-dialog-title>{{dialogTitle}}</h3>
+<h3 mat-dialog-title>{{dialogTitle()}}</h3>
 
 <mat-dialog-content>
-  <ingress [landing]="false" [api]="api" (complete)="onIngress()" (cancel)="onCancel()" (title)="dialogTitle = $event"></ingress>
+  <ingress [landing]="false" [api]="api()" (complete)="onIngress()" (cancel)="onCancel()" (title)="dialogTitle.set($event)"></ingress>
 </mat-dialog-content>

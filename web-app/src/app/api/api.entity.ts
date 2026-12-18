@@ -28,7 +28,7 @@ export interface Api {
   disclaimer?: Disclaimer,
   contactInfo: any,
   localAuthenticationStrategy: AuthenticationStrategy,
-  authenticationStrategies: { string: AuthenticationStrategy }
+  authenticationStrategies: { [name: string]: AuthenticationStrategy }
 }
 
 export function authenticationButtonText(title: string | undefined, buttonText?: string): string {

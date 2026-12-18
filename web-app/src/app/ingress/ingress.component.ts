@@ -1,14 +1,16 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Api, AuthenticationStrategy } from '../api/api.entity';
 import { UserService } from '../user/user.service';
-import { AuthorizationEvent } from './authorization/authorization.component';
-import { DiscalimeCloseEvent, DiscalimerCloseReason } from './disclaimer/disclaimer.component';
-import { animate, style, transition, trigger } from '@angular/animations';
 import { SignupEvent } from './authentication/@types/signup';
 import { User } from 'core-lib-src/user';
-import { InitializedEvent } from './intialize/initialize.component';
 import * as _ from 'underscore';
 import { SessionService } from 'mage-web-app/http/session.service';
+import { AuthenticationComponent } from './authentication/authentication.component';
+import { AuthorizationComponent, AuthorizationEvent } from './authorization/authorization.component';
+import { DisclaimerComponent, DisclaimerCloseEvent, DisclaimerCloseReason } from './disclaimer/disclaimer.component';
+import { SignupComponent } from './authentication/local/signup.component';
+import { AccountStatusComponent } from './account-status/account-status.component';
+import { InitializeComponent, InitializedEvent } from './intialize/initialize.component';
 
 enum IngressState {
   Initialize,
@@ -73,46 +75,43 @@ class Initialize extends Ingress {
     selector: 'ingress',
     templateUrl: './ingress.component.html',
     styleUrls: ['./ingress.component.scss'],
-    animations: [
-        trigger('disableOnEnter', [
-            transition(':enter', [])
-        ]),
-        trigger('slide', [
-            transition(':enter', [
-                style({ transform: 'translateX(100%)' }),
-                animate('250ms', style({ transform: 'translateX(0%)', opacity: 1 }))
-            ]),
-            transition(':leave', [
-                animate('250ms', style({ transform: 'translateX(-100%)', opacity: 0 }))
-            ])
-        ])
-    ],
-    standalone: false
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [
+        AuthenticationComponent,
+        AuthorizationComponent,
+        DisclaimerComponent,
+        SignupComponent,
+        AccountStatusComponent,
+        InitializeComponent
+    ]
 })
-export class IngressComponent implements OnChanges {
-  @Input() api: Api;
-  @Input() landing: boolean;
-  @Output() complete = new EventEmitter<void>();
-  @Output() cancel = new EventEmitter<void>();
-  @Output() title = new EventEmitter<string>();
+export class IngressComponent {
+  readonly api = input<Api>();
+  readonly landing = input<boolean>();
+  readonly complete = output<void>();
+  readonly cancel = output<void>();
+  readonly title = output<string>();
 
   public readonly IngressState: typeof IngressState = IngressState;
 
-  ingress: Ingress = new Signin();
+  readonly ingress = signal<Ingress>(new Signin());
+  
   strategy: any;
   thirdPartyStrategies: any;
   localAuthenticationStrategy: any;
 
-  constructor(
-    private userService: UserService,
-    private sessionService: SessionService
-  ) {}
+  private readonly userService = inject(UserService);
+  private readonly sessionService = inject(SessionService);
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes.api?.currentValue?.initial === true) {
-      this.ingress = new Initialize();
-      this.emitTitle();
-    }
+  constructor() {
+    effect(() => {
+      if (this.api()?.initial === true) {
+        untracked(() => {
+          this.ingress.set(new Initialize());
+          this.emitTitle();
+        });
+      }
+    });
   }
 
   private emitTitle(): void {
@@ -121,12 +120,12 @@ export class IngressComponent implements OnChanges {
       [IngressState.Signin]: 'Sign in to Mage',
       [IngressState.Signup]: 'Create Account',
       [IngressState.Authorization]: 'Access Code',
-      [IngressState.Disclaimer]: this.api?.disclaimer?.title || 'Terms & Conditions',
+      [IngressState.Disclaimer]: this.api()?.disclaimer?.title || 'Terms & Conditions',
       [IngressState.ActiveAccount]: 'Account Created',
       [IngressState.InactiveAccount]: 'Account Pending',
       [IngressState.DisabledAccount]: 'Account Disabled',
     };
-    this.title.emit(titles[this.ingress.state]);
+    this.title.emit(titles[this.ingress().state]);
   }
 
   localStrategyFilter(_strategy: AuthenticationStrategy, name: string) {
@@ -134,25 +133,25 @@ export class IngressComponent implements OnChanges {
   }
 
   getAuthenticationToken(): string | undefined {
-    return (this.ingress as Authenticated)?.authenticationToken;
+    return (this.ingress() as Authenticated)?.authenticationToken;
   }
 
   onSignup(): void {
-    this.ingress = new Signup();
+    this.ingress.set(new Signup());
     this.emitTitle();
   }
 
   onCreated($event: SignupEvent): void {
     if ($event.reason === 'signup') {
-      if (!$event.user.active) {
-        this.ingress = new InactiveAccount();
-      } else if (!$event.user.enabled) {
-        this.ingress = new DisabledAccount();
+      if (!$event.user?.active) {
+        this.ingress.set(new InactiveAccount());
+      } else if (!$event.user?.enabled) {
+        this.ingress.set(new DisabledAccount());
       } else {
-        this.ingress = new ActiveAccount();
+        this.ingress.set(new ActiveAccount());
       }
     } else {
-      this.ingress = new Signin();
+      this.ingress.set(new Signin());
     }
     this.emitTitle();
   }
@@ -163,7 +162,7 @@ export class IngressComponent implements OnChanges {
         this.authorized(response.token);
       },
       error: () => {
-        this.ingress = new Authenticated($event.token);
+        this.ingress.set(new Authenticated($event.token));
         this.emitTitle();
       }
     });
@@ -174,8 +173,8 @@ export class IngressComponent implements OnChanges {
   }
 
   private authorized(token: string) {
-    if (this.api.disclaimer?.show === true) {
-      this.ingress = new Authorized(token);
+    if (this.api()?.disclaimer?.show === true) {
+      this.ingress.set(new Authorized(token));
       this.emitTitle();
     } else {
       this.sessionService.setToken(token);
@@ -183,15 +182,15 @@ export class IngressComponent implements OnChanges {
     }
   }
 
-  onDisclaimer($event: DiscalimeCloseEvent) {
-    if ($event.reason === DiscalimerCloseReason.ACCEPT) {
-      const ingress = this.ingress as Authorized;
+  onDisclaimer($event: DisclaimerCloseEvent) {
+    if ($event.reason === DisclaimerCloseReason.ACCEPT) {
+      const ingress = this.ingress() as Authorized;
       this.sessionService.setToken(ingress.apiToken)
       this.complete.emit();
     } else {
       this.sessionService.clearSession();
-      if (this.landing) {
-        this.ingress = new Signin();
+      if (this.landing()) {
+        this.ingress.set(new Signin());
         this.emitTitle();
       } else {
         this.cancel.emit();
@@ -200,7 +199,7 @@ export class IngressComponent implements OnChanges {
   }
 
   onAccountStatus(): void {
-    this.ingress = new Signin();
+    this.ingress.set(new Signin());
     this.emitTitle();
   }
 

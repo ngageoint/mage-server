@@ -102,3 +102,23 @@ mat-form-field {
   text-align: center;
   gap: 4px;
 }
+
+.slide-enter {
+  overflow: hidden;
+  animation: slide-in 250ms ease-out;
+}
+
+.slide-leave {
+  overflow: hidden;
+  animation: slide-out 250ms ease-out forwards;
+}
+
+@keyframes slide-in {
+  from { max-height: 0; opacity: 0; }
+  to   { max-height: 500px; opacity: 1; }
+}
+
+@keyframes slide-out {
+  from { max-height: 500px; opacity: 1; }
+  to   { max-height: 0; opacity: 0; }
+}

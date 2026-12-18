@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { LandingComponent } from './landing.component';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { IngressModule } from '../ingress/ingress.module';
+import { IngressComponent } from '../ingress/ingress.component';
 import { InfoComponent } from './info.component';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
@@ -12,7 +12,7 @@ describe('Landing Component', () => {
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
     declarations: [LandingComponent, InfoComponent],
-    imports: [IngressModule],
+    imports: [IngressComponent],
     providers: [provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
 }).compileComponents();
   }));
