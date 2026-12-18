@@ -108,7 +108,6 @@ describe('Idp Authentication Component', () => {
 
     expect(component.authenticated.emit).not.toHaveBeenCalled();
     expect(component.created.emit).not.toHaveBeenCalled();
-    expect(component.error).toBeTruthy();
     expect(component.error()?.title).toBe('Error Signing In');
   });
 
