@@ -1,7 +1,7 @@
 import express from 'express'
 import { compatibilityMageAppErrorHandler, WebAppRequestFactory } from '../adapters.controllers.web'
 import { parseISO8601 } from '../../utilities/dates'
-import { AddObservationFavorite, AllocateObservationId, ExoAttachment, ExoIncomingAttachmentContent, ExoObservation, ExoObservationMapView, ObservationFavoriteRequest, ObservationRequest, ObservationSearch, ReadAttachmentContent, RemoveObservationFavorite, ReadAttachmentContentRequest, ReadObservation, ReadObservations, SaveObservation, SaveObservationRequest, StoreAttachmentContent, StoreAttachmentContentRequest, parseConditionFilter } from '../../app.api/observations/app.api.observations'
+import { AddObservationFavorite, AllocateObservationId, ExoAttachment, ExoIncomingAttachmentContent, ExoObservation, ExoObservationMapView, FlagObservationImportant, FlagObservationImportantRequest, ObservationFavoriteRequest, ObservationRequest, ObservationSearch, ReadAttachmentContent, RemoveObservationFavorite, ReadAttachmentContentRequest, ReadObservation, ReadObservations, SaveObservation, SaveObservationRequest, StoreAttachmentContent, StoreAttachmentContentRequest, UnflagObservationImportant, UnflagObservationImportantRequest, parseConditionFilter } from '../../app.api/observations/app.api.observations'
 import {
   AttachmentStore,
   FindObservationsSort,
@@ -31,6 +31,8 @@ export interface ObservationAppLayer {
   readAttachmentContent: ReadAttachmentContent
   addObservationFavorite: AddObservationFavorite
   removeObservationFavorite: RemoveObservationFavorite
+  flagObservationImportant: FlagObservationImportant
+  unflagObservationImportant: UnflagObservationImportant
 }
 
 export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: AttachmentStore, createAppRequest: WebAppRequestFactory<ObservationRequest>): express.Router {
@@ -205,6 +207,28 @@ export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: Att
     .delete(async (req, res, next) => {
       const appReq: ObservationFavoriteRequest = createAppRequest(req, { observationId: req.params.observationId })
       const appRes = await app.removeObservationFavorite(appReq)
+      if (appRes.success) {
+        return res.json(jsonForObservation(appRes.success, qualifiedBaseUrl(req)))
+      }
+      next(appRes.error)
+    })
+
+  routes.route('/:observationId/important')
+    .put(async (req, res, next) => {
+      const description = req.body?.description
+      if (description !== undefined && description !== null && typeof description !== 'string') {
+        return next(invalidInput('description must be a string', [ 'description' ]))
+      }
+      const appReq: FlagObservationImportantRequest = createAppRequest(req, { observationId: req.params.observationId, description: description ?? undefined })
+      const appRes = await app.flagObservationImportant(appReq)
+      if (appRes.success) {
+        return res.json(jsonForObservation(appRes.success, qualifiedBaseUrl(req)))
+      }
+      next(appRes.error)
+    })
+    .delete(async (req, res, next) => {
+      const appReq: UnflagObservationImportantRequest = createAppRequest(req, { observationId: req.params.observationId })
+      const appRes = await app.unflagObservationImportant(appReq)
       if (appRes.success) {
         return res.json(jsonForObservation(appRes.success, qualifiedBaseUrl(req)))
       }

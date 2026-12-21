@@ -1799,7 +1799,7 @@ paths:
         Mark the specified observation as important.  This operation allows
         administrators and event managers to flag important observations for
         all users with access to the event.  The requesting user must have
-        `UPDATE_EVENT` permission and an ACL entry on the event with `update`
+        `UPDATE_EVENT` permission, or an ACL entry on the event with `update`
         permission.
       requestBody:
         content:
@@ -1819,7 +1819,7 @@ paths:
       operationId: removeObservationImportant
       description: >
         Remove the important flag from the specified observation.  The
-        requesting user must have `UPDATE_EVENT` permission and an ACL entry on
+        requesting user must have `UPDATE_EVENT` permission, or an ACL entry on
         the event with `update` permission.
       responses:
         200:

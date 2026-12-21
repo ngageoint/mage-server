@@ -22,11 +22,13 @@ import * as api from '../../../lib/app.api/observations/app.api.observations'
 import {
   AddObservationFavorite,
   AllocateObservationId,
+  FlagObservationImportant,
   ReadAttachmentContent,
   RemoveObservationFavorite,
   ReadObservation,
   registerDeleteRemovedAttachmentsHandler,
   SaveObservation,
+  UnflagObservationImportant,
   StoreAttachmentContent
 } from '../../../lib/app.impl/observations/app.impl.observations'
 import { copyMageEventAttrs, MageEvent } from '../../../lib/entities/events/entities.events'
@@ -903,6 +905,127 @@ describe('observations use case interactions', function() {
 
       expect(res.success).to.be.null
       expect(res.error?.code).to.equal(ErrInfrastructure)
+    })
+  })
+
+  describe('important flags', function() {
+
+    let flagImportant: api.FlagObservationImportant
+    let unflagImportant: api.UnflagObservationImportant
+
+    beforeEach(function() {
+      flagImportant = FlagObservationImportant(permissions, obsRepoFactory, userRepo)
+      unflagImportant = UnflagObservationImportant(permissions, obsRepoFactory, userRepo)
+    })
+
+    it('fails without flag important permission', async function() {
+
+      permissions.ensureFlagImportantPermission(Arg.all()).resolves(permissionDenied('flag important', 'test1'))
+      const flagged = await flagImportant({ context, observationId: uniqid(), description: 'denied' })
+      const unflagged = await unflagImportant({ context, observationId: uniqid() })
+
+      expect(flagged.success).to.be.null
+      expect(flagged.error?.code).to.equal(ErrPermissionDenied)
+      expect(unflagged.success).to.be.null
+      expect(unflagged.error?.code).to.equal(ErrPermissionDenied)
+      obsRepo.didNotReceive().flagImportant(Arg.all())
+      obsRepo.didNotReceive().unflagImportant(Arg.all())
+      permissions.didNotReceive().ensureReadObservationPermission(Arg.all())
+      permissions.didNotReceive().ensureUpdateObservationPermission(Arg.all())
+    })
+
+    it('flags the observation important on behalf of the requesting user', async function() {
+
+      const flagger: User = {
+        id: context.userId,
+        active: true,
+        enabled: true,
+        authenticationId: 'auth1',
+        createdAt: new Date(),
+        displayName: 'Flagger',
+        lastUpdated: new Date(),
+        phones: [],
+        roleId: uniqid(),
+        username: 'flagger',
+      }
+      const observation: ObservationAttrs = {
+        ...minimalObservationAttrs(),
+        eventId: mageEvent.id,
+        important: { userId: flagger.id, timestamp: new Date(), description: 'look at this' }
+      }
+      permissions.ensureFlagImportantPermission(Arg.all()).resolves(null)
+      obsRepo.flagImportant(Arg.all()).resolves(observation)
+      userRepo.findAllByIds([ flagger.id ]).resolves({ [flagger.id]: flagger })
+      const before = Date.now()
+      const res = await flagImportant({ context, observationId: observation.id, description: 'look at this' })
+      const after = Date.now()
+
+      expect(res.error).to.be.null
+      expect(res.success).to.deep.equal(api.exoObservationFor(observation, undefined, flagger))
+      expect(res.success?.important?.user).to.deep.equal({ id: flagger.id, displayName: 'Flagger' })
+      obsRepo.received(1).flagImportant(observation.id, Arg.is(flag =>
+        flag.userId === context.userId
+        && flag.description === 'look at this'
+        && !!flag.timestamp && flag.timestamp.getTime() >= before && flag.timestamp.getTime() <= after
+      ))
+      obsRepo.didNotReceive().unflagImportant(Arg.all())
+      obsRepo.didNotReceive().save(Arg.all())
+    })
+
+    it('flags the observation important without a description', async function() {
+
+      const observation: ObservationAttrs = { ...minimalObservationAttrs(), eventId: mageEvent.id, important: { userId: context.userId, timestamp: new Date() } }
+      permissions.ensureFlagImportantPermission(Arg.all()).resolves(null)
+      obsRepo.flagImportant(Arg.all()).resolves(observation)
+      userRepo.findAllByIds(Arg.all()).resolves({})
+      const res = await flagImportant({ context, observationId: observation.id })
+
+      expect(res.error).to.be.null
+      obsRepo.received(1).flagImportant(observation.id, Arg.is(flag => flag.userId === context.userId && flag.description === undefined))
+    })
+
+    it('removes the important flag', async function() {
+
+      const observation: ObservationAttrs = { ...minimalObservationAttrs(), eventId: mageEvent.id }
+      permissions.ensureFlagImportantPermission(Arg.all()).resolves(null)
+      obsRepo.unflagImportant(observation.id).resolves(observation)
+      const res = await unflagImportant({ context, observationId: observation.id })
+
+      expect(res.error).to.be.null
+      expect(res.success).to.deep.equal(api.exoObservationFor(observation))
+      expect(res.success?.important).to.be.undefined
+      obsRepo.received(1).unflagImportant(observation.id)
+      obsRepo.didNotReceive().flagImportant(Arg.all())
+      obsRepo.didNotReceive().save(Arg.all())
+    })
+
+    it('returns entity not found when the observation does not exist', async function() {
+
+      const observationId = uniqid()
+      permissions.ensureFlagImportantPermission(Arg.all()).resolves(null)
+      obsRepo.flagImportant(Arg.all()).resolves(null)
+      obsRepo.unflagImportant(Arg.all()).resolves(null)
+      const flagged = await flagImportant({ context, observationId })
+      const unflagged = await unflagImportant({ context, observationId })
+
+      expect(flagged.success).to.be.null
+      expect(flagged.error?.code).to.equal(ErrEntityNotFound)
+      expect(unflagged.success).to.be.null
+      expect(unflagged.error?.code).to.equal(ErrEntityNotFound)
+    })
+
+    it('returns an infrastructure error if the repository throws', async function() {
+
+      permissions.ensureFlagImportantPermission(Arg.all()).resolves(null)
+      obsRepo.flagImportant(Arg.all()).rejects(new Error('database error'))
+      obsRepo.unflagImportant(Arg.all()).rejects(new Error('database error'))
+      const flagged = await flagImportant({ context, observationId: uniqid() })
+      const unflagged = await unflagImportant({ context, observationId: uniqid() })
+
+      expect(flagged.success).to.be.null
+      expect(flagged.error?.code).to.equal(ErrInfrastructure)
+      expect(unflagged.success).to.be.null
+      expect(unflagged.error?.code).to.equal(ErrInfrastructure)
     })
   })
 

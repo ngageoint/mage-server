@@ -34,23 +34,6 @@ module.exports = function (app, security) {
     res.sendStatus(403);
   }
 
-  function authorizeEventAccess(collectionPermission, aclPermission) {
-    return async function (req, res, next) {
-      if (userRoleHasPermission(req.user, collectionPermission)) {
-        return next();
-      }
-      const hasPermission = await eventPermissions.userHasEventPermission(
-        req.event,
-        req.user.id,
-        aclPermission
-      );
-      if (hasPermission) {
-        return next();
-      }
-      res.sendStatus(403);
-    };
-  }
-
   async function authorizeDeleteAccess(req, res, next) {
     if (userRoleHasPermission(req.user, "UPDATE_EVENT")) {
       return next();
@@ -168,61 +151,6 @@ module.exports = function (app, security) {
           }
 
           archive.finalize();
-        }
-      );
-    }
-  );
-
-  app.put(
-    "/api/events/:eventId/observations/:observationId/important",
-    security.authentication.bearerAuthentication,
-    authorizeEventAccess("UPDATE_EVENT", "update"),
-    function (req, res, next) {
-      const important = {
-        userId: req.user._id,
-        timestamp: new Date(),
-        description: req.body.description,
-      };
-
-      new api.Observation(req.event).addImportant(
-        req.observation._id,
-        important,
-        function (err, updatedObservation) {
-          if (err) return next(err);
-          if (!updatedObservation)
-            return res
-              .status(404)
-              .send("Observation with id " + req.params.id + " does not exist");
-
-          const response = observationXform.transform(
-            updatedObservation,
-            transformOptions(req)
-          );
-          res.json(response);
-        }
-      );
-    }
-  );
-
-  app.delete(
-    "/api/events/:eventId/observations/:observationId/important",
-    security.authentication.bearerAuthentication,
-    authorizeEventAccess("UPDATE_EVENT", "update"),
-    function (req, res, next) {
-      new api.Observation(req.event).removeImportant(
-        req.observation._id,
-        function (err, updatedObservation) {
-          if (err) return next(err);
-          if (!updatedObservation)
-            return res
-              .status(404)
-              .send("Observation with id " + req.params.id + " does not exist");
-
-          const response = observationXform.transform(
-            updatedObservation,
-            transformOptions(req)
-          );
-          res.json(response);
         }
       );
     }

@@ -893,7 +893,7 @@ export interface EventScopedObservationRepository {
    * persistence function exists alongside the {@link save} method to prevent
    * concurrent updates from colliding and overwriting each other.  That
    * situation is common when storing attachment content because a single
-   * client will intiate several parallel content uploads for multiple
+   * client will initiate several parallel content uploads for multiple
    * attachments.  Each separate content upload could fetch the same version of
    * the observation from the database, store the content, then update that
    * version of the observation record.  If using the whole observation `save()`
@@ -914,7 +914,7 @@ export interface EventScopedObservationRepository {
    */
   patchAttachment(observation: Observation, attachmentId: AttachmentId, contentInfo: AttachmentPatchAttrs): Promise<Observation | AttachmentNotFoundError | null>
   /**
-   * Atomically add the given user ID to the observation's `favoriteUserIds`,
+   * Add the given user ID to the observation's `favoriteUserIds`,
    * if not already present.  Like {@link patchAttachment}, this exists
    * alongside {@link save} so concurrent favorite changes from different
    * users do not overwrite each other.  Return the updated observation
@@ -922,11 +922,24 @@ export interface EventScopedObservationRepository {
    */
   addFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null>
   /**
-   * Atomically remove the given user ID from the observation's
-   * `favoriteUserIds`.  Return the updated observation attributes, or null if
-   * the observation does not exist.
+   * Remove the given user ID from the observation's `favoriteUserIds`.
+   * Return the updated observation attributes, or null if the
+   * observation does not exist.
    */
   removeFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null>
+  /**
+   * Set the observation's important flag, replacing any existing important
+   * flag.  Like {@link patchAttachment}, this exists alongside {@link save}
+   * so flagging an observation important does not overwrite concurrent
+   * changes to the observation's content.  Return the updated observation
+   * attributes, or null if the observation does not exist.
+   */
+  flagImportant(observationId: ObservationId, importantFlag: ObservationImportantFlag): Promise<ObservationAttrs | null>
+  /**
+   * Atomically remove the observation's important flag.  Return the updated
+   * observation attributes, or null if the observation does not exist.
+   */
+  unflagImportant(observationId: ObservationId): Promise<ObservationAttrs | null>
   /**
    * Because attachments reference a form entry by its ID, an API to generate
    * form entry IDs is necessary.

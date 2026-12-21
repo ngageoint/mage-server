@@ -474,30 +474,6 @@ exports.addState = function (event, id, state, callback) {
   );
 };
 
-exports.addImportant = function (event, observationId, important, callback) {
-  const update = { important };
-
-  observationModel(event)
-    .findByIdAndUpdate(observationId, update, { new: true })
-    .populate({ path: 'userId', select: 'displayName' })
-    .populate({ path: 'important.userId', select: 'displayName' })
-    .exec().then(r => callback(null, r), e => callback(e));
-}
-
-exports.removeImportant = function (event, id, callback) {
-  const update = {
-    '$unset': {
-      important: 1
-    }
-  };
-
-  observationModel(event)
-    .findByIdAndUpdate(id, update, { new: true })
-    .populate({ path: 'userId', select: 'displayName' })
-    .populate({ path: 'important.userId', select: 'displayName' })
-    .exec().then(r => callback(null, r), e => callback(e));
-};
-
 exports.getAttachment = function (event, observationId, attachmentId, callback) {
   const condition = {
     _id: observationId,
