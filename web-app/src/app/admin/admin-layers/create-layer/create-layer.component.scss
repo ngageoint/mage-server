@@ -44,3 +44,10 @@ mat-form-field {
 mat-dialog-actions {
   justify-content: flex-end;
 }
+
+.inline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}

@@ -24,6 +24,8 @@ import { AdminFeedEditComponent } from './admin-feeds/admin-feed/admin-feed-edit
 import { AdminFeedsComponent } from './admin-feeds/admin-feeds.component';
 import { AdminServiceComponent } from './admin-feeds/admin-service/admin-service.component';
 import { LayerDetailsComponent } from './admin-layers/layer-details/layer-details.component';
+import { EventWorkspaceComponent } from './admin-event/event-workspace/event-workspace.component';
+import { LayerWorkspaceComponent } from './admin-layers/layer-workspace/layer-workspace.component';
 import { AdminGuard } from './services/admin-guard.service';
 import { PluginsComponent } from './admin-plugins/plugins.component';
 import { PluginHostComponent } from './admin-plugins/host/plugins-host.component';
@@ -44,15 +46,19 @@ const routes: Routes = [
       { path: 'teams', component: TeamDashboardComponent },
       { path: 'teams/:teamId', component: TeamDetailsComponent },
 
-      { path: 'events', component: EventDashboardComponent },
-      { path: 'events/:eventId', component: EventDetailsComponent },
+      { path: 'events', component: EventWorkspaceComponent,
+        canDeactivate: [(workspace: EventWorkspaceComponent) => workspace.canDeactivate()] },
+      { path: 'events/:eventId', component: EventWorkspaceComponent,
+        canDeactivate: [(workspace: EventWorkspaceComponent) => workspace.canDeactivate()] },
       { path: 'events/:eventId/forms/new', component: FormDetailsComponent },
       { path: 'events/:eventId/forms/:formId', component: FormDetailsComponent },
 
       { path: 'devices', component: DeviceDashboardComponent },
       { path: 'devices/:deviceId', component: DeviceDetailsComponent },
 
-      { path: 'layers', component: LayerDashboardComponent },
+      { path: 'layers', component: LayerWorkspaceComponent,
+        canDeactivate: [(workspace: LayerWorkspaceComponent) => workspace.canDeactivate()] },
+      { path: 'layers/new', redirectTo: 'layers', pathMatch: 'full' },
       { path: 'layers/:layerId', component: LayerDetailsComponent },
 
       { path: 'feeds', component: AdminFeedsComponent },

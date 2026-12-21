@@ -25,6 +25,7 @@ import { AdminEventFormModule } from './admin-event-form/admin-event-form.module
 
 import { EventDetailsComponent } from './event-details/event-details.component';
 import { EventDashboardComponent } from './dashboard/event-dashboard.component';
+import { EventWorkspaceComponent } from './event-workspace/event-workspace.component';
 import { MatOptionModule as MatOptionModule } from '@angular/material/core';
 import { EventService } from '../../event/event.service';
 
@@ -33,6 +34,7 @@ import { EventService } from '../../event/event.service';
         CommonModule,
         EventDashboardComponent,
         EventDetailsComponent,
+        EventWorkspaceComponent,
         FormsModule,
         ReactiveFormsModule,
         RouterModule,
@@ -58,7 +60,8 @@ import { EventService } from '../../event/event.service';
     ],
     exports: [
         EventDashboardComponent,
-        EventDetailsComponent
+        EventDetailsComponent,
+        EventWorkspaceComponent
     ],
     providers: [
         EventService
