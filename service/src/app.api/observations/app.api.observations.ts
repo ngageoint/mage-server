@@ -71,6 +71,24 @@ export interface SaveObservationRequest extends ObservationRequest {
   observation: ExoObservationMod
 }
 
+export interface ObservationFavoriteRequest extends ObservationRequest {
+  observationId: ObservationId
+}
+
+/**
+ * Mark the observation as a favorite of the requesting user.
+ */
+export interface AddObservationFavorite {
+  (req: ObservationFavoriteRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
+/**
+ * Remove the observation from the requesting user's favorites.
+ */
+export interface RemoveObservationFavorite {
+  (req: ObservationFavoriteRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
 export interface StoreAttachmentContent {
   (req: StoreAttachmentContentRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InvalidInputError | InfrastructureError>>
 }
@@ -252,6 +270,11 @@ export interface ObservationPermissionService {
    */
   ensureUpdateObservationPermission(context: ObservationRequestContext): Promise<null | PermissionDeniedError>
   ensureStoreAttachmentContentPermission(context: ObservationRequestContext, observation: Observation, attachmentId: AttachmentId): Promise<null | PermissionDeniedError>
+  /**
+   * Read permission applies when reading observations, as well as when
+   * adding or removing an observation from the requesting user's favorites,
+   * because favorites do not modify the observation's content.
+   */
   ensureReadObservationPermission(context: ObservationRequestContext): Promise<null | PermissionDeniedError>
 }
 

@@ -1,7 +1,7 @@
 import express from 'express'
 import { compatibilityMageAppErrorHandler, WebAppRequestFactory } from '../adapters.controllers.web'
 import { parseISO8601 } from '../../utilities/dates'
-import { AllocateObservationId, ExoAttachment, ExoIncomingAttachmentContent, ExoObservation, ExoObservationMapView, ObservationRequest, ObservationSearch, ReadAttachmentContent, ReadAttachmentContentRequest, ReadObservation, ReadObservations, SaveObservation, SaveObservationRequest, StoreAttachmentContent, StoreAttachmentContentRequest, parseConditionFilter } from '../../app.api/observations/app.api.observations'
+import { AddObservationFavorite, AllocateObservationId, ExoAttachment, ExoIncomingAttachmentContent, ExoObservation, ExoObservationMapView, ObservationFavoriteRequest, ObservationRequest, ObservationSearch, ReadAttachmentContent, RemoveObservationFavorite, ReadAttachmentContentRequest, ReadObservation, ReadObservations, SaveObservation, SaveObservationRequest, StoreAttachmentContent, StoreAttachmentContentRequest, parseConditionFilter } from '../../app.api/observations/app.api.observations'
 import {
   AttachmentStore,
   FindObservationsSort,
@@ -29,6 +29,8 @@ export interface ObservationAppLayer {
   saveObservation: SaveObservation
   storeAttachmentContent: StoreAttachmentContent
   readAttachmentContent: ReadAttachmentContent
+  addObservationFavorite: AddObservationFavorite
+  removeObservationFavorite: RemoveObservationFavorite
 }
 
 export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: AttachmentStore, createAppRequest: WebAppRequestFactory<ObservationRequest>): express.Router {
@@ -189,6 +191,24 @@ export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: Att
     .delete(async (req, res, next) => {
       // TODO: this should go away when ios app is fixed to stop sending delete requests
       res.sendStatus(204)
+    })
+
+  routes.route('/:observationId/favorite')
+    .put(async (req, res, next) => {
+      const appReq: ObservationFavoriteRequest = createAppRequest(req, { observationId: req.params.observationId })
+      const appRes = await app.addObservationFavorite(appReq)
+      if (appRes.success) {
+        return res.json(jsonForObservation(appRes.success, qualifiedBaseUrl(req)))
+      }
+      next(appRes.error)
+    })
+    .delete(async (req, res, next) => {
+      const appReq: ObservationFavoriteRequest = createAppRequest(req, { observationId: req.params.observationId })
+      const appRes = await app.removeObservationFavorite(appReq)
+      if (appRes.success) {
+        return res.json(jsonForObservation(appRes.success, qualifiedBaseUrl(req)))
+      }
+      next(appRes.error)
     })
 
   routes.route('/:observationId')

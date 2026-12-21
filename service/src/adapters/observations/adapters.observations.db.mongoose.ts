@@ -7,6 +7,7 @@ import { MageEventModelInstance } from '../../models/event'
 import { pageOf, PageOf, PagingParameters } from '../../entities/entities.global'
 import { MongooseMageEventRepository } from '../events/adapters.events.db.mongoose'
 import { EventEmitter } from 'events'
+import { UserId } from '../../entities/users/entities.users'
 import { asyncIterable } from '../adapters.db.mongoose'
 
 export type ObservationIdDocument = mongoose.Document
@@ -159,6 +160,22 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
       return Observation.evaluate(this.entityForDocument(doc), observation.mageEvent)
     }
     return null
+  }
+
+  async addFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null> {
+    return await this.updateFavoriteUserIds(observationId, { $addToSet: { favoriteUserIds: new mongoose.Types.ObjectId(userId) } })
+  }
+
+  async removeFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null> {
+    return await this.updateFavoriteUserIds(observationId, { $pull: { favoriteUserIds: new mongoose.Types.ObjectId(userId) } })
+  }
+
+  private async updateFavoriteUserIds(observationId: ObservationId, update: mongoose.UpdateQuery<legacy.ObservationDocument>): Promise<ObservationAttrs | null> {
+    if (!mongoose.Types.ObjectId.isValid(observationId)) {
+      return null
+    }
+    const doc = await this.model.findByIdAndUpdate(observationId, update, { new: true })
+    return doc ? this.entityForDocument(doc) : null
   }
 
   async nextFormEntryIds(count: number = 1): Promise<FormEntryId[]> {

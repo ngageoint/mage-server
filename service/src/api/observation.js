@@ -308,14 +308,6 @@ Observation.prototype.update = function (observationId, observation, callback) {
   );
 };
 
-Observation.prototype.addFavorite = function (observationId, user, callback) {
-  ObservationModel.addFavorite(this._event, observationId, user, callback);
-};
-
-Observation.prototype.removeFavorite = function (observation, user, callback) {
-  ObservationModel.removeFavorite(this._event, observation, user, callback);
-};
-
 Observation.prototype.addImportant = function (
   observationId,
   important,
