@@ -518,6 +518,28 @@ function parseObservationParams(query: any, body: any): ObservationSearch | Inva
     }
   }
 
+  if (params.forms) {
+    const rawForms = typeof params.forms === 'string'
+      ? params.forms.split(',')
+      : Array.isArray(params.forms)
+        ? params.forms
+        : null
+    if (!rawForms) {
+      return invalidInput('forms must be CSV string or array of form ids', [ 'forms' ])
+    }
+    const formIds: number[] = []
+    for (const raw of rawForms) {
+      const trimmed = typeof raw === 'string' ? raw.trim() : String(raw)
+      if (!/^\d+$/.test(trimmed)) {
+        return invalidInput('forms must contain valid numeric form ids', [ 'forms' ])
+      }
+      formIds.push(Number(trimmed))
+    }
+    if (formIds.length > 0) {
+      find.formIsAnyOf = formIds
+    }
+  }
+
   const filter = parseFilterParam(query.keyword, body)
   if (filter) {
     find.filter = filter

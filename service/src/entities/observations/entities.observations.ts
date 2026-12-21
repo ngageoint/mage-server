@@ -793,6 +793,7 @@ export type FindObservationsWhere = {
   isFavoriteOfUser?: UserId
   hasAttachments?: boolean
   userIsAnyOf?: UserId[]
+  formIsAnyOf?: FormId[]
   fieldFilter?: ObservationFieldFilter
 }
 

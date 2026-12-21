@@ -38,6 +38,7 @@ export type Interval = {
 export type EventObservationFilter = {
   timeInterval: Interval
   memberFilter?: MemberFilterSelection | null
+  formIds?: number[]
   hasAttachments?: boolean
   isUserFavorite?: boolean
   isFlaggedImportant?: boolean

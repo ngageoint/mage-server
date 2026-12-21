@@ -46,7 +46,8 @@ export function ReadObservations(
         isFlaggedImportant: search.isFlaggedImportant,
         isFavoriteOfUser: search.isFavoriteOfUser,
         hasAttachments: search.hasAttachments,
-        userIsAnyOf
+        userIsAnyOf,
+        formIsAnyOf: search.formIsAnyOf
       }
       const findSpec: FindObservationsSpec = {
         where,

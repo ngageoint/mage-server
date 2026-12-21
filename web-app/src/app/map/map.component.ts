@@ -28,6 +28,7 @@ import * as _ from 'lodash'
 import moment from 'moment';
 import { Subscription, interval } from 'rxjs'
 import { ContactDialogComponent } from '../contact/contact-dialog.component'
+import { UnifiedFilterDialogComponent } from '../filter/unified-filter-dialog.component'
 import { SessionService } from 'mage-web-app/http/session.service'
 
 Icon.Default.imagePath = '/'
@@ -328,6 +329,14 @@ export class MapComponent implements OnDestroy, AfterViewInit {
       this.map.removeLayer(this.searchMarker)
     }
     this.clearSearchHighlight()
+  }
+
+  openUnifiedFilterDialog() {
+    this.dialog.open(UnifiedFilterDialogComponent, {
+      autoFocus: false,
+      restoreFocus: false,
+      width: '675px'
+    })
   }
 
   onAddObservation() {
