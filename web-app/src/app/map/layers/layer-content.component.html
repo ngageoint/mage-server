@@ -13,6 +13,14 @@
   </div>
 }
 
+@if (isLocalOnly()) {
+  <div class="zoom">
+    <button matButton color="warn" (click)="remove()">
+      <mat-icon>delete_outline</mat-icon>Remove local layer
+    </button>
+  </div>
+}
+
 @if (canOverrideStyle()) {
   <mat-slide-toggle class="style-override" [checked]="override()" (change)="overrideChanged($event.checked)">
     Override Style
