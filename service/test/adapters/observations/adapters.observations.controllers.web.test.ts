@@ -580,6 +580,78 @@ describe('observations web controller', function () {
     })
   })
 
+  describe('PUT and DELETE /observations/{observationId}/favorite', function () {
+
+    let observation: ExoObservation
+
+    beforeEach(function () {
+      observation = {
+        id: uniqid(),
+        eventId: mageEvent.id,
+        createdAt: new Date(),
+        lastModified: new Date(),
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [ 1, 2 ] },
+        properties: { timestamp: new Date(), forms: [] },
+        favoriteUserIds: [ context.userId ],
+        attachments: [],
+      }
+    })
+
+    it('adds the favorite and returns the observation json', async function () {
+
+      app.addObservationFavorite(Arg.any()).resolves(AppResponse.success(observation))
+      const res = await client.put(`${basePath}/events/${mageEvent.id}/observations/${observation.id}/favorite`)
+        .set('accept', 'application/json')
+
+      expect(res.status).to.equal(200)
+      expect(res.type).to.match(jsonMediaType)
+      expect(res.body).to.deep.equal(JSON.parse(JSON.stringify(
+        jsonForObservation(observation, `${baseUrl}/events/${mageEvent.id}/observations`)
+      )))
+      app.received(1).addObservationFavorite(Arg.is(req => req.observationId === observation.id && req.context === context))
+      app.didNotReceive().removeObservationFavorite(Arg.any())
+    })
+
+    it('removes the favorite and returns the observation json', async function () {
+
+      observation.favoriteUserIds = []
+      app.removeObservationFavorite(Arg.any()).resolves(AppResponse.success(observation))
+      const res = await client.delete(`${basePath}/events/${mageEvent.id}/observations/${observation.id}/favorite`)
+        .set('accept', 'application/json')
+
+      expect(res.status).to.equal(200)
+      expect(res.type).to.match(jsonMediaType)
+      expect(res.body).to.deep.equal(JSON.parse(JSON.stringify(
+        jsonForObservation(observation, `${baseUrl}/events/${mageEvent.id}/observations`)
+      )))
+      app.received(1).removeObservationFavorite(Arg.is(req => req.observationId === observation.id && req.context === context))
+      app.didNotReceive().addObservationFavorite(Arg.any())
+    })
+
+    it('returns 403 without permission', async function () {
+
+      app.addObservationFavorite(Arg.any()).resolves(AppResponse.error(permissionDenied('read observation', testUser)))
+      app.removeObservationFavorite(Arg.any()).resolves(AppResponse.error(permissionDenied('read observation', testUser)))
+      const put = await client.put(`${basePath}/events/${mageEvent.id}/observations/${observation.id}/favorite`)
+      const del = await client.delete(`${basePath}/events/${mageEvent.id}/observations/${observation.id}/favorite`)
+
+      expect(put.status).to.equal(403)
+      expect(del.status).to.equal(403)
+    })
+
+    it('returns 404 when the observation does not exist', async function () {
+
+      app.addObservationFavorite(Arg.any()).resolves(AppResponse.error(entityNotFound(observation.id, 'Observation')))
+      app.removeObservationFavorite(Arg.any()).resolves(AppResponse.error(entityNotFound(observation.id, 'Observation')))
+      const put = await client.put(`${basePath}/events/${mageEvent.id}/observations/${observation.id}/favorite`)
+      const del = await client.delete(`${basePath}/events/${mageEvent.id}/observations/${observation.id}/favorite`)
+
+      expect(put.status).to.equal(404)
+      expect(del.status).to.equal(404)
+    })
+  })
+
   describe('POST /id', function () {
 
     it('allocates an observation id', async function () {

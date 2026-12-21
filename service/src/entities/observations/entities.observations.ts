@@ -914,6 +914,20 @@ export interface EventScopedObservationRepository {
    */
   patchAttachment(observation: Observation, attachmentId: AttachmentId, contentInfo: AttachmentPatchAttrs): Promise<Observation | AttachmentNotFoundError | null>
   /**
+   * Atomically add the given user ID to the observation's `favoriteUserIds`,
+   * if not already present.  Like {@link patchAttachment}, this exists
+   * alongside {@link save} so concurrent favorite changes from different
+   * users do not overwrite each other.  Return the updated observation
+   * attributes, or null if the observation does not exist.
+   */
+  addFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null>
+  /**
+   * Atomically remove the given user ID from the observation's
+   * `favoriteUserIds`.  Return the updated observation attributes, or null if
+   * the observation does not exist.
+   */
+  removeFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null>
+  /**
    * Because attachments reference a form entry by its ID, an API to generate
    * form entry IDs is necessary.
    */

@@ -474,6 +474,8 @@ type AppLayer = {
     saveObservation: observationsApi.SaveObservation
     storeAttachmentContent: observationsApi.StoreAttachmentContent
     readAttachmentContent: observationsApi.ReadAttachmentContent
+    addObservationFavorite: observationsApi.AddObservationFavorite
+    removeObservationFavorite: observationsApi.RemoveObservationFavorite
   }
   feeds: {
     jsonSchemaService: JsonSchemaService
@@ -1121,6 +1123,16 @@ async function initObservationsAppLayer(
       obsPermissionsService,
       repos.observations.obsRepoFactory,
       repos.observations.attachmentStore
+    ),
+    addObservationFavorite: observationsImpl.AddObservationFavorite(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory,
+      repos.users.userRepo
+    ),
+    removeObservationFavorite: observationsImpl.RemoveObservationFavorite(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory,
+      repos.users.userRepo
     )
   };
 }

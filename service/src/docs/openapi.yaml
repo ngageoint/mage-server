@@ -1763,9 +1763,9 @@ paths:
       description: >
         Mark the specified observation as a favorite of the requesting user by
         adding the user's ID to the `favoriteUserIds` array on the observation.
-        The requesting user must have `UPDATE_OBSERVATION_ALL` permission, or
-        have `UPDATE_OBSERVATION_EVENT` permission and an ACL entry on the
-        event with `read` permission.
+        The requesting user must have `READ_OBSERVATION_ALL` permission, or
+        have `READ_OBSERVATION_EVENT` permission and an ACL entry on the event
+        with `read` permission.
       responses:
         200:
           description: Success - return the updated observation.
@@ -1779,7 +1779,7 @@ paths:
       description: >
         Remove the requesting user's ID from the `favoriteUserIds` of the
         specified observation.  The requesting user must have
-        `UPDATE_OBSERVATION_ALL` permission, or have `UPDATE_OBSERVATION_EVENT`
+        `READ_OBSERVATION_ALL` permission, or have `READ_OBSERVATION_EVENT`
         permission and an ACL entry on the event with `read` permission.
       responses:
         200:

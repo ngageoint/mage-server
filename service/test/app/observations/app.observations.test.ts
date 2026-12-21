@@ -20,8 +20,10 @@ import {
 } from '../../../lib/app.api/app.api.errors'
 import * as api from '../../../lib/app.api/observations/app.api.observations'
 import {
+  AddObservationFavorite,
   AllocateObservationId,
   ReadAttachmentContent,
+  RemoveObservationFavorite,
   ReadObservation,
   registerDeleteRemovedAttachmentsHandler,
   SaveObservation,
@@ -804,6 +806,100 @@ describe('observations use case interactions', function() {
       permissions.ensureReadObservationPermission(Arg.all()).resolves(null)
       obsRepo.findById(Arg.any()).rejects(new Error('database error'))
       const res = await readObservation({ context, observationId: uniqid() })
+
+      expect(res.success).to.be.null
+      expect(res.error?.code).to.equal(ErrInfrastructure)
+    })
+  })
+
+  describe('favorites', function() {
+
+    let addFavorite: api.AddObservationFavorite
+    let removeFavorite: api.RemoveObservationFavorite
+
+    beforeEach(function() {
+      addFavorite = AddObservationFavorite(permissions, obsRepoFactory, userRepo)
+      removeFavorite = RemoveObservationFavorite(permissions, obsRepoFactory, userRepo)
+    })
+
+    it('fails without read permission', async function() {
+
+      permissions.ensureReadObservationPermission(Arg.all()).resolves(permissionDenied('read observation', 'test1'))
+      const added = await addFavorite({ context, observationId: uniqid() })
+      const removed = await removeFavorite({ context, observationId: uniqid() })
+
+      expect(added.success).to.be.null
+      expect(added.error?.code).to.equal(ErrPermissionDenied)
+      expect(removed.success).to.be.null
+      expect(removed.error?.code).to.equal(ErrPermissionDenied)
+      obsRepo.didNotReceive().addFavoriteUser(Arg.all())
+      obsRepo.didNotReceive().removeFavoriteUser(Arg.all())
+      permissions.didNotReceive().ensureCreateObservationPermission(Arg.all())
+      permissions.didNotReceive().ensureUpdateObservationPermission(Arg.all())
+    })
+
+    it('adds the requesting user to the observation favorites', async function() {
+
+      const creator: User = {
+        id: uniqid(),
+        active: true,
+        enabled: true,
+        authenticationId: 'auth1',
+        createdAt: new Date(),
+        displayName: 'User One',
+        lastUpdated: new Date(),
+        phones: [],
+        roleId: uniqid(),
+        username: 'user.one',
+      }
+      const observation: ObservationAttrs = { ...minimalObservationAttrs(), eventId: mageEvent.id, userId: creator.id, favoriteUserIds: [ context.userId ] }
+      permissions.ensureReadObservationPermission(Arg.all()).resolves(null)
+      obsRepo.addFavoriteUser(observation.id, context.userId).resolves(observation)
+      userRepo.findAllByIds([ creator.id ]).resolves({ [creator.id]: creator })
+      const res = await addFavorite({ context, observationId: observation.id })
+
+      expect(res.error).to.be.null
+      expect(res.success).to.deep.equal(api.exoObservationFor(observation, creator))
+      expect(res.success?.user).to.deep.equal({ id: creator.id, displayName: 'User One' })
+      obsRepo.received(1).addFavoriteUser(observation.id, context.userId)
+      obsRepo.didNotReceive().removeFavoriteUser(Arg.all())
+      obsRepo.didNotReceive().save(Arg.all())
+    })
+
+    it('removes the requesting user from the observation favorites', async function() {
+
+      const observation: ObservationAttrs = { ...minimalObservationAttrs(), eventId: mageEvent.id }
+      permissions.ensureReadObservationPermission(Arg.all()).resolves(null)
+      obsRepo.removeFavoriteUser(observation.id, context.userId).resolves(observation)
+      const res = await removeFavorite({ context, observationId: observation.id })
+
+      expect(res.error).to.be.null
+      expect(res.success).to.deep.equal(api.exoObservationFor(observation))
+      obsRepo.received(1).removeFavoriteUser(observation.id, context.userId)
+      obsRepo.didNotReceive().addFavoriteUser(Arg.all())
+      obsRepo.didNotReceive().save(Arg.all())
+    })
+
+    it('returns entity not found when the observation does not exist', async function() {
+
+      const observationId = uniqid()
+      permissions.ensureReadObservationPermission(Arg.all()).resolves(null)
+      obsRepo.addFavoriteUser(Arg.all()).resolves(null)
+      obsRepo.removeFavoriteUser(Arg.all()).resolves(null)
+      const added = await addFavorite({ context, observationId })
+      const removed = await removeFavorite({ context, observationId })
+
+      expect(added.success).to.be.null
+      expect(added.error?.code).to.equal(ErrEntityNotFound)
+      expect(removed.success).to.be.null
+      expect(removed.error?.code).to.equal(ErrEntityNotFound)
+    })
+
+    it('returns an infrastructure error if the repository throws', async function() {
+
+      permissions.ensureReadObservationPermission(Arg.all()).resolves(null)
+      obsRepo.addFavoriteUser(Arg.all()).rejects(new Error('database error'))
+      const res = await addFavorite({ context, observationId: uniqid() })
 
       expect(res.success).to.be.null
       expect(res.error?.code).to.equal(ErrInfrastructure)

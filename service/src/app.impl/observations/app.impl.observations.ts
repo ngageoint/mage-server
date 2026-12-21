@@ -1,7 +1,7 @@
 import EventEmitter from 'events'
 import stream from 'stream'
 import util from 'util'
-import { entityNotFound, infrastructureError, invalidInput, InvalidInputError, MageError } from '../../app.api/app.api.errors'
+import { entityNotFound, EntityNotFoundError, infrastructureError, InfrastructureError, invalidInput, InvalidInputError, MageError, PermissionDeniedError } from '../../app.api/app.api.errors'
 import { AppResponse } from '../../app.api/app.api.global'
 import * as api from '../../app.api/observations/app.api.observations'
 import { Logger, NoopLogger } from '../../entities/entities.logging'
@@ -119,10 +119,7 @@ export function ReadObservation(permissionService: api.ObservationPermissionServ
       if (!observation) {
         return AppResponse.error(entityNotFound(req.observationId, 'Observation'))
       }
-      const userIds = { creator: observation.userId, importantFlagger: observation.important?.userId }
-      const userIdsLookup = Object.values(userIds).filter(x => !!x) as UserId[]
-      const usersFound = userIdsLookup.length ? await userRepo.findAllByIds(userIdsLookup) : {}
-      const exoObs = api.exoObservationFor(observation, usersFound[userIds.creator || ''] ?? undefined, usersFound[userIds.importantFlagger || ''] ?? undefined)
+      const exoObs = await exoObservationWithUsers(observation, userRepo)
       return AppResponse.success(mapper(exoObs))
     } catch (err) {
       return AppResponse.error(infrastructureError(err instanceof Error ? err : String(err)))
@@ -150,10 +147,7 @@ export function SaveObservation(permissionService: api.ObservationPermissionServ
       if (!existingObservation) {
         log.info(`${principalIdentifier(req)} added observation: ${saved.id}`)
       }
-      const userIds = { creator: saved.userId, importantFlagger: saved.important?.userId }
-      const userIdsLookup = Object.values(userIds).filter(x => !!x) as UserId[]
-      const usersFound = userIdsLookup.length ? await userRepo.findAllByIds(userIdsLookup) : {}
-      const exoObs: api.ExoObservation = api.exoObservationFor(saved, usersFound[userIds.creator || ''] ?? undefined, usersFound[userIds.importantFlagger || ''] ?? undefined)
+      const exoObs = await exoObservationWithUsers(saved, userRepo)
       return AppResponse.success(exoObs)
     }
     switch (saved.code) {
@@ -163,6 +157,57 @@ export function SaveObservation(permissionService: api.ObservationPermissionServ
         return AppResponse.error(entityNotFound(obs.id, 'ObservationId'))
     }
   }
+}
+
+export function AddObservationFavorite(permissionService: api.ObservationPermissionService, obsRepoFactory: ObservationRepositoryForEvent, userRepo: UserRepository): api.AddObservationFavorite {
+  return async function addObservationFavorite(req: api.ObservationFavoriteRequest): ReturnType<api.AddObservationFavorite> {
+    return await updateObservationFavorite(req, permissionService, obsRepoFactory, userRepo, (repo, observationId, userId) => repo.addFavoriteUser(observationId, userId))
+  }
+}
+
+export function RemoveObservationFavorite(permissionService: api.ObservationPermissionService, obsRepoFactory: ObservationRepositoryForEvent, userRepo: UserRepository): api.RemoveObservationFavorite {
+  return async function removeObservationFavorite(req: api.ObservationFavoriteRequest): ReturnType<api.RemoveObservationFavorite> {
+    return await updateObservationFavorite(req, permissionService, obsRepoFactory, userRepo, (repo, observationId, userId) => repo.removeFavoriteUser(observationId, userId))
+  }
+}
+
+/**
+ * Favorites do not modify the content of an observation, so any user who can
+ * read the observation can add it to or remove it from their own favorites.
+ */
+async function updateObservationFavorite(
+  req: api.ObservationFavoriteRequest,
+  permissionService: api.ObservationPermissionService,
+  obsRepoFactory: ObservationRepositoryForEvent,
+  userRepo: UserRepository,
+  update: (repo: EventScopedObservationRepository, observationId: ObservationId, userId: UserId) => Promise<ObservationAttrs | null>
+): Promise<AppResponse<api.ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>> {
+  const denied = await permissionService.ensureReadObservationPermission(req.context)
+  if (denied) {
+    return AppResponse.error(denied)
+  }
+  try {
+    const repo = await obsRepoFactory(req.context.mageEvent.id)
+    const updated = await update(repo, req.observationId, req.context.userId)
+    if (!updated) {
+      return AppResponse.error(entityNotFound(req.observationId, 'Observation'))
+    }
+    return AppResponse.success(await exoObservationWithUsers(updated, userRepo))
+  }
+  catch (err) {
+    return AppResponse.error(infrastructureError(err instanceof Error ? err : String(err)))
+  }
+}
+
+/**
+ * Map the given observation to its external view, populating the creator and
+ * important flagger users from the user repository.
+ */
+async function exoObservationWithUsers(observation: ObservationAttrs, userRepo: UserRepository): Promise<api.ExoObservation> {
+  const userIds = { creator: observation.userId, importantFlagger: observation.important?.userId }
+  const userIdsLookup = Object.values(userIds).filter(x => !!x) as UserId[]
+  const usersFound = userIdsLookup.length ? await userRepo.findAllByIds(userIdsLookup) : {}
+  return api.exoObservationFor(observation, usersFound[userIds.creator || ''] ?? undefined, usersFound[userIds.importantFlagger || ''] ?? undefined)
 }
 
 export function StoreAttachmentContent(permissionService: api.ObservationPermissionService, obsRepoFactory: ObservationRepositoryForEvent, attachmentStore: AttachmentStore, attachmentHooks: AttachmentHook[]): api.StoreAttachmentContent {
