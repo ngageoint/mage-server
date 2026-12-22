@@ -867,7 +867,7 @@ describe('observations use case interactions', function() {
       permissions.ensureUpdateObservationPermission(Arg.all()).resolves(null)
     })
 
-    it('does not save when the obsevation event id does not match the context event', async function() {
+    it('does not save when the observation event id does not match the context event', async function() {
 
       const eventIdOverride = mageEvent.id * 3
       const req: api.SaveObservationRequest = {
