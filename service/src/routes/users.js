@@ -642,24 +642,25 @@ module.exports = function(app, security) {
     access.authorize('DELETE_USER'),
     function(req, res, next) {
       const user = req.userParam;
-      new api.User().delete(user, function(err) {
-        if (err) return next(err);
+      /*
+      Delete any local account with the user's username regardless of the user's authentication, e.g., when the user
+      has no authentication, so the account does not block creating a new user with the same username.  Delete the
+      account before the user, so if deleting the account fails, the user remains for an admin to delete again.
+      */
+      security.authentication.localIdpService.deleteAccount(user.username).then(() => {
+        new api.User().delete(user, function(err) {
+          if (err) return next(err);
 
-        log.info('user account deleted', {
-          user: user.username,
-          userId: user._id.toString(),
-          deletedBy: req.user.username,
-          deletedTime: new Date().toISOString()
+          log.info('user account deleted', {
+            user: user.username,
+            userId: user._id.toString(),
+            deletedBy: req.user.username,
+            deletedTime: new Date().toISOString()
+          });
+
+          res.sendStatus(204);
         });
-
-        const isLocal = Authentication.identityProviderTypeOf(user.authentication) === 'local';
-        const deleteLocalAccount = isLocal ?
-          security.authentication.localIdpService.deleteAccount(user.username) :
-          Promise.resolve();
-        deleteLocalAccount
-          .then(() => res.sendStatus(204))
-          .catch(next);
-      });
+      }).catch(next);
     }
   );
 
