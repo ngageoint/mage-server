@@ -40,6 +40,7 @@ const passwordRequirementsKeys = Object.freeze([
   'restrictSpecialCharsEnabled',
   'specialChars',
   'specialCharsEnabled',
+  'customizeHelpText',
   'helpText',
 ]);
 
@@ -142,14 +143,12 @@ async function revertSecurityPolicy(db, log) {
   }
   const requirements = policy.passwordRequirements || {};
   const passwordPolicy = passwordRequirementsKeys.reduce((legacyPolicy, key) => {
-    if (key !== 'helpText' && requirements[key] !== undefined && requirements[key] !== null) {
+    if (requirements[key] !== undefined && requirements[key] !== null) {
       legacyPolicy[key] = requirements[key];
     }
     return legacyPolicy;
-  }, { customizeHelpText: !!requirements.helpText });
-  if (requirements.helpText) {
-    passwordPolicy.helpText = requirements.helpText;
-  }
+  }, {});
+  passwordPolicy.customizeHelpText = !!requirements.customizeHelpText;
   const lock = policy.accountLock || {};
   const accountLock = {
     enabled: !!lock.enabled,
@@ -164,14 +163,21 @@ async function revertSecurityPolicy(db, log) {
   log('restored legacy local password policy and account lock settings from local identity provider security policy');
 }
 
+/**
+ * Retain the legacy `customizeHelpText` flag along with the help text.  Migration 018 seeded every legacy policy with a
+ * default help text and `customizeHelpText: false`, and the local identity provider uses the help text only when
+ * `customizeHelpText` is true, so the default help text remains disabled until an administrator enables it.
+ */
 function passwordRequirementsForLegacyPolicy(legacyPolicy) {
   legacyPolicy = legacyPolicy || {};
-  return passwordRequirementsKeys.reduce((requirements, key) => {
+  const requirements = passwordRequirementsKeys.reduce((requirements, key) => {
     if (legacyPolicy[key] !== undefined && legacyPolicy[key] !== null) {
       requirements[key] = legacyPolicy[key];
     }
     return requirements;
   }, {});
+  requirements.customizeHelpText = !!legacyPolicy.customizeHelpText;
+  return requirements;
 }
 
 function accountLockForLegacySettings(legacyLock, log) {

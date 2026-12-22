@@ -130,7 +130,7 @@ function legacySettingsForSecurityPolicy(policy) {
       legacy[key] = requirements[key];
     }
     return legacy;
-  }, { customizeHelpText: !!requirements.helpText });
+  }, { customizeHelpText: !!requirements.customizeHelpText });
   if (requirements.helpText) {
     passwordPolicy.helpText = requirements.helpText;
   }
@@ -165,8 +165,10 @@ function securityPolicyForLegacySettings(settings, currentPolicy) {
       }
       return requirements;
     }, {});
+    // retain the help text even when custom help text is disabled, so the administrator can enable it again later
+    policy.passwordRequirements.customizeHelpText = !!legacyPasswordPolicy.customizeHelpText;
     const helpText = typeof legacyPasswordPolicy.helpText === 'string' ? legacyPasswordPolicy.helpText.trim() : '';
-    if (legacyPasswordPolicy.customizeHelpText && helpText) {
+    if (helpText) {
       policy.passwordRequirements.helpText = helpText;
     }
   }

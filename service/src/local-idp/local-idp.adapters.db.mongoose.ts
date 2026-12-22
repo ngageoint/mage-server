@@ -98,6 +98,7 @@ function policyDocForEntity(entity: ValidLocalIdpSecurityPolicy): LocalIdpSecuri
       restrictSpecialCharsEnabled: pwr.restrictSpecialCharsEnabled,
       specialChars: pwr.specialChars,
       specialCharsEnabled: pwr.specialCharsEnabled,
+      customizeHelpText: pwr.customizeHelpText,
       helpText: pwr.helpText,
     })
   }

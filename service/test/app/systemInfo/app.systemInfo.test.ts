@@ -14,6 +14,7 @@ import { RoleBasedSystemInfoPermissionService } from '../../../lib/permissions/p
 import { SystemInfoPermission } from '../../../lib/entities/authorization/entities.permissions';
 import { createLocalIdentityProviderService } from '../../../lib/local-idp/local-idp.services.impl';
 import { InMemoryLocalIdpRepository, laxSecurityPolicy } from '../../local-idp/local-idp.mock.test';
+import { PasswordRequirements } from '../../../lib/local-idp/password-requirements';
 
 // Mocked environment info, disclaimer, contactInfo, and API version
 const mockNodeVersion = '14.16.1';
@@ -185,8 +186,7 @@ describe('CreateReadSystemInfo', () => {
 
   describe('local password help text', () => {
 
-    function readSystemInfoWithLocalIdp(helpText?: string): ReadSystemInfo {
-      const passwordRequirements = helpText ? { helpText } : {}
+    function readSystemInfoWithLocalIdp(passwordRequirements: PasswordRequirements = {}): ReadSystemInfo {
       const repo = new InMemoryLocalIdpRepository({ ...laxSecurityPolicy, passwordRequirements })
       mockedAuthConfigTransformerModule.transform(Arg.any(), Arg.any()).returns([ { name: 'local', type: 'local', title: 'Local' } ] as any);
       return CreateReadSystemInfo(
@@ -205,7 +205,7 @@ describe('CreateReadSystemInfo', () => {
     }
 
     it('adds the local identity provider password help text to the local strategy', async () => {
-      const response = await readSystemInfoWithLocalIdp('use a long password')(requestBy(mockUserWithoutPermission));
+      const response = await readSystemInfoWithLocalIdp({ customizeHelpText: true, helpText: 'use a long password' })(requestBy(mockUserWithoutPermission));
 
       expect((response.success as any).authenticationStrategies.local).to.deep.equal({
         name: 'local',
@@ -217,6 +217,12 @@ describe('CreateReadSystemInfo', () => {
 
     it('omits the password help text when the security policy has none', async () => {
       const response = await readSystemInfoWithLocalIdp()(requestBy(mockUserWithoutPermission));
+
+      expect((response.success as any).authenticationStrategies.local).to.not.have.property('passwordHelpText');
+    });
+
+    it('omits the password help text when custom help text is disabled', async () => {
+      const response = await readSystemInfoWithLocalIdp({ customizeHelpText: false, helpText: 'use a long password' })(requestBy(mockUserWithoutPermission));
 
       expect((response.success as any).authenticationStrategies.local).to.not.have.property('passwordHelpText');
     });

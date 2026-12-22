@@ -158,11 +158,41 @@ describe('local idp migration', function() {
           passwordMinLength: 12,
           passwordHistoryCountEnabled: true,
           passwordHistoryCount: 3,
+          customizeHelpText: true,
           helpText: 'help',
         }
       })
       const localConfig = await db.collection('identity_providers').findOne({ name: 'local' })
       expect(localConfig?.settings).to.deep.equal({})
+    })
+
+    it('migrates legacy help text that the legacy policy did not customize as disabled', async function() {
+
+      // the default legacy policy that migrations 018 and 023 seeded
+      await db.collection('identity_providers').insertOne({
+        name: 'local',
+        type: 'local',
+        settings: {
+          accountLock: { enabled: false, threshold: 3, interval: 300, max: 3 },
+          passwordPolicy: {
+            passwordMinLengthEnabled: true,
+            passwordMinLength: 14,
+            customizeHelpText: false,
+            helpText: 'Your password is invalid and must be at least 14 characters in length.',
+            helpTextTemplate: { passwordMinLength: 'have at least # characters' },
+          }
+        }
+      })
+
+      await migrateUp()
+
+      const policy = await db.collection('local-idp.policy').findOne({ _id: 1 as any })
+      expect(policy?.passwordRequirements).to.deep.equal({
+        passwordMinLengthEnabled: true,
+        passwordMinLength: 14,
+        customizeHelpText: false,
+        helpText: 'Your password is invalid and must be at least 14 characters in length.',
+      })
     })
 
     it('removes legacy security settings from the local configuration when the security policy already exists', async function() {
@@ -192,7 +222,7 @@ describe('local idp migration', function() {
 
       const policy = await db.collection('local-idp.policy').findOne({ _id: 1 as any })
       expect(policy?.accountLock).to.deep.equal({ enabled: false, lockAfterInvalidLoginCount: 5, lockDurationSeconds: 120, disableAfterLockCount: 3 })
-      expect(policy?.passwordRequirements).to.deep.equal({})
+      expect(policy?.passwordRequirements).to.deep.equal({ customizeHelpText: false })
     })
 
     it('does not replace an existing security policy', async function() {
@@ -249,6 +279,18 @@ describe('local idp migration', function() {
         accountLock: { enabled: false, threshold: 5, interval: 120, max: 3 },
         passwordPolicy: { customizeHelpText: false, numbersEnabled: true, numbers: 1 },
       })
+    })
+
+    it('restores disabled custom help text to legacy security settings', async function() {
+
+      const passwordPolicy = { minCharsEnabled: true, minChars: 6, customizeHelpText: false, helpText: 'help' }
+      await db.collection('identity_providers').insertOne({ name: 'local', type: 'local', settings: { passwordPolicy } })
+
+      await migrateUp()
+      await migrateDown()
+
+      const localConfig = await db.collection('identity_providers').findOne({ name: 'local' })
+      expect(localConfig?.settings.passwordPolicy).to.deep.equal(passwordPolicy)
     })
 
     it('restores local credentials and security status to local authentications', async function() {

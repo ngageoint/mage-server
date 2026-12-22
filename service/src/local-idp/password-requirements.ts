@@ -33,9 +33,22 @@ export type PasswordRequirements = Partial<{
   passwordHistoryCountEnabled: boolean
   /** Maximum number of passwords to keep to compare for uniqueness */
   passwordHistoryCount: number
-  /** Return the given help text in the password validation result to inform the user about the password requirements */
+  /**
+   * Use the help text to inform the user about the password requirements, and return it in the password validation
+   * result.  Retain the help text when this is false so an administrator can enable it again later.
+   */
+  customizeHelpText: boolean
+  /** The help text to inform the user about the password requirements when `customizeHelpText` is true */
   helpText: string
 }>
+
+/**
+ * Return the custom help text of the given password requirements, or `null` if the requirements do not enable custom
+ * help text or have no help text.
+ */
+export function customPasswordHelpText(requirements: PasswordRequirements): string | null {
+  return requirements.customizeHelpText && requirements.helpText ? requirements.helpText : null
+}
 
 export type PasswordValidationResult = {
   valid: boolean
@@ -58,7 +71,7 @@ export async function validatePasswordRequirements(password: string, policy: Pas
     validateMinimumNumbers(policy, password) &&
     validateMinimumSpecialCharacters(policy, password) &&
     (await validatePasswordHistory(policy, password, previousPasswords))
-  return { valid, errorMessage: valid ? null : (policy.helpText || 'The password does not meet complexity requirements.') }
+  return { valid, errorMessage: valid ? null : (customPasswordHelpText(policy) || 'The password does not meet complexity requirements.') }
 }
 
 function validatePasswordLength(policy: PasswordRequirements, password: string): boolean {

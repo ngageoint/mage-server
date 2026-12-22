@@ -62,7 +62,7 @@ describe('local idp mongoose repository', function() {
 
       const policy = validPolicy(
         { enabled: true, lockAfterInvalidLoginCount: 7, lockDurationSeconds: 300, disableAfterLockCount: 2 },
-        { minChars: 10, minCharsEnabled: true, numbers: 2, numbersEnabled: true, helpText: 'be creative' })
+        { minChars: 10, minCharsEnabled: true, numbers: 2, numbersEnabled: true, customizeHelpText: true, helpText: 'be creative' })
 
       const saved = await repo.saveSecurityPolicy(policy)
       const read = await repo.readSecurityPolicy()

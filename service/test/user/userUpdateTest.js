@@ -58,6 +58,7 @@ describe("user update tests", function () {
   });
 
   const minLengthPasswordRequirements = Object.freeze({
+    customizeHelpText: true,
     helpText: 'Password must be at least 14 characters',
     passwordMinLengthEnabled: true,
     passwordMinLength: 14

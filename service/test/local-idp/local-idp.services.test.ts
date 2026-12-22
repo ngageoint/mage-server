@@ -159,12 +159,22 @@ describe('accounts', function() {
 
       await service.createAccount({ username: 'test', password: 'old' })
       const before = await repo.readLocalAccount('test')
-      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 10, helpText: 'too short' } }
+      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 10, customizeHelpText: true, helpText: 'too short' } }
       const result = await service.changePassword({ username: 'test', password: 'short' })
       assert(result instanceof Error)
       expect(result.code).to.equal(LocalIdpErrorCode.InvalidPassword)
       expect(result.message).to.equal('too short')
       expect(await repo.readLocalAccount('test')).to.deep.equal(before)
+    })
+
+    it('does not return the help text as the invalid password message when custom help text is disabled', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 10, customizeHelpText: false, helpText: 'too short' } }
+      const result = await service.changePassword({ username: 'test', password: 'short' })
+      assert(result instanceof Error)
+      expect(result.code).to.equal(LocalIdpErrorCode.InvalidPassword)
+      expect(result.message).to.equal('The password does not meet complexity requirements.')
     })
 
     it('rejects passwords in the password history and retains the history count', async function() {

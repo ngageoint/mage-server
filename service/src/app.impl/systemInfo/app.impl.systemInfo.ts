@@ -7,6 +7,7 @@ import * as AuthenticationConfiguration from '../../models/authenticationconfigu
 import AuthenticationConfigurationTransformer from '../../transformers/authenticationconfiguration'
 import { ExoPrivilegedSystemInfo, ExoRedactedSystemInfo, ExoSystemInfo, SystemInfoPermissionService } from '../../app.api/systemInfo/app.api.systemInfo'
 import { MageLocalIdentityProviderService } from '../../local-idp/local-idp.services.api'
+import { customPasswordHelpText } from '../../local-idp/password-requirements'
 
 /**
  * This factory function creates the implementation of the {@link api.ReadSystemInfo}
@@ -45,7 +46,7 @@ export function CreateReadSystemInfo(
     )
     const localStrategy = apiCopy.authenticationStrategies.local
     if (localStrategy && localIdpService) {
-      const { helpText } = (await localIdpService.readSecurityPolicy()).passwordRequirements
+      const helpText = customPasswordHelpText((await localIdpService.readSecurityPolicy()).passwordRequirements)
       if (helpText) {
         localStrategy.passwordHelpText = helpText
       }

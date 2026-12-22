@@ -648,6 +648,7 @@ describe('user create tests', function () {
     localIdp = installLocalIdpService({
       ...localIdp.repo.securityPolicy,
       passwordRequirements: {
+        customizeHelpText: true,
         helpText: 'Password must be at least 14 characters',
         passwordMinLengthEnabled: true,
         passwordMinLength: 14

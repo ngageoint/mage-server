@@ -120,7 +120,7 @@ describe('authentication configuration routes', function () {
 
       mockTokenWithPermission('READ_AUTH_CONFIG');
       await localIdp.service.saveSecurityPolicy({
-        passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 12, helpText: 'be long' },
+        passwordRequirements: { passwordMinLengthEnabled: true, passwordMinLength: 12, customizeHelpText: true, helpText: 'be long' },
         accountLock: { enabled: true, lockAfterInvalidLoginCount: 4, lockDurationSeconds: 300, disableAfterLockCount: 2 },
       });
       configs.push(newConfig({
@@ -146,6 +146,25 @@ describe('authentication configuration routes', function () {
         helpText: 'be long',
       });
       expect(localJson.settings.accountLock).to.deep.equal({ enabled: true, threshold: 4, interval: 300, max: 2 });
+    });
+
+    it('maps disabled custom help text to legacy local settings with the help text', async function () {
+
+      mockTokenWithPermission('READ_AUTH_CONFIG');
+      await localIdp.service.saveSecurityPolicy({
+        passwordRequirements: { customizeHelpText: false, helpText: 'be long' },
+        accountLock: { enabled: false, lockAfterInvalidLoginCount: 4, lockDurationSeconds: 300, disableAfterLockCount: 2 },
+      });
+      configs.push(newConfig({ name: 'local', type: 'local', settings: {} }));
+
+      const res = await request(app)
+        .get('/api/authentication/configuration/')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .expect(200);
+
+      const [ localJson ] = res.body;
+      expect(localJson.settings.passwordPolicy).to.deep.equal({ customizeHelpText: false, helpText: 'be long' });
     });
   });
 
@@ -310,6 +329,7 @@ describe('authentication configuration routes', function () {
             minChars: 3,
             passwordHistoryCountEnabled: true,
             passwordHistoryCount: 4,
+            customizeHelpText: true,
             helpText: 'be complex',
           }
         });
@@ -329,11 +349,11 @@ describe('authentication configuration routes', function () {
         expect(res.body.settings.accountLock).to.deep.equal({ enabled: true, threshold: 6, interval: 600, max: 4 });
       });
 
-      it('omits the help text when custom help text is disabled', async function () {
+      it('retains the help text when custom help text is disabled', async function () {
 
-        await putLocalSettings({ passwordPolicy: { customizeHelpText: false, helpText: 'ignored' } }).expect(200);
+        await putLocalSettings({ passwordPolicy: { customizeHelpText: false, helpText: ' retained ' } }).expect(200);
 
-        expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({});
+        expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({ customizeHelpText: false, helpText: 'retained' });
       });
 
       it('retains current account lock values that the legacy settings omit', async function () {
@@ -468,7 +488,7 @@ describe('authentication configuration routes', function () {
         .send({ ...postBody, settings: { ...postBody.settings, passwordPolicy: { numbersEnabled: true, numbers: 2 } } })
         .expect(200);
 
-      expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({ numbersEnabled: true, numbers: 2 });
+      expect((await localIdp.service.readSecurityPolicy()).passwordRequirements).to.deep.equal({ numbersEnabled: true, numbers: 2, customizeHelpText: false });
       expect(create.firstCall.args[0].settings).to.deep.equal({});
     });
 
