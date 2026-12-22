@@ -7,7 +7,7 @@ import * as api from '../../app.api/observations/app.api.observations'
 import { Logger, NoopLogger } from '../../entities/entities.logging'
 import { MageEvent } from '../../entities/events/entities.events'
 import { FormFieldType } from '../../entities/events/entities.events.forms'
-import { addAttachment, AttachmentContentPatchAttrs, AttachmentCreateAttrs, AttachmentNotFoundError, AttachmentPatchAttrs, AttachmentsRemovedDomainEvent, AttachmentStore, AttachmentStoreError, AttachmentStoreErrorCode, EventScopedObservationRepository, FindObservationsSpec, FindObservationsWhere, FormEntry, FormEntryId, FormFieldEntry, Observation, ObservationAttrs, ObservationDomainEventType, ObservationEmitted, ObservationFieldFilter, ObservationId, ObservationRepositoryErrorCode, ObservationRepositoryForEvent, ObservationSavedDomainEvent, ObservationSearchRepository, removeAttachment, StagedAttachmentContentRef, thumbnailIndexForTargetDimension, UsersExpandedObservationAttrs, validationResultMessage, AttachmentProcessingStatus } from '../../entities/observations/entities.observations'
+import { addAttachment, AttachmentContentPatchAttrs, AttachmentCreateAttrs, AttachmentNotFoundError, AttachmentPatchAttrs, AttachmentsRemovedDomainEvent, AttachmentStore, AttachmentStoreError, AttachmentStoreErrorCode, EventScopedObservationRepository, FindObservationsSpec, FindObservationsWhere, FormEntry, FormEntryId, FormFieldEntry, Observation, ObservationAttrs, ObservationDomainEventType, ObservationEmitted, ObservationFieldFilter, ObservationId, ObservationImportantFlag, ObservationRepositoryErrorCode, ObservationRepositoryForEvent, ObservationSavedDomainEvent, ObservationSearchRepository, removeAttachment, StagedAttachmentContentRef, thumbnailIndexForTargetDimension, UsersExpandedObservationAttrs, validationResultMessage, AttachmentProcessingStatus } from '../../entities/observations/entities.observations'
 import { AddRecentFormFieldChoiceEntry, UserId, UserPreferenceRepository, UserRepository } from '../../entities/users/entities.users'
 import { TeamRepository } from '../../entities/teams/entities.teams'
 import { resolveUserIsAnyOf } from '../teams/app.impl.teams'
@@ -189,6 +189,49 @@ async function updateObservationFavorite(
   try {
     const repo = await obsRepoFactory(req.context.mageEvent.id)
     const updated = await update(repo, req.observationId, req.context.userId)
+    if (!updated) {
+      return AppResponse.error(entityNotFound(req.observationId, 'Observation'))
+    }
+    return AppResponse.success(await exoObservationWithUsers(updated, userRepo))
+  }
+  catch (err) {
+    return AppResponse.error(infrastructureError(err instanceof Error ? err : String(err)))
+  }
+}
+
+export function FlagObservationImportant(permissionService: api.ObservationPermissionService, obsRepoFactory: ObservationRepositoryForEvent, userRepo: UserRepository): api.FlagObservationImportant {
+  return async function flagObservationImportant(req: api.FlagObservationImportantRequest): ReturnType<api.FlagObservationImportant> {
+    return await updateObservationImportantFlag(req, permissionService, obsRepoFactory, userRepo, repo => {
+      const importantFlag: ObservationImportantFlag = {
+        userId: req.context.userId,
+        timestamp: new Date(),
+        description: req.description,
+      }
+      return repo.flagImportant(req.observationId, importantFlag)
+    })
+  }
+}
+
+export function UnflagObservationImportant(permissionService: api.ObservationPermissionService, obsRepoFactory: ObservationRepositoryForEvent, userRepo: UserRepository): api.UnflagObservationImportant {
+  return async function unflagObservationImportant(req: api.UnflagObservationImportantRequest): ReturnType<api.UnflagObservationImportant> {
+    return await updateObservationImportantFlag(req, permissionService, obsRepoFactory, userRepo, repo => repo.unflagImportant(req.observationId))
+  }
+}
+
+async function updateObservationImportantFlag(
+  req: api.FlagObservationImportantRequest | api.UnflagObservationImportantRequest,
+  permissionService: api.ObservationPermissionService,
+  obsRepoFactory: ObservationRepositoryForEvent,
+  userRepo: UserRepository,
+  update: (repo: EventScopedObservationRepository) => Promise<ObservationAttrs | null>
+): Promise<AppResponse<api.ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>> {
+  const denied = await permissionService.ensureFlagImportantPermission(req.context)
+  if (denied) {
+    return AppResponse.error(denied)
+  }
+  try {
+    const repo = await obsRepoFactory(req.context.mageEvent.id)
+    const updated = await update(repo)
     if (!updated) {
       return AppResponse.error(entityNotFound(req.observationId, 'Observation'))
     }

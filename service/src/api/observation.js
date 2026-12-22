@@ -308,23 +308,6 @@ Observation.prototype.update = function (observationId, observation, callback) {
   );
 };
 
-Observation.prototype.addImportant = function (
-  observationId,
-  important,
-  callback
-) {
-  ObservationModel.addImportant(
-    this._event,
-    observationId,
-    important,
-    callback
-  );
-};
-
-Observation.prototype.removeImportant = function (observation, callback) {
-  ObservationModel.removeImportant(this._event, observation, callback);
-};
-
 Observation.prototype.addState = function (observationId, state, callback) {
   ObservationModel.addState(this._event, observationId, state, (err, state) => {
     if (!err) {

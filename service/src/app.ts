@@ -476,6 +476,8 @@ type AppLayer = {
     readAttachmentContent: observationsApi.ReadAttachmentContent
     addObservationFavorite: observationsApi.AddObservationFavorite
     removeObservationFavorite: observationsApi.RemoveObservationFavorite
+    flagObservationImportant: observationsApi.FlagObservationImportant
+    unflagObservationImportant: observationsApi.UnflagObservationImportant
   }
   feeds: {
     jsonSchemaService: JsonSchemaService
@@ -1130,6 +1132,16 @@ async function initObservationsAppLayer(
       repos.users.userRepo
     ),
     removeObservationFavorite: observationsImpl.RemoveObservationFavorite(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory,
+      repos.users.userRepo
+    ),
+    flagObservationImportant: observationsImpl.FlagObservationImportant(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory,
+      repos.users.userRepo
+    ),
+    unflagObservationImportant: observationsImpl.UnflagObservationImportant(
       obsPermissionsService,
       repos.observations.obsRepoFactory,
       repos.users.userRepo

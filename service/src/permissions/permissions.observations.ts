@@ -1,6 +1,6 @@
 import { permissionDenied, PermissionDeniedError } from '../app.api/app.api.errors'
 import { ObservationPermissionService, ObservationRequestContext } from '../app.api/observations/app.api.observations'
-import { ObservationPermission } from '../entities/authorization/entities.permissions'
+import { MageEventPermission, ObservationPermission } from '../entities/authorization/entities.permissions'
 import { EventAccessType } from '../entities/events/entities.events'
 import { AttachmentId, Observation } from '../entities/observations/entities.observations'
 import { EventPermissionServiceImpl } from './permissions.events'
@@ -45,6 +45,23 @@ export class ObservationPermissionsServiceImpl implements ObservationPermissionS
       }
     }
     return permissionDenied('READ_OBSERVATION', user.id)
+  }
+
+  /**
+   * Flagging an observation important is an event management task, so allow
+   * observation important flagging when the context user's role has permission
+   * to update events, or when the context event's ACL grants the user update
+   * access.
+   */
+  async ensureFlagImportantPermission(context: ObservationRequestContext<UserWithRole>): Promise<PermissionDeniedError | null> {
+    const user = context.requestingPrincipal()
+    if (userRoleHasPermission(user, MageEventPermission.UPDATE_EVENT)) {
+      return null
+    }
+    if (await this.eventPermissions.userHasEventPermission(context.mageEvent, user.id, EventAccessType.Update)) {
+      return null
+    }
+    return permissionDenied(MageEventPermission.UPDATE_EVENT, user.id)
   }
 
   async ensureStoreAttachmentContentPermission(context: ObservationRequestContext<UserWithRole>, observation: Observation, attachmentId: AttachmentId): Promise<PermissionDeniedError | null> {
