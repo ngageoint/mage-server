@@ -1,5 +1,6 @@
 const { pageOf } = require('../entities/entities.global')
 const { userRoleHasPermission } = require('../permissions/permissions.role-based.base')
+const { LocalIdpErrorCode } = require('../local-idp/local-idp.entities')
 
 module.exports = function(app, security) {
   const crypto = require('crypto'),
@@ -32,6 +33,13 @@ module.exports = function(app, security) {
     const changed = await security.authentication.localIdpService.changePassword({ username: user.username, password });
     if (!changed) {
       return res.status(404).send('Local account not found');
+    }
+    /*
+     TODO: users-next: this will move to an app layer use case that will map the local-idp error
+     to a MageError that the generic error middleware can map to a 409.
+     */
+    if (changed.code === LocalIdpErrorCode.VersionConflict) {
+      return res.status(409).send('The account changed while changing the password.  Please try again.');
     }
     if (changed instanceof Error) {
       return res.status(400).send(changed.message);

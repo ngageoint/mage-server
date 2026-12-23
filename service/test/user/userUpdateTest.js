@@ -481,6 +481,49 @@ describe("user update tests", function () {
     expect(auth.authenticated).to.be.an('object');
   });
 
+  it('responds with a conflict without removing tokens when the local account keeps changing concurrently', async function () {
+    mockTokenWithPermission(['UPDATE_USER', 'UPDATE_USER_ROLE']);
+
+    const id = new mongoose.Types.ObjectId();
+    const mockUser = new UserModel({
+      _id: id,
+      username: 'test',
+      displayName: 'test',
+      active: true,
+      enabled: true,
+      authentication: new Authentication.Model({
+        _id: new mongoose.Types.ObjectId(),
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+      })
+    });
+
+    sinon.mock(UserModel)
+      .expects('findById').withArgs(id.toHexString())
+      .chain('populate', 'roleId')
+      .chain('populate', 'authentication')
+      .resolves(mockUser);
+    const removeTokens = sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
+
+    await localIdp.service.createAccount({ username: 'test', password: 'password' });
+    sinon.stub(localIdp.repo, 'updateLocalAccount').resolves(null);
+
+    await request(app)
+      .put('/api/users/' + id.toString() + '/password')
+      .set('Accept', 'application/json')
+      .set('Authorization', 'Bearer 12345')
+      .send({
+        password: 'passwordpassword',
+        passwordconfirm: 'passwordpassword'
+      })
+      .expect(409);
+
+    sinon.assert.notCalled(removeTokens);
+    sinon.restore();
+    const auth = await localIdp.service.authenticate({ username: 'test', password: 'password' });
+    expect(auth.authenticated).to.be.an('object');
+  });
+
   it('should fail to update user password w/o UPDATE_USER_ROLE permission', function (done) {
     mockTokenWithPermission('UPDATE_USER');
 

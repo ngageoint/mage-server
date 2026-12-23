@@ -66,6 +66,11 @@ function configure() {
               return done(null, user);
             }
             const failure = result.failed;
+            if (failure.code === LocalIdpErrorCode.VersionConflict) {
+              return failedLogin('local account changed concurrently', 'Your account changed while signing in.  Please try again.', {
+                attemptCount: failure.attemptCount
+              });
+            }
             if (failure.code === LocalIdpErrorCode.AccountLocked) {
               const { lockedUntil } = failure.account.security;
               if (!lockedUntil) {

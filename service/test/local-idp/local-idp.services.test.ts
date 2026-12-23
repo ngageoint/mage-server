@@ -307,12 +307,28 @@ describe('accounts', function() {
       expect((await service.authenticate({ username: 'test', password: 'second' }))?.authenticated).to.be.an('object')
     })
 
-    it('fails after the account changes concurrently too many times', async function() {
+    it('returns a version conflict error when authentication conflicts too many times', async function() {
 
       await service.createAccount({ username: 'test', password: 'old' })
       repo.updateLocalAccount = async () => null
 
-      await expect(service.authenticate({ username: 'test', password: 'old' })).to.be.rejectedWith(/concurrent changes/)
+      const result = await service.authenticate({ username: 'test', password: 'old' })
+
+      assert(result?.failed, 'expected authentication to fail')
+      expect(result.failed).to.include({ code: LocalIdpErrorCode.VersionConflict, username: 'test', attemptCount: 5 })
+    })
+
+    it('returns a version conflict error when a password change conflicts too many times', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      const before = await repo.readLocalAccount('test')
+      repo.updateLocalAccount = async () => null
+
+      const result = await service.changePassword({ username: 'test', password: 'new' })
+
+      assert(result instanceof Error, 'expected an error')
+      expect(result).to.include({ code: LocalIdpErrorCode.VersionConflict, username: 'test', attemptCount: 5 })
+      expect(await repo.readLocalAccount('test')).to.deep.equal(before)
     })
   })
 })

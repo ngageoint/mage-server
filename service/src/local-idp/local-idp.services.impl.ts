@@ -1,7 +1,8 @@
 import {
   attemptAuthentication, defaultLocalIdpSecurityPolicy, LocalIdpAccount, LocalIdpAuthenticationResult, LocalIdpCredentials,
   LocalIdpErrorCode, LocalIdpInvalidAccountLockPolicyError, LocalIdpInvalidPasswordError, LocalIdpRepository,
-  LocalIdpSecurityPolicy, normalizeUsername, applyPasswordChange, prepareNewAccount, validateAccountLockPolicy
+  LocalIdpSecurityPolicy, LocalIdpVersionConflictError, normalizeUsername, applyPasswordChange, prepareNewAccount,
+  validateAccountLockPolicy, versionConflictError
 } from './local-idp.entities'
 import { LocalIdpError, MageLocalIdentityProviderService } from './local-idp.services.api'
 
@@ -48,12 +49,13 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
    * as `save`.  If the account changed between the read and the update, read the account again and repeat, so the saved
    * account always derives from the latest stored account.  Return the saved account, or `null` if the function returned
    * `save: null`, along with the `value` the function returned for the account it saved.  Return `null` if the account
-   * does not exist.
+   * does not exist.  Return a version conflict error if the account changed between the read and the update on every
+   * attempt.
    */
   async function updateAccountFromLatest<T>(
     username: string,
     apply: (account: LocalIdpAccount) => Promise<{ save: LocalIdpAccount | null, value: T }>
-  ): Promise<{ saved: LocalIdpAccount | null, value: T } | null> {
+  ): Promise<{ saved: LocalIdpAccount | null, value: T } | LocalIdpVersionConflictError | null> {
     for (let attemptCount = 1; ; attemptCount++) {
       const account = await repo.readLocalAccount(username)
       if (!account) {
@@ -68,7 +70,9 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
         return { saved, value }
       }
       if (attemptCount >= maxUpdateAttempts) {
-        throw new Error(`failed to update local account ${username} after ${attemptCount} attempts due to concurrent changes`)
+        const conflict = versionConflictError(username, attemptCount)
+        console.error(conflict.message)
+        return conflict
       }
       console.info(`local account ${username} changed concurrently; retrying update`)
     }
@@ -90,6 +94,9 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
       console.info('local account does not exist:', username)
       return null
     }
+    if (updated instanceof Error) {
+      return { authenticated: false, failed: updated }
+    }
     const { saved, value: attempt } = updated
     if (attempt.failed) {
       console.info('local authentication failed', attempt.failed.message)
@@ -98,14 +105,17 @@ export function createLocalIdentityProviderService(repo: LocalIdpRepository): Ma
     return { ...attempt, authenticated: saved || attempt.authenticated }
   }
 
-  async function changePassword(credentials: LocalIdpCredentials): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError | null> {
+  async function changePassword(credentials: LocalIdpCredentials): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError | LocalIdpVersionConflictError | null> {
     const { username, password } = credentials
     const securityPolicy = await readSecurityPolicy()
     const updated = await updateAccountFromLatest<LocalIdpAccount | LocalIdpInvalidPasswordError>(normalizeUsername(username), async account => {
       const changed = await applyPasswordChange(account, password, securityPolicy.passwordRequirements)
       return { save: changed instanceof Error ? null : changed, value: changed }
     })
-    return updated && (updated.saved || updated.value)
+    if (!updated || updated instanceof Error) {
+      return updated
+    }
+    return updated.saved || updated.value
   }
 
   async function saveSecurityPolicy(policy: LocalIdpSecurityPolicy): Promise<LocalIdpSecurityPolicy | LocalIdpInvalidAccountLockPolicyError> {

@@ -84,4 +84,43 @@ describe("device provision tests", function () {
         expect(res.body.token).to.not.be.null;
       });
   });
+
+  it('fails to sign in and asks to try again when the local account keeps changing concurrently', async function () {
+    const userId = new mongoose.Types.ObjectId();
+    const mockUser = new UserModel({
+      _id: userId,
+      username: 'test',
+      displayName: 'test',
+      active: true,
+      enabled: true,
+      roleId: new mongoose.Types.ObjectId(),
+      authentication: new Authentication.Model({
+        _id: new mongoose.Types.ObjectId(),
+        type: 'local',
+        idpId: new AuthenticationConfiguration.Model({
+          _id: new mongoose.Types.ObjectId(),
+          type: 'local',
+          name: 'local',
+          settings: {}
+        })
+      })
+    });
+
+    sinon.mock(UserOperations)
+      .expects('getUserByUsername')
+      .yields(null, mockUser);
+
+    const { service: localIdpService, repo } = installLocalIdpService();
+    await localIdpService.createAccount({ username: 'test', password: 'test' });
+    sinon.stub(repo, 'updateLocalAccount').resolves(null);
+
+    await request(app)
+      .post('/auth/local/signin')
+      .send({
+        username: 'test',
+        password: 'test'
+      })
+      .expect(401)
+      .expect('Your account changed while signing in.  Please try again.');
+  });
 });

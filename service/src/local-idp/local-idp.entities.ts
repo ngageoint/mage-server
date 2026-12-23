@@ -266,7 +266,7 @@ export function applyPolicyForFailedAuthenticationAttempt(account: LocalIdpAccou
   }
 }
 
-export type LocalIdpAuthenticationResult = { authenticated: LocalIdpAccount, failed: false } | { authenticated: false, failed: LocalIdpAccountLockedError | LocalIdpAccountNotFoundError | LocalIdpPasswordMismatchError }
+export type LocalIdpAuthenticationResult = { authenticated: LocalIdpAccount, failed: false } | { authenticated: false, failed: LocalIdpAccountLockedError | LocalIdpAccountNotFoundError | LocalIdpPasswordMismatchError | LocalIdpVersionConflictError }
 
 /**
  * Check whether the given password matches the given account's password.  If the password does not match, or the
@@ -342,6 +342,10 @@ export const LocalIdpErrorCode = Object.freeze({
    * The incoming username/password pair did not match the stored pair.
    */
   PasswordMismatch: 'LocalIdpError.PasswordMismatch',
+  /**
+   * The account kept changing concurrently, so the update could not complete without overwriting the other changes.
+   */
+  VersionConflict: 'LocalIdpError.VersionConflict',
 } as const)
 
 export type LocalIdpErrorCode = typeof LocalIdpErrorCode[keyof typeof LocalIdpErrorCode]
@@ -378,6 +382,15 @@ export type LocalIdpPasswordMismatchError = Error & {
   account: LocalIdpAccount
 }
 
+export type LocalIdpVersionConflictError = Error & {
+  code: typeof LocalIdpErrorCode.VersionConflict
+  username: string
+  /**
+   * The number of times the update read the account and failed to save it because the account changed between reads and writes
+   */
+  attemptCount: number
+}
+
 /**
  * Create an object that extends an `Error` instance with the given data entries.
  */
@@ -404,6 +417,11 @@ function accountLockedError(account: LocalIdpAccount): LocalIdpAccountLockedErro
 function invalidAccountLockPolicyError(invalidKeys: (keyof AccountLockPolicy)[]): LocalIdpInvalidAccountLockPolicyError {
   const message = `invalid account lock policy: ${invalidKeys.map(key => `${key} must be ${key === 'enabled' ? 'a boolean' : 'a positive integer'}`).join(', ')}`
   return errorWithData({ code: LocalIdpErrorCode.InvalidAccountLockPolicy, invalidKeys }, message)
+}
+
+export function versionConflictError(username: string, attemptCount: number): LocalIdpVersionConflictError {
+  const message = `failed to update local account ${username} after ${attemptCount} attempts due to concurrent changes`
+  return errorWithData({ code: LocalIdpErrorCode.VersionConflict, username, attemptCount }, message)
 }
 
 export function duplicateUsernameError(username: string): LocalIdpDuplicateUsernameError {

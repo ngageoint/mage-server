@@ -4,7 +4,7 @@ import {
   LocalIdpAccountNotFoundError,
   LocalIdpAuthenticationResult,
   LocalIdpCredentials, LocalIdpDuplicateUsernameError, LocalIdpInvalidAccountLockPolicyError, LocalIdpInvalidPasswordError,
-  LocalIdpPasswordMismatchError, LocalIdpSecurityPolicy
+  LocalIdpPasswordMismatchError, LocalIdpSecurityPolicy, LocalIdpVersionConflictError
 } from './local-idp.entities'
 
 
@@ -15,6 +15,7 @@ export type LocalIdpError =
   | LocalIdpInvalidAccountLockPolicyError
   | LocalIdpInvalidPasswordError
   | LocalIdpPasswordMismatchError
+  | LocalIdpVersionConflictError
 
 export interface MageLocalIdentityProviderService {
   readSecurityPolicy(): Promise<LocalIdpSecurityPolicy>
@@ -29,7 +30,8 @@ export interface MageLocalIdentityProviderService {
   deleteAccount(username: string): Promise<LocalIdpAccount | null>
   /**
    * Return `null` if no account for the given username exists.  If authentication fails, update the corresponding
-   * account according to the service's account lock policy.
+   * account according to the service's account lock policy.  Return a failed result with a version conflict error if
+   * the account changed too many times concurrently, so the service could not save the result of the authentication attempt.
    */
   authenticate(credentials: LocalIdpCredentials): Promise<LocalIdpAuthenticationResult | null>
   /**
@@ -37,7 +39,8 @@ export interface MageLocalIdentityProviderService {
    * password history requirement of the security policy.  Unlock the account and reset its security status, so the
    * account owner can authenticate with the new password even if the account lock policy locked the account.
    * Return an error without saving if the new password does not satisfy the password requirements of the security
-   * policy.  Return `null` if no account for the given username exists.
+   * policy.  Return a version conflict error without saving if the account kept changing concurrently.  Return `null`
+   * if no account for the given username exists.
    */
-  changePassword(credentials: LocalIdpCredentials): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError | null>
+  changePassword(credentials: LocalIdpCredentials): Promise<LocalIdpAccount | LocalIdpInvalidPasswordError | LocalIdpVersionConflictError | null>
 }
