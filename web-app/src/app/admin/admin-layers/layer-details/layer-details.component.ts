@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, OnInit, OnDestroy, TemplateRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, EventEmitter, Input, OnInit, OnDestroy, Output, TemplateRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -97,7 +97,23 @@ export class LayerDetailsComponent implements OnInit, OnDestroy {
   private readonly breadcrumbService: AdminBreadcrumbService = inject(AdminBreadcrumbService);
   private readonly destroyRef: DestroyRef = inject(DestroyRef);
 
-  readonly layerId: string | null = this.route.snapshot.paramMap.get('layerId');
+  @Input() embedded = false;
+  @Input() embeddedLayerId: string | null = null;
+  @Input() active = true;
+  @Output() layerChange = new EventEmitter<Layer>();
+  @Output() deleted = new EventEmitter<Layer>();
+
+  get layerId(): string | null {
+    return this.embedded ? this.embeddedLayerId : this.route.snapshot.paramMap.get('layerId');
+  }
+
+  isBusy(): boolean {
+    return this.isUploading();
+  }
+
+  hasUnsavedChanges(): boolean {
+    return false;
+  }
 
   private processingStatusTimer?: ReturnType<typeof setTimeout>;
 
@@ -147,8 +163,10 @@ export class LayerDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.breadcrumbService.setBreadcrumbs(this.breadcrumbs);
-    this.breadcrumbService.setActions(this.breadcrumbActions());
+    if (!this.embedded) {
+      this.breadcrumbService.setBreadcrumbs(this.breadcrumbs);
+      this.breadcrumbService.setActions(this.breadcrumbActions());
+    }
 
     if (!this.layerId) {
       console.error('No layerId found in route params');
@@ -161,7 +179,9 @@ export class LayerDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.breadcrumbService.setActions(null);
+    if (!this.embedded) {
+      this.breadcrumbService.setActions(null);
+    }
     clearTimeout(this.processingStatusTimer);
   }
 
@@ -173,8 +193,11 @@ export class LayerDetailsComponent implements OnInit, OnDestroy {
         next: (layer) => {
           this.layer.set(layer);
           this.loading.set(false);
+          this.layerChange.emit(layer);
 
-          this.breadcrumbs = [this.breadcrumbs[0], { title: layer.name || 'Layer Details' }];
+          if (!this.embedded) {
+            this.breadcrumbs = [this.breadcrumbs[0], { title: layer.name || 'Layer Details' }];
+          }
 
           if (layer.state !== 'available') {
             this.scheduleProcessingStatus(1000);
@@ -431,7 +454,11 @@ export class LayerDetailsComponent implements OnInit, OnDestroy {
       if (result) {
         this.snackBar.open('Layer deleted successfully', 'Close', { duration: 3000 });
 
-        this.router.navigate(['../../layers'], { relativeTo: this.route });
+        if (this.embedded) {
+          this.deleted.emit(layer);
+        } else {
+          this.router.navigate(['../../layers'], { relativeTo: this.route });
+        }
       }
     });
   }
@@ -593,6 +620,7 @@ export class LayerDetailsComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((layer) => {
         this.layer.set(layer);
+        this.layerChange.emit(layer);
         this.updateUrlLayers();
 
         if (layer.state !== 'available') {

@@ -1,6 +1,13 @@
-<h2 mat-dialog-title>{{ isEditMode ? 'Edit Layer' : 'Create a New Layer' }}</h2>
+@if (inDialog) {
+  <h2 mat-dialog-title>{{ isEditMode ? 'Edit Layer' : 'Create a New Layer' }}</h2>
+  <mat-dialog-content>
+    <ng-container *ngTemplateOutlet="formBody"></ng-container>
+  </mat-dialog-content>
+} @else {
+  <ng-container *ngTemplateOutlet="formBody"></ng-container>
+}
 
-<mat-dialog-content>
+<ng-template #formBody>
   <form [formGroup]="layerForm" class="layer-form">
     <mat-form-field appearance="fill">
       <mat-label>Layer Name</mat-label>
@@ -13,26 +20,28 @@
       }
     </mat-form-field>
 
-    <mat-form-field appearance="fill">
-      <mat-label>Layer Type</mat-label>
-      <mat-select formControlName="type" (selectionChange)="onTypeChange()">
-        <mat-option value="Imagery">Imagery</mat-option>
-        <mat-option value="Feature">Feature</mat-option>
-        <mat-option value="GeoPackage">GeoPackage</mat-option>
-      </mat-select>
-      @if (layerForm.get('type')?.value === 'Imagery') {
-        <mat-hint>WMS, XYZ or TMS layers</mat-hint>
-      }
-      @if (layerForm.get('type')?.value === 'Feature') {
-        <mat-hint>Static layers (KML/KMZ)</mat-hint>
-      }
-      @if (layerForm.get('type')?.value === 'GeoPackage') {
-        <mat-hint>Downloadable GeoPackage layers</mat-hint>
-      }
-      @if (layerForm.controls.type.hasError('required')) {
-        <mat-error>Type is required</mat-error>
-      }
-    </mat-form-field>
+    @if (!lockType) {
+      <mat-form-field appearance="fill">
+        <mat-label>Layer Type</mat-label>
+        <mat-select formControlName="type" (selectionChange)="onTypeChange()">
+          <mat-option value="Imagery">Imagery</mat-option>
+          <mat-option value="Feature">Feature</mat-option>
+          <mat-option value="GeoPackage">GeoPackage</mat-option>
+        </mat-select>
+        @if (layerForm.get('type')?.value === 'Imagery') {
+          <mat-hint>WMS, XYZ or TMS layers</mat-hint>
+        }
+        @if (layerForm.get('type')?.value === 'Feature') {
+          <mat-hint>Static layers (KML/KMZ)</mat-hint>
+        }
+        @if (layerForm.get('type')?.value === 'GeoPackage') {
+          <mat-hint>Downloadable GeoPackage layers</mat-hint>
+        }
+        @if (layerForm.controls.type.hasError('required')) {
+          <mat-error>Type is required</mat-error>
+        }
+      </mat-form-field>
+    }
 
     <mat-form-field appearance="fill" subscriptSizing="dynamic">
       <mat-label>Description</mat-label>
@@ -69,7 +78,7 @@
       </div>
     }
   </form>
-</mat-dialog-content>
+</ng-template>
 
 @if (errorMessage()) {
   <div class="error-alert">
@@ -78,7 +87,14 @@
   </div>
 }
 
-<mat-dialog-actions>
-  <button matButton type="button" (click)="cancel()" [disabled]="uploading()">Cancel</button>
-  <button matButton="filled" type="button" (click)="save()" [disabled]="canSave">{{ uploading() ? (uploadProgress() === null ? 'Processing…' : 'Uploading ' + uploadProgress() + '%') : (isEditMode ? 'Save Layer' : 'Create Layer') }}</button>
-</mat-dialog-actions>
+@if (inDialog) {
+  <mat-dialog-actions>
+    <button matButton type="button" (click)="cancel()" [disabled]="uploading()">Cancel</button>
+    <button matButton="filled" type="button" (click)="save()" [disabled]="canSave">{{ uploading() ? (uploadProgress() === null ? 'Processing…' : 'Uploading ' + uploadProgress() + '%') : (isEditMode ? 'Save Layer' : 'Create Layer') }}</button>
+  </mat-dialog-actions>
+} @else {
+  <div class="inline-actions">
+    <button matButton type="button" (click)="cancel()" [disabled]="uploading()">Cancel</button>
+    <button matButton="filled" type="button" (click)="save()" [disabled]="canSave">{{ uploading() ? (uploadProgress() === null ? 'Processing…' : 'Uploading ' + uploadProgress() + '%') : (isEditMode ? 'Save Layer' : 'Create Layer') }}</button>
+  </div>
+}

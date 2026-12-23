@@ -1,0 +1,124 @@
+<div class="workspace">
+  <nav class="rail" aria-label="Layer workspace">
+    <button type="button" class="rail-item rail-add" [class.active]="mode() === 'add'"
+            [attr.aria-current]="mode() === 'add' ? 'page' : null" (click)="showAdd()">
+      <mat-icon fontSet="material-symbols-outlined">add_circle</mat-icon>
+      <span class="rail-text"><span class="rail-name">Add a layer</span>
+        @if (createBusy()) { <span class="rail-meta">Saving…</span> }
+      </span>
+    </button>
+
+    <h2 class="rail-heading" id="open-layers-heading">Open layers</h2>
+    @if (openLayers().length) {
+      <ul class="rail-list" aria-labelledby="open-layers-heading">
+        @for (item of openLayers(); track item.id) {
+          <li class="rail-row" [class.active]="selectedId() === item.id">
+            <button type="button" class="rail-item" (click)="select(item.id)"
+                    [attr.aria-current]="selectedId() === item.id ? 'page' : null">
+              <mat-icon fontSet="material-symbols-outlined">{{ icon(item) }}</mat-icon>
+              <span class="rail-text">
+                <span class="rail-name">{{ item.name }}</span>
+                <span class="rail-meta">
+                  {{ item.type }}{{ item.created ? ' · new' : '' }}{{ item.state && item.state !== 'available' ? ' · ' + item.state : '' }}
+                  @if (hasDraft(item.id)) { <span class="draft-dot">· unsaved edits</span> }
+                </span>
+              </span>
+            </button>
+            <button matIconButton type="button" class="rail-close" (click)="close(item.id, $event)"
+                    [attr.aria-label]="'Close ' + item.name">
+              <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="rail-empty">Layers you save or open appear here so you can move between them.</p>
+    }
+
+    <div class="rail-open">
+      <mat-form-field appearance="fill" subscriptSizing="dynamic">
+        <mat-label>Open a saved layer</mat-label>
+        <mat-select [(ngModel)]="catalogChoice" (selectionChange)="openFromCatalog()" [disabled]="catalogLoading()">
+          @for (l of catalog(); track l.id) {
+            <mat-option [value]="'' + l.id">{{ l.name }} <span class="opt-type">· {{ l.type }}</span></mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (catalogError()) {
+        <div class="notice error" role="alert">{{ catalogError() }}
+          <button matButton type="button" (click)="loadCatalog()">Retry</button>
+        </div>
+      }
+    </div>
+  </nav>
+
+  <main class="stage">
+    <section class="add-pane" [hidden]="mode() !== 'add'" aria-labelledby="add-heading">
+      <header class="stage-header">
+        <h1 id="add-heading">Add a layer</h1>
+        <p>Each layer is saved on its own and starts unassigned. Assign it to events explicitly after saving.</p>
+      </header>
+
+      @if (!canCreate) {
+        <div class="notice" role="status">Your role cannot create layers. Open a saved layer from the list to manage it.</div>
+      } @else {
+        <div class="sources" role="radiogroup" aria-label="Layer source">
+          @for (s of sources; track s.kind) {
+            <button type="button" class="source" role="radio"
+                    [attr.aria-checked]="source() === s.kind" [class.selected]="source() === s.kind"
+                    [disabled]="!canCreate || createBusy()" (click)="chooseSource(s.kind)">
+              <mat-icon fontSet="material-symbols-outlined">{{ s.icon }}</mat-icon>
+              <span class="source-label">{{ s.label }}</span>
+              <span class="source-formats">{{ s.formats }}</span>
+            </button>
+          }
+        </div>
+
+        @for (s of sources; track s.kind) {
+          @if (source() === s.kind) { <p class="source-help">{{ s.help }}</p> }
+        }
+
+        @if (source()) {
+          <mat-card appearance="outlined" class="editor-card">
+            @for (k of [formKey()]; track k) {
+              <mage-admin-layer-create
+                [layer]="{ type: $any(source()) }"
+                [lockType]="true"
+                (saved)="onCreated($event)"
+                (cancelled)="source.set(null)"
+                (busyChange)="createBusy.set($event)">
+              </mage-admin-layer-create>
+            }
+          </mat-card>
+        }
+
+        @if (!source()) {
+          <div class="empty-pick">
+            <mat-icon fontSet="material-symbols-outlined">layers</mat-icon>
+            <p>Choose a source above to start a new layer.</p>
+          </div>
+        }
+      }
+    </section>
+
+    @for (item of openLayers(); track item.id) {
+      <section class="layer-pane" [hidden]="selectedId() !== item.id" [attr.aria-label]="item.name">
+        <header class="stage-header stage-header--row">
+          <h1>{{ item.name }}</h1>
+          @if (canCreate) {
+            <button matButton="filled" type="button" (click)="showAdd()">
+              <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add another layer
+            </button>
+          }
+        </header>
+        <mage-layer-details
+          [embedded]="true"
+          [embeddedLayerId]="item.id"
+          [active]="selectedId() === item.id"
+          (layerChange)="onLayerChange($event)"
+          (deleted)="onDeleted($event)">
+        </mage-layer-details>
+      </section>
+    }
+  </main>
+</div>
