@@ -26,7 +26,7 @@ describe('local idp authentication', function() {
 
     const accountSeed = await prepareNewAccount('tester', `th@t's r!ght`, laxPasswords)
     assert(accountSeed instanceof LocalIdpAccountSeed, 'expected instance of LocalIdpAccountSeed')
-    const account = { ...accountSeed, id: 'account1' }
+    const account = { ...accountSeed, id: 'account1', version: 0 }
     const auth = await attemptAuthentication(account, `th@t's r!ght`, defaultLocalIdpSecurityPolicy.accountLock)
     assert(auth.authenticated, 'expected authentication to succeed')
     expect(auth.authenticated).to.deep.equal(account)
@@ -46,6 +46,7 @@ describe('local idp authentication', function() {
     async function legacyAccount(password: string, previousPasswords: string[] = []): Promise<LocalIdpAccount> {
       return {
         id: 'legacy1',
+        version: 0,
         username: 'legacy',
         hashedPassword: await legacyHash(password),
         previousHashedPasswords: await Promise.all(previousPasswords.map(legacyHash)),
@@ -81,7 +82,7 @@ describe('local idp authentication', function() {
 
     const accountSeed = await prepareNewAccount('tester', '@lmost', laxPasswords)
     assert(accountSeed instanceof LocalIdpAccountSeed, 'expected instance of LocalIdpAccountSeed')
-    const account = { ...accountSeed, id: 'account1' }
+    const account = { ...accountSeed, id: 'account1', version: 0 }
     const auth = await attemptAuthentication(account, 'almost', defaultLocalIdpSecurityPolicy.accountLock)
     assert(auth.failed, 'expected authentication to fail')
     expect(auth.failed.code).to.equal(LocalIdpErrorCode.PasswordMismatch)
@@ -192,7 +193,7 @@ describe('local idp authentication', function() {
         const password = 'just for testing'
         const accountSeed = await prepareNewAccount('tester', password, laxPasswords)
         assert(accountSeed instanceof LocalIdpAccountSeed, 'expected instance of LocalIdpAccountSeed')
-        const account: LocalIdpAccount = { id: 'account1', ...accountSeed }
+        const account: LocalIdpAccount = { id: 'account1', ...accountSeed, version: 0 }
         expect(policy.accountLock.enabled).to.be.false
 
         let current = account
@@ -235,7 +236,7 @@ describe('local idp authentication', function() {
         async function lockedAccount(security: LocalIdpAccount['security']): Promise<LocalIdpAccount> {
           const accountSeed = await prepareNewAccount('tester', password, laxPasswords)
           assert(accountSeed instanceof LocalIdpAccountSeed, 'expected instance of LocalIdpAccountSeed')
-          return { id: 'account1', ...accountSeed, security: { ...security } }
+          return { id: 'account1', ...accountSeed, security: { ...security }, version: 0 }
         }
 
         for (const [ lockDescription, lockStatus ] of Object.entries(lockStatuses)) {
@@ -288,7 +289,7 @@ describe('local idp authentication', function() {
       async function newAccount(): Promise<LocalIdpAccount> {
         const accountSeed = await prepareNewAccount('tester', password, laxPasswords)
         assert(accountSeed instanceof LocalIdpAccountSeed, 'expected instance of LocalIdpAccountSeed')
-        return { id: 'account1', ...accountSeed }
+        return { id: 'account1', ...accountSeed, version: 0 }
       }
 
       async function failUntilLocked(account: LocalIdpAccount): Promise<LocalIdpAccount> {
@@ -608,6 +609,7 @@ describe('local idp authentication', function() {
     function accountWithSecurity(security: LocalIdpAccount['security']): LocalIdpAccount {
       return {
         id: 'account1',
+        version: 0,
         username: seed.username,
         hashedPassword: seed.hashedPassword,
         previousHashedPasswords: [ ...seed.previousHashedPasswords ],

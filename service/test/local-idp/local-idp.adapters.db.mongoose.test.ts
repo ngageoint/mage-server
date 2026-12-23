@@ -173,8 +173,8 @@ describe('local idp mongoose repository', function() {
         const read = await repo.readLocalAccount('updater')
 
         assert(updated, 'expected an updated account')
-        const { lastUpdated, ...expectedWithoutLastUpdated } = update
-        expect(updated).to.deep.include(expectedWithoutLastUpdated)
+        const { lastUpdated, version, ...expectedWithoutLastUpdated } = update
+        expect(updated).to.deep.include({ ...expectedWithoutLastUpdated, version: version + 1 })
         expect(updated.lastUpdated).to.be.instanceOf(Date)
         expect(read).to.deep.equal(updated)
       })
@@ -218,6 +218,35 @@ describe('local idp mongoose repository', function() {
 
         expect(updated).to.be.null
         expect(await accountModel.countDocuments()).to.equal(0)
+      })
+
+      it('does not replace an account that changed since the read', async function() {
+
+        const read = await createAccount('contested')
+        const first = await repo.updateLocalAccount({ ...read, security: { ...read.security, invalidLoginAttempts: 0 } })
+        assert(first, 'expected the first update to succeed')
+        const stale = await repo.updateLocalAccount({
+          ...read,
+          hashedPassword: 'stale',
+          security: { locked: true, lockedUntil: null, invalidLoginAttempts: 5, numberOfTimesLocked: 3 }
+        })
+
+        expect(stale).to.be.null
+        expect(await repo.readLocalAccount('contested')).to.deep.equal(first)
+      })
+
+      it('increments the version of the account starting from zero', async function() {
+
+        const created = await createAccount('versioned')
+        expect(created.version).to.equal(0)
+
+        const first = await repo.updateLocalAccount(created)
+        assert(first, 'expected the first update to succeed')
+        const second = await repo.updateLocalAccount(first)
+
+        expect(first.version).to.equal(1)
+        expect(second?.version).to.equal(2)
+        expect((await repo.readLocalAccount('versioned'))?.version).to.equal(2)
       })
     })
 

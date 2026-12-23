@@ -92,6 +92,7 @@ describe('user enrollment', function() {
       permissions.ensureCreateUserPermission(context).resolves(null)
       localIdpService.createAccount(Arg.all()).resolves({
         id: 'local:1',
+        version: 0,
         username: 'squidward',
         hashedPassword: 'zxcvbnm',
         previousHashedPasswords: [],
@@ -132,6 +133,7 @@ describe('user enrollment', function() {
       })
       const localIdpAccount: LocalIdpAccount = Object.freeze<LocalIdpAccount>({
         id: 'local:1',
+        version: 0,
         username: 'smith',
         hashedPassword: 'mranderson',
         previousHashedPasswords: [],
@@ -171,7 +173,7 @@ describe('user enrollment', function() {
         account: user,
         authentication: {
           identityProvider: localIdp,
-          local: omit(localIdpAccount, 'hashedPassword', 'previousHashedPasswords')
+          local: omit(localIdpAccount, 'hashedPassword', 'previousHashedPasswords', 'version')
         },
         authorization: { role }
       }

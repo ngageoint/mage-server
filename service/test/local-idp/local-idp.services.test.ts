@@ -247,4 +247,72 @@ describe('accounts', function() {
       expect(await service.changePassword({ username: 'nobody', password: 'new' })).to.be.null
     })
   })
+
+  describe('concurrent updates', function() {
+
+    /**
+     * Run the given change after the next operation reads an account and before that operation updates the account,
+     * as when a concurrent request changes the account while the operation hashes a password.
+     */
+    function interleaveBeforeNextUpdate(change: () => Promise<unknown>): void {
+      const update = repo.updateLocalAccount.bind(repo)
+      let changed = false
+      repo.updateLocalAccount = async account => {
+        if (!changed) {
+          changed = true
+          await change()
+        }
+        return await update(account)
+      }
+    }
+
+    it('does not restore the old password and lock status after a password reset during a failed attempt', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      await service.authenticate({ username: 'test', password: 'wrong' })
+      expect((await repo.readLocalAccount('test'))?.security).to.include({ invalidLoginAttempts: 1, locked: false })
+      // the stale attempt would lock the account with this second invalid attempt
+      interleaveBeforeNextUpdate(() => service.changePassword({ username: 'test', password: 'new' }))
+
+      const stale = await service.authenticate({ username: 'test', password: 'old' })
+
+      expect(stale?.failed).to.include({ code: LocalIdpErrorCode.PasswordMismatch })
+      expect((await repo.readLocalAccount('test'))?.security).to.include({ invalidLoginAttempts: 1, locked: false })
+      const withNew = await service.authenticate({ username: 'test', password: 'new' })
+      expect(withNew?.authenticated).to.be.an('object')
+    })
+
+    it('does not restore the old password after a password change during a successful attempt', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      interleaveBeforeNextUpdate(() => service.changePassword({ username: 'test', password: 'new' }))
+
+      const stale = await service.authenticate({ username: 'test', password: 'old' })
+
+      expect(stale?.failed).to.include({ code: LocalIdpErrorCode.PasswordMismatch })
+      const withNew = await service.authenticate({ username: 'test', password: 'new' })
+      expect(withNew?.authenticated).to.be.an('object')
+    })
+
+    it('validates a password change against the latest password history', async function() {
+
+      repo.securityPolicy = { ...repo.securityPolicy, passwordRequirements: { passwordHistoryCountEnabled: true, passwordHistoryCount: 3 } }
+      await service.createAccount({ username: 'test', password: 'first' })
+      interleaveBeforeNextUpdate(() => service.changePassword({ username: 'test', password: 'second' }))
+
+      const result = await service.changePassword({ username: 'test', password: 'second' })
+
+      assert(result instanceof Error, 'expected the password history of the latest account to reject the password')
+      expect(result.code).to.equal(LocalIdpErrorCode.InvalidPassword)
+      expect((await service.authenticate({ username: 'test', password: 'second' }))?.authenticated).to.be.an('object')
+    })
+
+    it('fails after the account changes concurrently too many times', async function() {
+
+      await service.createAccount({ username: 'test', password: 'old' })
+      repo.updateLocalAccount = async () => null
+
+      await expect(service.authenticate({ username: 'test', password: 'old' })).to.be.rejectedWith(/concurrent changes/)
+    })
+  })
 })

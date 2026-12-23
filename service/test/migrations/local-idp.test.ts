@@ -85,6 +85,7 @@ describe('local idp migration', function() {
         security: { locked: true, lockedUntil, invalidLoginAttempts: 3, numberOfTimesLocked: 1 },
         createdAt,
         lastUpdated,
+        version: 0,
       })
       const otherAccount = await findAccountForAuth(otherAuthId)
       expect(otherAccount).to.deep.include({

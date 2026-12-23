@@ -21,10 +21,11 @@ export const LocalIdpSecurityPolicySchema = new Schema<LocalIdpSecurityPolicyDoc
   accountLock: { type: mongoose.SchemaTypes.Mixed },
 })
 
-export type LocalIdpAccountDocument = Omit<LocalIdpAccount, 'id' | 'hashedPassword' | 'previousHashedPasswords'> & {
+export type LocalIdpAccountDocument = Omit<LocalIdpAccount, 'id' | 'hashedPassword' | 'previousHashedPasswords' | 'version'> & {
   _id: mongoose.Types.ObjectId
   password: string
   previousPasswords: string[]
+  version: number
 }
 export type LocalIdpAccountModel = mongoose.Model<LocalIdpAccountDocument>
 export const LocalIdpAccountSchema = new Schema<LocalIdpAccountDocument>(
@@ -37,7 +38,8 @@ export const LocalIdpAccountSchema = new Schema<LocalIdpAccountDocument>(
       lockedUntil: { type: Date },
       invalidLoginAttempts: { type: Number, default: 0 },
       numberOfTimesLocked: { type: Number, default: 0 }
-    }
+    },
+    version: { type: Number, required: true, default: 0 },
   },
   {
     timestamps: {
@@ -112,7 +114,8 @@ function accountEntityForDoc(doc: LocalIdpAccountDocument): LocalIdpAccount {
     lastUpdated: doc.lastUpdated,
     hashedPassword: doc.password,
     previousHashedPasswords: [ ...doc.previousPasswords ],
-    security: { ...doc.security }
+    security: { ...doc.security },
+    version: doc.version,
   }
 }
 
@@ -140,6 +143,9 @@ function accountDocForEntity(entity: Partial<LocalIdpAccount>): Partial<LocalIdp
   }
   if (hasKey('security') && entity.security) {
     doc.security = { ...entity.security }
+  }
+  if (hasKey('version')) {
+    doc.version = entity.version
   }
   return doc
 }
@@ -202,7 +208,9 @@ export class MongooseLocalIdpRepository implements LocalIdpRepository {
 
   async updateLocalAccount(account: LocalIdpAccount): Promise<LocalIdpAccount | null> {
     const doc = accountDocForEntity(account)
-    const updated = await this.#accountModel.findOneAndReplace({ _id: doc._id }, doc, { new: true, lean: true })
+    doc.version = account.version + 1
+    const updated = await this.#accountModel.findOneAndReplace(
+      { _id: doc._id, version: account.version }, doc, { new: true, lean: true })
     return updated ? accountEntityForDoc(updated) : null
   }
 

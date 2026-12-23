@@ -17,6 +17,14 @@ export type LocalIdpAccount = {
   hashedPassword: string
   previousHashedPasswords: string[]
   security: LocalIdpAccountSecurityStatus
+  /**
+   * The number of times the account changed since creation, which the repository uses to detect concurrent changes.
+   * This is a concurrency token: only the repository sets it.  Never change it, and never copy it from another read of
+   * the account, because an update with the version of the currently stored account overwrites any change that
+   * occurred since the account was read.  Pass along the version as read, e.g., when spreading the account into a
+   * changed copy.
+   */
+  readonly version: number
 }
 
 export type LocalIdpAccountSecurityStatus = {
@@ -140,13 +148,17 @@ export interface LocalIdpRepository {
   createLocalAccount(account: LocalIdpAccountSeed): Promise<LocalIdpAccount | LocalIdpDuplicateUsernameError>
   readLocalAccount(username: string): Promise<LocalIdpAccount | null>
   /**
-   * Update the given account with straight-forward PUT semantics.
+   * Replace the stored account with the given account, only if the stored account's `version` equals the given
+   * account's, i.e., the stored account has not changed since reading the given account, and increment the version.
+   * Return the updated account, or `null` if the account does not exist or changed since the read.  The condition
+   * prevents writing a stale account over a concurrent change, such as a failed authentication attempt writing the old
+   * password and lock status over an admin's password reset.
    */
   updateLocalAccount(account: LocalIdpAccount): Promise<LocalIdpAccount | null>
   deleteLocalAccount(username: string): Promise<LocalIdpAccount | null>
 }
 
-export type LocalIdpAccountSeedSpec = Omit<LocalIdpAccount, 'id' | 'createdAt' | 'lastUpdated'>
+export type LocalIdpAccountSeedSpec = Omit<LocalIdpAccount, 'id' | 'createdAt' | 'lastUpdated' | 'version'>
 
 const LocalIdpAccountSeedConstructorToken = Symbol()
 

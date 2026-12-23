@@ -60,6 +60,10 @@ const passwordRequirementsKeys = Object.freeze([
  * | `password`                               | `password`                                      |
  * | `previousPasswords`                      | `previousPasswords`, excluding current password |
  * | `security`                               | `security`                                      |
+ * |                                          | `version`, `0`                                  |
+ *
+ * The local identity provider repository updates an account only if the account's `version` has not changed since
+ * reading the account, so every account must start with a `version`.
  *
  * | legacy local configuration settings      | local identity provider security policy         |
  * | ---------------------------------------- | ----------------------------------------------- |
@@ -265,6 +269,7 @@ async function migrateAccountsBatch(userBatch, authsCollection, accountsCollecti
       security: securityStatusForLegacy(legacyAuth.security),
       createdAt: legacyAuth.createdAt || now,
       lastUpdated: legacyAuth.lastUpdated || now,
+      version: 0,
     });
     authUpdates.push({
       updateOne: {

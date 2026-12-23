@@ -56,7 +56,7 @@ export class InMemoryLocalIdpRepository implements LocalIdpRepository {
     if (this.accounts.has(seed.username)) {
       return duplicateUsernameError(seed.username)
     }
-    const account = copyAccount({ ...seed, id: new mongoose.Types.ObjectId().toHexString() })
+    const account = copyAccount({ ...seed, id: new mongoose.Types.ObjectId().toHexString(), version: 0 })
     this.accounts.set(account.username, account)
     return copyAccount(account)
   }
@@ -68,11 +68,11 @@ export class InMemoryLocalIdpRepository implements LocalIdpRepository {
 
   async updateLocalAccount(account: LocalIdpAccount): Promise<LocalIdpAccount | null> {
     const existing = Array.from(this.accounts.values()).find(x => x.id === account.id)
-    if (!existing) {
+    if (!existing || existing.version !== account.version) {
       return null
     }
     this.accounts.delete(existing.username)
-    const updated = copyAccount({ ...account, lastUpdated: new Date() })
+    const updated = copyAccount({ ...account, lastUpdated: new Date(), version: account.version + 1 })
     this.accounts.set(updated.username, updated)
     return copyAccount(updated)
   }

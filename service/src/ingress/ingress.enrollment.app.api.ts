@@ -18,7 +18,7 @@ export type ExoUserAccount = Omit<User, 'avatar'> & {
   avatarUrl?: string
 }
 
-export type RedactedLocalIdpAccount = Omit<LocalIdpAccount, 'hashedPassword' | 'previousHashedPasswords'> & {
+export type RedactedLocalIdpAccount = Omit<LocalIdpAccount, 'hashedPassword' | 'previousHashedPasswords' | 'version'> & {
   hashedPassword?: null | undefined,
   previousHashedPasswords?: null | undefined,
 }
