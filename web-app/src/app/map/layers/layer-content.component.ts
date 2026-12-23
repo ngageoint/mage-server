@@ -47,6 +47,11 @@ export class LayerContentComponent {
     return layer.type === 'GeoPackage' && layer.renderAs === 'feature';
   });
 
+  isLocalOnly = computed(() => {
+    const layer = this.layer();
+    return layer.type === 'vector' && Boolean(layer.localOnly);
+  });
+
   opacity = signal(100);
   override = signal(false);
   style = signal<SimpleStyle>(DEFAULT_STYLE);
@@ -63,6 +68,10 @@ export class LayerContentComponent {
 
   zoom(): void {
     this.layerService.zoom(this.layer());
+  }
+
+  remove(): void {
+    this.layerService.remove(this.layer());
   }
 
   colorChanged(event: ColorEvent, key: string): void {

@@ -27,6 +27,10 @@ export interface StyleEvent {
   style: SimpleStyle | null;
 }
 
+export interface RemoveEvent {
+  layer: RenderedMapLayer;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -35,11 +39,13 @@ export class MapLayerService {
   private zoomSource = new Subject<ZoomEvent>()
   private opacitySource = new Subject<OpacityEvent>()
   private styleSource = new Subject<StyleEvent>()
+  private removeSource = new Subject<RemoveEvent>()
 
   toggle$ = this.toggleSource.asObservable()
   zoom$ = this.zoomSource.asObservable()
   opacity$ = this.opacitySource.asObservable()
   style$ = this.styleSource.asObservable()
+  remove$ = this.removeSource.asObservable()
 
   toggle(layer: RenderedMapLayer, value: boolean): void {
     this.toggleSource.next({
@@ -65,6 +71,12 @@ export class MapLayerService {
     this.styleSource.next({
       layer: layer,
       style: style
+    })
+  }
+
+  remove(layer: RenderedMapLayer): void {
+    this.removeSource.next({
+      layer: layer
     })
   }
 }
