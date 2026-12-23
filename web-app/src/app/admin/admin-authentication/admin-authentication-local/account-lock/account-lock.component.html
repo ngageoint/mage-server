@@ -42,7 +42,7 @@
     <mat-form-field appearance="fill">
       <input matInput type="number" [(ngModel)]="strategy().settings.accountLock.max"
         [ngModelOptions]="{standalone: true}" (input)="setDirty(true)">
-      <mat-hint>Number of times a user account can be locked before it is disabled. Disabled accounts must be re-enabled by an admin.</mat-hint>
+      <mat-hint>Number of times a user account can be locked before it is locked indefinitely. An admin must reset the password of an indefinitely locked account.</mat-hint>
     </mat-form-field>
   }
 }
