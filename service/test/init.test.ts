@@ -1,5 +1,3 @@
-
-
 import url from 'url'
 
 /**
@@ -21,6 +19,8 @@ declare module 'mocha' {
 
 import chai, { Assertion } from 'chai'
 import asPromised from 'chai-as-promised'
+import sinonChai from 'sinon-chai'
+chai.use(sinonChai)
 
 declare global {
   namespace Chai {

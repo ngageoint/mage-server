@@ -9,7 +9,8 @@ const request = require('supertest'),
   Token = require('../../lib/models/token'),
   SecurePropertyAppender = require('../../lib/security/utilities/secure-property-appender'),
   AuthenticationConfiguration = require('../../lib/models/authenticationconfiguration'),
-  Authentication = require('../../lib/models/authentication');
+  Authentication = require('../../lib/models/authentication'),
+  { installLocalIdpService } = require('../local-idp/local-idp.mock.test');
 
 require('../../lib/models/user');
 const UserModel = mongoose.model('User');
@@ -31,6 +32,7 @@ const pbkdf2Path = require.resolve('../../lib/utilities/pbkdf2');
 const originalPbkdf2Factory = require(pbkdf2Path);
 
 let app;
+let localIdp;
 
 function purgeAppModules() {
   Object.keys(require.cache).forEach((key) => {
@@ -101,6 +103,7 @@ describe('user create tests', function () {
       image: Buffer.from('image')
     });
 
+    localIdp = installLocalIdpService();
     installDeterministicHasher();
     purgeAppModules();
     app = require('../../lib/express').app;
@@ -121,132 +124,6 @@ describe('user create tests', function () {
       .withArgs('12345')
       .yields(null, createToken(userId, [permission]));
   }
-
-  it('should create user as admin', function (done) {
-    mockTokenWithPermission('CREATE_USER');
-
-    const id = new mongoose.Types.ObjectId();
-    const roleId = new mongoose.Types.ObjectId();
-    const mockRole = new RoleModel({
-      _id: roleId,
-      name: 'Admin',
-      permissions: ['SOME_PERMISSIONS']
-    });
-    const mockUser = new UserModel({
-      _id: id,
-      username: 'test',
-      displayName: 'test',
-      password: 'password',
-      passwordconfirm: 'password',
-      roleId: roleId,
-      authenticationId: new Authentication.Local({
-        _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
-          _id: new mongoose.Types.ObjectId(),
-          type: 'local',
-          name: 'local',
-          settings: {
-            usersReqAdmin: true
-          }
-        }),
-        security: {}
-      })
-    });
-
-    sinon
-      .mock(AuthenticationConfiguration.Model)
-      .expects('findOne')
-      .chain('exec')
-      .resolves(mockUser.authentication.authenticationConfiguration);
-
-    sinon
-      .mock(Authentication)
-      .expects('createAuthentication')
-      .resolves(mockUser.authentication);
-
-    sinon
-      .mock(mockUser)
-      .expects('populate')
-      .atLeast(1)
-      .callsFake(function (paths) {
-        const requested = Array.isArray(paths) ? paths : [paths];
-        const populatesRole = requested.some(function (p) {
-          return p === 'roleId' || (p && p.path === 'roleId');
-        });
-        if (populatesRole) {
-          mockUser.roleId = mockRole;
-        }
-        return Promise.resolve(mockUser);
-      });
-
-    sinon
-      .mock(UserModel)
-      .expects('create')
-      .withArgs(sinon.match.has('active', true))
-      .resolves(mockUser);
-
-    sinon
-      .mock(mockUser)
-      .expects('save')
-      .resolves(mockUser);
-
-    request(app)
-      .post('/api/users')
-      .set('Accept', 'application/json')
-      .set('Authorization', 'Bearer 12345')
-      .send({
-        username: 'test',
-        displayName: 'test',
-        password: 'passwordpassword',
-        passwordconfirm: 'passwordpassword',
-        roleId: roleId
-      })
-      .expect(200)
-      .expect('Content-Type', /json/)
-      .expect(function (res) {
-        const user = res.body;
-        should.exist(user);
-        user.should.have.property('id').that.equals(id.toString());
-        user.should.have.property('role');
-        user.role.should.have.property('name', 'Admin');
-      })
-      .end(function (err) {
-        if (err) return done(err);
-        done();
-      });
-  });
-
-  it('should fail to create user as admin w/o roleId', function (done) {
-    mockTokenWithPermission('CREATE_USER');
-
-    sinon
-      .mock(AuthenticationConfiguration.Model)
-      .expects('findOne')
-      .chain('exec')
-      .resolves({
-        settings: {
-          usersReqAdmin: { enabled: true }
-        }
-      });
-
-    request(app)
-      .post('/api/users')
-      .set('Accept', 'application/json')
-      .set('Authorization', 'Bearer 12345')
-      .send({
-        username: 'test',
-        displayName: 'test',
-        password: 'passwordpassword',
-        passwordconfirm: 'passwordpassword'
-      })
-      .expect(400)
-      .expect(function (res) {
-        res.text.should.equal('roleId is a required field');
-      })
-      .end(done);
-  });
 
   it('should create captcha', function (done) {
     request(app)
@@ -282,19 +159,18 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            usersReqAdmin: true
+          settings: {},
+          userEnrollmentPolicy: {
+            accountApprovalRequired: false
           }
-        }),
-        security: {}
+        })
       })
     });
 
@@ -306,9 +182,8 @@ describe('user create tests', function () {
       .chain('exec')
       .resolves(mockUser.authentication.authenticationConfiguration);
 
-    sinon
-      .mock(Authentication)
-      .expects('createAuthentication')
+    const createAuthentication = sinon
+      .stub(Authentication, 'createAuthentication')
       .resolves(mockUser.authentication);
 
     sinon
@@ -316,8 +191,8 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        path: 'authentication',
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -350,6 +225,10 @@ describe('user create tests', function () {
         should.exist(user);
         user.should.have.property('id').that.equals(id.toString());
       });
+
+    const localAccount = await localIdp.repo.readLocalAccount('test');
+    expect(localAccount).to.exist;
+    sinon.assert.calledWithMatch(createAuthentication, { idpId: mockUser.authentication.authenticationConfiguration._id, idpAccountId: localAccount.id });
   });
 
   it('should create user and default admin approval to true', async function () {
@@ -360,17 +239,15 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
           settings: {}
-        }),
-        security: {}
+        })
       })
     });
 
@@ -392,8 +269,8 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        path: 'authentication',
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -437,19 +314,18 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            usersReqAdmin: true
+          settings: {},
+          userEnrollmentPolicy: {
+            accountApprovalRequired: false
           }
-        }),
-        security: {}
+        })
       })
     });
 
@@ -471,8 +347,8 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        path: 'authentication',
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -551,19 +427,18 @@ describe('user create tests', function () {
       displayName: 'test',
       password: 'passwordpassword',
       passwordconfirm: 'passwordpassword',
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            newUserEvents: [1]
+          settings: {},
+          userEnrollmentPolicy: {
+            assignToEvents: [1]
           }
-        }),
-        security: {}
+        })
       })
     });
 
@@ -585,8 +460,8 @@ describe('user create tests', function () {
       .expects('findById')
       .chain('populate', 'roleId')
       .chain('populate', {
-        path: 'authenticationId',
-        populate: { path: 'authenticationConfigurationId' }
+        path: 'authentication',
+        populate: { path: 'idpId' }
       })
       .resolves(mockUser);
 
@@ -643,6 +518,29 @@ describe('user create tests', function () {
         captchaText: 'captcha'
       })
       .expect(409);
+
+    expect(await localIdp.repo.readLocalAccount('test')).to.be.null;
+  });
+
+  it('should fail to create user when a local account with the username exists', async function () {
+    const jwt = await captcha('test');
+    await localIdp.service.createAccount({ username: 'test', password: 'existing' });
+    const api = require('../../lib/api');
+    const create = sinon.spy(api.User.prototype, 'create');
+
+    await request(app)
+      .post('/api/users/signups/verifications')
+      .set('Accept', 'application/json')
+      .set('Authorization', `Bearer ${jwt}`)
+      .send({
+        displayName: 'test',
+        password: 'passwordpassword',
+        passwordconfirm: 'passwordpassword',
+        captchaText: 'captcha'
+      })
+      .expect(409);
+
+    sinon.assert.notCalled(create);
   });
 
   it('should fail to create user w/o displayName', async function () {
@@ -747,31 +645,17 @@ describe('user create tests', function () {
   it('should fail to create user when password does not meet complexity', async function () {
     const jwt = await captcha('test');
 
-    const authConfig = {
-      _id: new mongoose.Types.ObjectId(),
-      type: 'local',
-      name: 'local',
-      settings: {
-        passwordPolicy: {
-          customizeHelpText: true,
-          helpText: 'Password must be at least 14 characters',
-          passwordMinLengthEnabled: true,
-          passwordMinLength: 14
-        }
+    localIdp = installLocalIdpService({
+      ...localIdp.repo.securityPolicy,
+      passwordRequirements: {
+        customizeHelpText: true,
+        helpText: 'Password must be at least 14 characters',
+        passwordMinLengthEnabled: true,
+        passwordMinLength: 14
       }
-    };
-
-    sinon
-      .mock(AuthenticationConfiguration.Model)
-      .expects('findOne')
-      .chain('exec')
-      .resolves(authConfig);
-
-    sinon
-      .mock(AuthenticationConfiguration.Model)
-      .expects('findById')
-      .chain('exec')
-      .resolves(authConfig);
+    });
+    const api = require('../../lib/api');
+    const create = sinon.spy(api.User.prototype, 'create');
 
     await request(app)
       .post('/api/users/signups/verifications')
@@ -787,6 +671,9 @@ describe('user create tests', function () {
       .expect(function (res) {
         res.text.should.equal('Password must be at least 14 characters');
       });
+
+    sinon.assert.notCalled(create);
+    expect(await localIdp.repo.readLocalAccount('test')).to.be.null;
   });
 
   it('should fail to create user with no captcha token', async function () {

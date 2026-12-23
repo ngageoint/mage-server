@@ -35,7 +35,7 @@ async function authenticateLdap(username, password, strategy) {
         scope: strategy.settings.groupSearchScope || 'sub',
         filter: groupFilter
       });
-      
+
       if (!groupEntries.length)
         return null;
 
@@ -50,7 +50,7 @@ async function authenticateLdap(username, password, strategy) {
 
 function ldapErrorMessage(err, strategyTitle) {
   const diag = err.message || '';
-  
+
   if (diag.includes('530')) return `Not Permitted to login to ${strategyTitle} account at this time.`;
   if (diag.includes('531')) return `Not permited to logon to ${strategyTitle} account at this workstation.`;
   if (diag.includes('532')) return `${strategyTitle} password expired.`;
@@ -58,7 +58,7 @@ function ldapErrorMessage(err, strategyTitle) {
   if (diag.includes('701')) return `${strategyTitle} account expired.`;
   if (diag.includes('773')) return `User must reset ${strategyTitle} password.`;
   if (diag.includes('775')) return `${strategyTitle} user account locked.`;
-  
+
   return `Invalid ${strategyTitle} username/password.`;
 }
 
@@ -123,7 +123,7 @@ function initialize(strategy) {
     let user;
     try {
       user = await new Promise((resolve, reject) => {
-        User.getUserByAuthenticationStrategy(strategy.name, username, (err, u) => {
+        User.getUserByAuthenticationStrategy(strategy, username, (err, u) => {
           if (err)
             reject(err);
           else
@@ -138,7 +138,7 @@ function initialize(strategy) {
       let role;
       try {
         role = await new Promise((resolve, reject) => {
-          Role.getRole('USER_ROLE', (err, r) => { 
+          Role.getRole('USER_ROLE', (err, r) => {
             if (err)
               reject(err);
             else
@@ -161,8 +161,7 @@ function initialize(strategy) {
         active: false,
         roleId: role.id,
         authentication: {
-          type: strategy.name,
-          id: username,
+          idpAccountId: username,
           authenticationConfiguration: { name: strategy.name }
         }
       };
@@ -193,9 +192,9 @@ function initialize(strategy) {
       return res.status(401).send('Your account has been disabled, please contact a Mage administrator for assistance.');
     }
 
-    if (!user.authentication.authenticationConfigurationId) {
-      log.warn('Failed user login attempt: ' + user.authentication.type + ' is not configured');
-      return res.status(401).send(user.authentication.type + ' authentication is not configured, please contact a Mage administrator for assistance.');
+    if (!user.authentication.idpId) {
+      log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
+      return res.status(401).send(strategy.title + ' authentication is not configured, please contact a Mage administrator for assistance.');
     }
 
     if (!user.authentication.authenticationConfiguration?.enabled) {

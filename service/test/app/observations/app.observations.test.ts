@@ -2,7 +2,6 @@ import { Arg, Substitute as Sub, SubstituteOf } from '@fluffy-spoon/substitute'
 import { expect } from 'chai'
 import EventEmitter from 'events'
 import _ from 'lodash'
-import sinon from 'sinon'
 import { pipeline, Readable } from 'stream'
 import uniqid from 'uniqid'
 import util from 'util'
@@ -746,7 +745,6 @@ describe('observations use case interactions', function() {
         id: uniqid(),
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(),
         displayName: 'User One',
         lastUpdated: new Date(),
@@ -771,7 +769,6 @@ describe('observations use case interactions', function() {
         id: uniqid(),
         active: true,
         enabled: true,
-        authenticationId: 'auth2',
         createdAt: new Date(),
         displayName: 'User Two',
         lastUpdated: new Date(),
@@ -846,7 +843,6 @@ describe('observations use case interactions', function() {
         id: uniqid(),
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(),
         displayName: 'User One',
         lastUpdated: new Date(),
@@ -940,7 +936,6 @@ describe('observations use case interactions', function() {
         id: context.userId,
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(),
         displayName: 'Flagger',
         lastUpdated: new Date(),
@@ -1089,7 +1084,7 @@ describe('observations use case interactions', function() {
       permissions.ensureUpdateObservationPermission(Arg.all()).resolves(null)
     })
 
-    it('does not save when the obsevation event id does not match the context event', async function() {
+    it('does not save when the observation event id does not match the context event', async function() {
 
       const eventIdOverride = mageEvent.id * 3
       const req: api.SaveObservationRequest = {
@@ -1112,7 +1107,6 @@ describe('observations use case interactions', function() {
         id: context.userId,
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
         displayName: 'Populate Me',
         lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
@@ -1145,7 +1139,6 @@ describe('observations use case interactions', function() {
         id: uniqid(),
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
         displayName: 'Populate Me',
         lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
@@ -1182,7 +1175,6 @@ describe('observations use case interactions', function() {
         id: uniqid(),
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
         displayName: 'I Made This',
         lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
@@ -1194,7 +1186,6 @@ describe('observations use case interactions', function() {
         id: uniqid(),
         active: true,
         enabled: true,
-        authenticationId: 'auth1',
         createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),
         displayName: 'I Flagged This',
         lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24 * 365),

@@ -10,7 +10,8 @@ const request = require('supertest')
   , AuthenticationConfiguration = require('../../lib/models/authenticationconfiguration')
   , Authentication = require('../../lib/models/authentication')
   , { defaultEventPermissionsService: eventPermissions } = require('../../lib/permissions/permissions.events')
-  , { EventAccessType } = require('../../lib/entities/events/entities.events');
+  , { EventAccessType } = require('../../lib/entities/events/entities.events')
+  , { installLocalIdpService } = require('../local-idp/local-idp.mock.test');
 
 const TokenOperations = require('../../lib/models/token');
 const TokenModel = mongoose.model('Token');
@@ -29,8 +30,11 @@ require('sinon-mongoose');
 describe("user update tests", function () {
 
   let app;
+  let localIdp;
 
   beforeEach(function () {
+    localIdp = installLocalIdpService();
+
     const configs = [];
     const config = {
       name: 'local',
@@ -51,6 +55,13 @@ describe("user update tests", function () {
 
   afterEach(function () {
     sinon.restore();
+  });
+
+  const minLengthPasswordRequirements = Object.freeze({
+    customizeHelpText: true,
+    helpText: 'Password must be at least 14 characters',
+    passwordMinLengthEnabled: true,
+    passwordMinLength: 14
   });
 
   const userId = new mongoose.Types.ObjectId();
@@ -142,12 +153,10 @@ describe("user update tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authentication: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: 'password',
-        security: {},
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        userId,
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
@@ -160,19 +169,11 @@ describe("user update tests", function () {
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } })
+      .chain('populate', { path: 'authentication', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
-    sinon.mock(Authentication.Local.prototype)
-      .expects('validatePassword')
-      .yields(null, true);
-
-    sinon.mock(mockUser.authentication)
-      .expects('save')
-      .resolves(mockUser.authentication);
-
-    request(app)
+    localIdp.service.createAccount({ username: 'test', password: 'password' }).then(() => { request(app)
       .put('/api/users/myself/password')
       .set('Accept', 'application/json')
       .set('Authorization', 'Bearer 12345')
@@ -189,7 +190,57 @@ describe("user update tests", function () {
       .expect(function (res) {
         res.text.should.equal('Passwords do not match');
       })
-      .end(done);
+      .end(done); }).catch(done);
+  });
+
+  it('should update my password and remove my tokens', async function () {
+    const mockUser = new UserModel({
+      _id: userId,
+      username: 'test',
+      displayName: 'test',
+      active: true,
+      enabled: true,
+      roleId: new mongoose.Types.ObjectId(),
+      authentication: new Authentication.Model({
+        _id: new mongoose.Types.ObjectId(),
+        userId,
+        idpId: new AuthenticationConfiguration.Model({
+          _id: new mongoose.Types.ObjectId(),
+          type: 'local',
+          name: 'local',
+          settings: {}
+        })
+      })
+    });
+
+    sinon.mock(UserModel)
+      .expects('findOne')
+      .withArgs({ username: 'test' })
+      .chain('populate', 'roleId')
+      .chain('populate', { path: 'authentication', populate: { path: 'idpId' } })
+      .chain('exec')
+      .resolves(mockUser);
+
+    const removeTokens = sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
+    await localIdp.service.createAccount({ username: 'test', password: 'password' });
+
+    await request(app)
+      .put('/api/users/myself/password')
+      .set('Accept', 'application/json')
+      .send({
+        username: 'test',
+        password: 'password',
+        newPassword: 'new password',
+        newPasswordConfirm: 'new password'
+      })
+      .expect(200);
+
+    sinon.assert.calledOnce(removeTokens);
+    sinon.assert.calledWith(removeTokens, sinon.match.same(mockUser));
+    const newAuth = await localIdp.service.authenticate({ username: 'test', password: 'new password' });
+    expect(newAuth.authenticated).to.be.an('object');
+    const oldAuth = await localIdp.service.authenticate({ username: 'test', password: 'password' });
+    expect(oldAuth.authenticated).to.be.false;
   });
 
   it('should fail to update myself if passwords does not meet complexity', function (done) {
@@ -200,45 +251,31 @@ describe("user update tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        userId,
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            passwordPolicy: {
-              customizeHelpText: true,
-              helpText: 'Password must be at least 14 characters',
-              passwordMinLengthEnabled: true,
-              passwordMinLength: 14
-            }
-          }
-        }),
-        security: {}
+          settings: {}
+        })
       })
     });
-
-    sinon.mock(AuthenticationConfiguration.Model)
-      .expects('findOne')
-      .chain('exec')
-      .resolves(mockUser.authentication.authenticationConfiguration);
 
     sinon.mock(UserModel)
       .expects('findOne')
       .withArgs({ username: 'test' })
       .chain('populate', 'roleId')
-      .chain('populate', { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } })
+      .chain('populate', { path: 'authentication', populate: { path: 'idpId' } })
       .chain('exec')
       .resolves(mockUser);
 
-    sinon.mock(Authentication.Local.prototype)
-      .expects('validatePassword')
-      .yields(null, true);
+    const removeTokens = sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
 
-    request(app)
+    localIdp.service.createAccount({ username: 'test', password: 'password' }).then(() => {
+      localIdp.repo.securityPolicy = { ...localIdp.repo.securityPolicy, passwordRequirements: minLengthPasswordRequirements };
+    }).then(() => { request(app)
       .put('/api/users/myself/password')
       .set('Accept', 'application/json')
       .set('Authorization', 'Bearer 12345')
@@ -254,8 +291,9 @@ describe("user update tests", function () {
       .expect(400)
       .expect(function (res) {
         res.text.should.equal('Password must be at least 14 characters');
+        sinon.assert.notCalled(removeTokens);
       })
-      .end(done);
+      .end(done); }).catch(done);
   });
 
   it('should update user', function (done) {
@@ -267,13 +305,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(mockUser)
@@ -318,13 +355,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -364,30 +400,74 @@ describe("user update tests", function () {
       displayName: 'test',
       active: true,
       enabled: true,
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: 'password',
-        security: {}
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
-    sinon.mock(UserOperations)
-      .expects('updateUser')
-      .withArgs(sinon.match.has('authentication', sinon.match.has('password', 'passwordpassword')))
-      .yields(null, mockUser);
+    const removeTokens = sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
 
-    sinon.mock(mockUser.authentication)
-      .expects('save')
-      .resolves(mockUser.authentication);
+    localIdp.service.createAccount({ username: 'test', password: 'password' })
+      .then(() => request(app)
+        .put('/api/users/' + id.toString() + '/password')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .send({
+          password: 'passwordpassword',
+          passwordconfirm: 'passwordpassword'
+        })
+        .expect(200))
+      .then(async () => {
+        sinon.assert.calledOnce(removeTokens);
+    sinon.assert.calledWith(removeTokens, sinon.match.same(mockUser));
+        const auth = await localIdp.service.authenticate({ username: 'test', password: 'passwordpassword' });
+        expect(auth.authenticated).to.be.an('object');
+      })
+      .then(() => done(), done);
+  });
 
-    request(app)
+  it('should unlock a locked local account when an admin updates the user password', async function () {
+    mockTokenWithPermission(['UPDATE_USER', 'UPDATE_USER_ROLE']);
+
+    const id = new mongoose.Types.ObjectId();
+    const mockUser = new UserModel({
+      _id: id,
+      username: 'test',
+      displayName: 'test',
+      active: true,
+      enabled: true,
+      authentication: new Authentication.Model({
+        _id: new mongoose.Types.ObjectId(),
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+      })
+    });
+
+    sinon.mock(UserModel)
+      .expects('findById').withArgs(id.toHexString())
+      .chain('populate', 'roleId')
+      .chain('populate', 'authentication')
+      .resolves(mockUser);
+    sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
+
+    localIdp.repo.securityPolicy = {
+      ...localIdp.repo.securityPolicy,
+      accountLock: { enabled: true, lockAfterInvalidLoginCount: 1, lockDurationSeconds: 600, disableAfterLockCount: 1 }
+    };
+    await localIdp.service.createAccount({ username: 'test', password: 'password' });
+    await localIdp.service.authenticate({ username: 'test', password: 'wrong' });
+    const locked = await localIdp.service.authenticate({ username: 'test', password: 'password' });
+    expect(locked.failed).to.have.property('code', 'LocalIdpError.AccountLocked');
+
+    await request(app)
       .put('/api/users/' + id.toString() + '/password')
       .set('Accept', 'application/json')
       .set('Authorization', 'Bearer 12345')
@@ -395,8 +475,53 @@ describe("user update tests", function () {
         password: 'passwordpassword',
         passwordconfirm: 'passwordpassword'
       })
-      .expect(200)
-      .end(done);
+      .expect(200);
+
+    const auth = await localIdp.service.authenticate({ username: 'test', password: 'passwordpassword' });
+    expect(auth.authenticated).to.be.an('object');
+  });
+
+  it('responds with a conflict without removing tokens when the local account keeps changing concurrently', async function () {
+    mockTokenWithPermission(['UPDATE_USER', 'UPDATE_USER_ROLE']);
+
+    const id = new mongoose.Types.ObjectId();
+    const mockUser = new UserModel({
+      _id: id,
+      username: 'test',
+      displayName: 'test',
+      active: true,
+      enabled: true,
+      authentication: new Authentication.Model({
+        _id: new mongoose.Types.ObjectId(),
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
+      })
+    });
+
+    sinon.mock(UserModel)
+      .expects('findById').withArgs(id.toHexString())
+      .chain('populate', 'roleId')
+      .chain('populate', 'authentication')
+      .resolves(mockUser);
+    const removeTokens = sinon.stub(TokenOperations, 'removeTokensForUser').yields(null);
+
+    await localIdp.service.createAccount({ username: 'test', password: 'password' });
+    sinon.stub(localIdp.repo, 'updateLocalAccount').resolves(null);
+
+    await request(app)
+      .put('/api/users/' + id.toString() + '/password')
+      .set('Accept', 'application/json')
+      .set('Authorization', 'Bearer 12345')
+      .send({
+        password: 'passwordpassword',
+        passwordconfirm: 'passwordpassword'
+      })
+      .expect(409);
+
+    sinon.assert.notCalled(removeTokens);
+    sinon.restore();
+    const auth = await localIdp.service.authenticate({ username: 'test', password: 'password' });
+    expect(auth.authenticated).to.be.an('object');
   });
 
   it('should fail to update user password w/o UPDATE_USER_ROLE permission', function (done) {
@@ -409,18 +534,17 @@ describe("user update tests", function () {
       displayName: 'test',
       active: true,
       enabled: true,
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: undefined,
-        security: {}
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)
@@ -444,18 +568,17 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: undefined,
-        security: {}
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -484,19 +607,18 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     mockUser.authentication = {
-      _id: mockUser.authenticationId,
-      type: 'local',
-      security: {}
+      _id: new mongoose.Types.ObjectId(),
+      userId: id,
+      idpId: new mongoose.Types.ObjectId(),
     }
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -536,13 +658,12 @@ describe("user update tests", function () {
       _id: id,
       username: 'test',
       displayName: 'test',
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -570,13 +691,12 @@ describe("user update tests", function () {
       _id: id,
       username: 'test',
       displayName: 'test',
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserOperations)
@@ -607,7 +727,6 @@ describe("user update tests", function () {
       active: false,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     // mock variable used by mongoose to determine if this is a create or update
@@ -620,7 +739,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserModel.collection)
@@ -662,7 +781,6 @@ describe("user update tests", function () {
       active: true,
       enabled: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     // mock variable used by mongoose to determine if this is a create or update
@@ -675,7 +793,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     sinon.mock(UserModel.collection)
@@ -715,18 +833,17 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authentication: Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
         type: 'local',
-        password: 'password',
-        security: {}
+        idpId: new AuthenticationConfiguration.Model({ _id: new mongoose.Types.ObjectId(), type: 'local', name: 'local', settings: {} })
       })
     }
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     request(app)
@@ -756,39 +873,27 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new Authentication.Local({
+      authentication: new Authentication.Model({
         _id: new mongoose.Types.ObjectId(),
-        type: 'local',
-        password: 'password',
-        authenticationConfigurationId: new AuthenticationConfiguration.Model({
+        userId: id,
+        idpId: new AuthenticationConfiguration.Model({
           _id: new mongoose.Types.ObjectId(),
           type: 'local',
           name: 'local',
-          settings: {
-            passwordPolicy: {
-              customizeHelpText: true,
-              helpText: 'Password must be at least 14 characters',
-              passwordMinLengthEnabled: true,
-              passwordMinLength: 14
-            }
-          }
-        }),
-        security: {}
+          settings: {}
+        })
       })
     });
-
-    sinon.mock(AuthenticationConfiguration.Model)
-      .expects('findOne')
-      .chain('exec')
-      .resolves(mockUser.authentication.authenticationConfiguration);
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(id.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
-    request(app)
+    localIdp.service.createAccount({ username: 'test', password: 'password' }).then(() => {
+      localIdp.repo.securityPolicy = { ...localIdp.repo.securityPolicy, passwordRequirements: minLengthPasswordRequirements };
+    }).then(() => { request(app)
       .put('/api/users/' + id.toString() + '/password')
       .set('Accept', 'application/json')
       .set('Authorization', 'Bearer 12345')
@@ -803,7 +908,7 @@ describe("user update tests", function () {
       .expect(function (res) {
         res.text.should.equal('Password must be at least 14 characters');
       })
-      .end(done);
+      .end(done); }).catch(done);
   });
 
   it('should update status for myself', function (done) {
@@ -959,13 +1064,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const mockEvent = {
@@ -1003,7 +1107,6 @@ describe("user update tests", function () {
       displayName: 'test',
       active: true,
       recentEventIds: [5, 4, 3, 2, 1],
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     const token = {
@@ -1027,7 +1130,7 @@ describe("user update tests", function () {
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const eventAcl = {};
@@ -1069,13 +1172,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const eventAcl = {};
@@ -1117,13 +1219,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById')
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const mockEvent1 = {
@@ -1169,13 +1270,12 @@ describe("user update tests", function () {
       username: 'test',
       displayName: 'test',
       active: true,
-      authenticationId: new mongoose.Types.ObjectId()
     });
 
     sinon.mock(UserModel)
       .expects('findById').withArgs(userId.toHexString())
       .chain('populate', 'roleId')
-      .chain('populate', 'authenticationId')
+      .chain('populate', 'authentication')
       .resolves(mockUser);
 
     const mockEvent = new EventModel({
