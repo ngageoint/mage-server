@@ -8,10 +8,10 @@ import { Export, ExportRequest } from './entities.export';
 })
 export class ExportService {
 
-  private _exports = new BehaviorSubject<Export[]>([])
-  exports$ = this._exports.asObservable()
+  private readonly _exports = new BehaviorSubject<Export[]>([])
+  readonly exports$ = this._exports.asObservable()
 
-  constructor(private httpClient: HttpClient) { }
+  constructor(private readonly httpClient: HttpClient) { }
 
   export(eventId: number, request: ExportRequest): Observable<Export> {
     return this.httpClient.post<Export>(`/api/events/${eventId}/exports`, request, {

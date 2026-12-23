@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { of } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ExportViewComponent } from './export-view.component';
 import { ExportService } from '../export.service';
 import { EventService } from 'src/app/event/event.service';
@@ -51,15 +50,13 @@ describe('ExportViewComponent', () => {
     sessionService.getToken.and.returnValue('token');
 
     TestBed.configureTestingModule({
-      imports: [MomentModule],
-      declarations: [ExportViewComponent],
+      imports: [MomentModule, ExportViewComponent],
       providers: [
         { provide: ExportService, useValue: exportService },
         { provide: EventService, useValue: eventService },
         { provide: SidebarService, useValue: sidebarService },
         { provide: SessionService, useValue: sessionService },
-        { provide: MatDialog, useValue: dialog },
-        provideNoopAnimations()
+        { provide: MatDialog, useValue: dialog }
       ],
       schemas: [NO_ERRORS_SCHEMA]
     }).compileComponents();
@@ -67,8 +64,8 @@ describe('ExportViewComponent', () => {
 
   beforeEach(() => {
     fixture = TestBed.createComponent(ExportViewComponent);
+    fixture.componentRef.setInput('item', item);
     component = fixture.componentInstance;
-    component.item = item;
     fixture.detectChanges();
   });
 
@@ -77,15 +74,15 @@ describe('ExportViewComponent', () => {
   });
 
   it('should reconstruct field projections reflecting the saved selection', () => {
-    expect(component.formProjections.length).toEqual(1);
+    expect(component.formProjections).toHaveSize(1);
     const fields = component.formProjections[0].fieldProjections;
     expect(fields.find(f => f.field.name === 'field1').selected).toBeTrue();
     expect(fields.find(f => f.field.name === 'field2').selected).toBeFalse();
   });
 
-  it('should emit close', () => {
-    spyOn(component.close, 'emit');
+  it('should emit closed', () => {
+    spyOn(component.closed, 'emit');
     component.onClose();
-    expect(component.close.emit).toHaveBeenCalled();
+    expect(component.closed.emit).toHaveBeenCalled();
   });
 });

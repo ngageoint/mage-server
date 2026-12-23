@@ -689,6 +689,195 @@ describe('mongoose observation repository', function () {
     })
   })
 
+  describe('updating favorites', function () {
+
+    let obs: Observation
+
+    beforeEach(async function () {
+      const id = await repo.allocateObservationId()
+      const formEntryId = (await repo.nextFormEntryIds())[0]
+      const attrs = observationStub(id, event.id)
+      attrs.properties.forms = [
+        { id: formEntryId, formId: event.forms[0].id, field1: 'makes it valid' }
+      ]
+      obs = await repo.save(Observation.evaluate(attrs, event)) as Observation
+
+      expect(obs).to.be.instanceOf(Observation)
+      expect(obs.favoriteUserIds).to.be.empty
+    })
+
+    it('adds the user id to the favorites', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      const updated = await repo.addFavoriteUser(obs.id, userId) as ObservationAttrs
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(updated.id).to.equal(obs.id)
+      expect(updated.favoriteUserIds).to.deep.equal([ userId ])
+      expect(updated.lastModified.getTime()).to.be.at.least(obs.lastModified.getTime())
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(updated))
+    })
+
+    it('does not add the same user id twice', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      await repo.addFavoriteUser(obs.id, userId)
+      const updated = await repo.addFavoriteUser(obs.id, userId) as ObservationAttrs
+
+      expect(updated.favoriteUserIds).to.deep.equal([ userId ])
+    })
+
+    it('does not overwrite concurrent favorites of other users', async function () {
+
+      const userIds = [ 1, 2, 3 ].map(() => new mongoose.Types.ObjectId().toHexString())
+      await Promise.all(userIds.map(userId => repo.addFavoriteUser(obs.id, userId)))
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(fetched.favoriteUserIds).to.have.members(userIds)
+    })
+
+    it('removes only the given user id from the favorites', async function () {
+
+      const userId1 = new mongoose.Types.ObjectId().toHexString()
+      const userId2 = new mongoose.Types.ObjectId().toHexString()
+      await repo.addFavoriteUser(obs.id, userId1)
+      await repo.addFavoriteUser(obs.id, userId2)
+      const updated = await repo.removeFavoriteUser(obs.id, userId1) as ObservationAttrs
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(updated.id).to.equal(obs.id)
+      expect(updated.favoriteUserIds).to.deep.equal([ userId2 ])
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(updated))
+    })
+
+    it('does not modify other observation attributes', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      const updated = await repo.addFavoriteUser(obs.id, userId) as ObservationAttrs
+
+      expect(_.omit(copyObservationAttrs(updated), 'favoriteUserIds', 'lastModified'))
+        .to.deep.equal(_.omit(copyObservationAttrs(obs), 'favoriteUserIds', 'lastModified'))
+    })
+
+    it('returns null if the observation does not exist', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      const unsavedId = await repo.allocateObservationId()
+      const added = await repo.addFavoriteUser(unsavedId, userId)
+      const removed = await repo.removeFavoriteUser(unsavedId, userId)
+
+      expect(added).to.be.null
+      expect(removed).to.be.null
+      expect(await repo.findById(unsavedId)).to.be.null
+    })
+
+    it('returns null if the observation id is invalid', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+
+      expect(await repo.addFavoriteUser('not an object id', userId)).to.be.null
+      expect(await repo.removeFavoriteUser('not an object id', userId)).to.be.null
+    })
+  })
+
+  describe('updating important flags', function () {
+
+    let obs: Observation
+
+    beforeEach(async function () {
+      const id = await repo.allocateObservationId()
+      const formEntryId = (await repo.nextFormEntryIds())[0]
+      const attrs = observationStub(id, event.id)
+      attrs.properties.forms = [
+        { id: formEntryId, formId: event.forms[0].id, field1: 'makes it valid' }
+      ]
+      obs = await repo.save(Observation.evaluate(attrs, event)) as Observation
+
+      expect(obs).to.be.instanceOf(Observation)
+      expect(obs.important).to.be.undefined
+    })
+
+    it('sets the important flag', async function () {
+
+      const importantFlag = { userId: new mongoose.Types.ObjectId().toHexString(), timestamp: new Date(), description: 'look at this' }
+      const updated = await repo.flagImportant(obs.id, importantFlag) as ObservationAttrs
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(updated.id).to.equal(obs.id)
+      expect(updated.important).to.deep.equal(importantFlag)
+      expect(updated.lastModified.getTime()).to.be.at.least(obs.lastModified.getTime())
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(updated))
+    })
+
+    it('sets the important flag without a description', async function () {
+
+      const importantFlag = { userId: new mongoose.Types.ObjectId().toHexString(), timestamp: new Date() }
+      const updated = await repo.flagImportant(obs.id, importantFlag) as ObservationAttrs
+      const doc = await model.findById(obs.id).lean()
+
+      expect(_.omitBy(updated.important, _.isUndefined)).to.deep.equal(importantFlag)
+      expect(doc?.important).to.not.have.property('description')
+    })
+
+    it('replaces an existing important flag', async function () {
+
+      const flag1 = { userId: new mongoose.Types.ObjectId().toHexString(), timestamp: new Date(Date.now() - 1000), description: 'first' }
+      const flag2 = { userId: new mongoose.Types.ObjectId().toHexString(), timestamp: new Date() }
+      await repo.flagImportant(obs.id, flag1)
+      const updated = await repo.flagImportant(obs.id, flag2) as ObservationAttrs
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(_.omitBy(updated.important, _.isUndefined)).to.deep.equal(flag2)
+      expect(_.omitBy(fetched.important, _.isUndefined)).to.deep.equal(flag2)
+    })
+
+    it('removes the important flag', async function () {
+
+      const importantFlag = { userId: new mongoose.Types.ObjectId().toHexString(), timestamp: new Date(), description: 'look at this' }
+      await repo.flagImportant(obs.id, importantFlag)
+      const updated = await repo.unflagImportant(obs.id) as ObservationAttrs
+      const fetched = await repo.findById(obs.id) as Observation
+      const doc = await model.findById(obs.id).lean()
+
+      expect(updated.id).to.equal(obs.id)
+      expect(updated.important).to.be.undefined
+      expect(fetched.important).to.be.undefined
+      expect(doc).to.not.have.property('important')
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(updated))
+    })
+
+    it('does not modify other observation attributes', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      await repo.addFavoriteUser(obs.id, userId)
+      const favorited = await repo.findById(obs.id) as Observation
+      const flagged = await repo.flagImportant(obs.id, { userId, timestamp: new Date(), description: 'look at this' }) as ObservationAttrs
+      const unflagged = await repo.unflagImportant(obs.id) as ObservationAttrs
+
+      expect(_.omit(copyObservationAttrs(flagged), 'important', 'lastModified'))
+        .to.deep.equal(_.omit(copyObservationAttrs(favorited), 'important', 'lastModified'))
+      expect(_.omit(copyObservationAttrs(unflagged), 'lastModified'))
+        .to.deep.equal(_.omit(copyObservationAttrs(favorited), 'lastModified'))
+    })
+
+    it('returns null if the observation does not exist', async function () {
+
+      const unsavedId = await repo.allocateObservationId()
+      const flagged = await repo.flagImportant(unsavedId, { userId: new mongoose.Types.ObjectId().toHexString(), timestamp: new Date() })
+      const unflagged = await repo.unflagImportant(unsavedId)
+
+      expect(flagged).to.be.null
+      expect(unflagged).to.be.null
+      expect(await repo.findById(unsavedId)).to.be.null
+    })
+
+    it('returns null if the observation id is invalid', async function () {
+
+      expect(await repo.flagImportant('not an object id', { timestamp: new Date() })).to.be.null
+      expect(await repo.unflagImportant('not an object id')).to.be.null
+    })
+  })
+
   describe('dispatching domain events', function () {
 
     let obs: Observation

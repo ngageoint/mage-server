@@ -14,7 +14,7 @@ describe('ExportListComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [ExportListComponent],
+      imports: [ExportListComponent],
       providers: [
         { provide: ExportService, useValue: exportService },
         { provide: SidebarService, useValue: sidebarService }

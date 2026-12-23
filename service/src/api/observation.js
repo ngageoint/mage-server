@@ -308,31 +308,6 @@ Observation.prototype.update = function (observationId, observation, callback) {
   );
 };
 
-Observation.prototype.addFavorite = function (observationId, user, callback) {
-  ObservationModel.addFavorite(this._event, observationId, user, callback);
-};
-
-Observation.prototype.removeFavorite = function (observation, user, callback) {
-  ObservationModel.removeFavorite(this._event, observation, user, callback);
-};
-
-Observation.prototype.addImportant = function (
-  observationId,
-  important,
-  callback
-) {
-  ObservationModel.addImportant(
-    this._event,
-    observationId,
-    important,
-    callback
-  );
-};
-
-Observation.prototype.removeImportant = function (observation, callback) {
-  ObservationModel.removeImportant(this._event, observation, callback);
-};
-
 Observation.prototype.addState = function (observationId, state, callback) {
   ObservationModel.addState(this._event, observationId, state, (err, state) => {
     if (!err) {

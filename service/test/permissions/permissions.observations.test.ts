@@ -6,7 +6,7 @@ import { Attachment, copyObservationAttrs, Observation, ObservationAttrs } from 
 import { EventPermissionServiceImpl } from '../../lib/permissions/permissions.events'
 import { UserWithRole } from '../../lib/permissions/permissions.role-based.base'
 import { expect } from 'chai'
-import { ObservationPermission } from '../../lib/entities/authorization/entities.permissions'
+import { MageEventPermission, ObservationPermission } from '../../lib/entities/authorization/entities.permissions'
 import { ErrPermissionDenied, MageError, PermissionDeniedError } from '../../lib/app.api/app.api.errors'
 import uniqid from 'uniqid'
 import { FormFieldType } from '../../lib/entities/events/entities.events.forms'
@@ -186,6 +186,69 @@ describe('observation permissions service', function() {
           expect(denied).to.be.instanceOf(MageError)
           expect(denied?.code).to.equal(ErrPermissionDenied)
           expect(denied?.data.permission).to.equal('READ_OBSERVATION')
+        })
+      })
+    })
+  })
+
+  describe('flag important permission', function() {
+
+    it('grants when the context user role has permission to update events', async function() {
+
+      user.roleId.permissions = [ MageEventPermission.UPDATE_EVENT ]
+      eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+      const denied = await permissions.ensureFlagImportantPermission(context)
+
+      expect(denied).to.be.null
+    })
+
+    it('grants when the context event acl grants the user update access', async function() {
+
+      user.roleId.permissions = []
+      eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x === EventAccessType.Update)).resolves(true)
+      eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x !== EventAccessType.Update)).resolves(false)
+      const denied = await permissions.ensureFlagImportantPermission(context)
+
+      expect(denied).to.be.null
+    })
+
+    describe('denies', function() {
+
+      const denyTests: [ testName: string, setupContext: () => any ][] = [
+        [
+          'with empty permissions and without event update access',
+          () => {
+            eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+          }
+        ],
+        [
+          'with observation update and read permissions but without event update access',
+          () => {
+            user.roleId.permissions = [
+              ObservationPermission.UPDATE_OBSERVATION_ALL,
+              ObservationPermission.UPDATE_OBSERVATION_EVENT,
+              ObservationPermission.READ_OBSERVATION_ALL,
+              ObservationPermission.CREATE_OBSERVATION
+            ]
+            eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+            eventPermissions.userIsParticipantInEvent(Arg.all()).resolves(true)
+          }
+        ],
+        [
+          'with event read access but without event update access',
+          () => {
+            eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x === EventAccessType.Read)).resolves(true)
+            eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x !== EventAccessType.Read)).resolves(false)
+          }
+        ]
+      ]
+      denyTests.forEach(([ testName, setupContext ]) => {
+        it(testName, async function() {
+          setupContext()
+          const denied = await permissions.ensureFlagImportantPermission(context)
+          expect(denied).to.be.instanceOf(MageError)
+          expect(denied?.code).to.equal(ErrPermissionDenied)
+          expect(denied?.data.permission).to.equal(MageEventPermission.UPDATE_EVENT)
         })
       })
     })

@@ -55,12 +55,7 @@ import { LayersComponent } from '../map/layers/layers.component'
 import { LayersControlComponent } from '../map/controls/layers-control.component';
 import { MapComponent } from '../map/map.component';
 import { ExportComponent } from '../export/export.component';
-import { ExportCreateComponent } from '../export/export-create/export-create.component';
-import { ObservationPreviewItemComponent } from '../export/export-create/observation-preview-item.component';
-import { ExportListComponent } from '../export/export-list/export-list.component';
-import { ExportListItemComponent } from '../export/export-list/export-list-item.component';
 import { ExportViewComponent } from '../export/export-view/export-view.component';
-import { ExportEmptyComponent } from '../export/export-empty/export-empty.component';
 import { ObservationFieldFilterComponent } from '../observation/observation-filter/observation-field-filter.component';
 import { ObservationFilterDialogComponent } from '../observation/observation-filter/observation-filter.component';
 import { EventMemberFilterComponent } from '../event/event-member-filter.component';
@@ -197,12 +192,6 @@ class AngularModule { }
   declarations: [
     AddObservationComponent,
     CoordinateSystemComponent,
-    ExportComponent,
-    ExportCreateComponent,
-    ExportEmptyComponent,
-    ExportListComponent,
-    ExportListItemComponent,
-    ExportViewComponent,
     HomeComponent,
     LayersControlComponent,
     LocationComponent,
@@ -257,7 +246,8 @@ class AngularModule { }
     IngressModule,
     MomentModule,
     ObservationAttachmentModule,
-    ObservationPreviewItemComponent,
+    ExportViewComponent,
+    ExportComponent,
     ObservationEditModule,
     StaticIconModule,
     UserAvatarModule,

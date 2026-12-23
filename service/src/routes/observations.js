@@ -1,11 +1,9 @@
 module.exports = function (app, security) {
-  const async = require("async"),
-    api = require("../api"),
+  const api = require("../api"),
     log = require("winston"),
     archiver = require("archiver"),
     path = require("path"),
     environment = require("../environment/env"),
-    Team = require("../models/team"),
     { default: turfCentroid } = require("@turf/centroid"),
     observationXform = require("../transformers/observation"),
     { userRoleHasPermission } = require('../permissions/permissions.role-based.base'),
@@ -34,61 +32,6 @@ module.exports = function (app, security) {
       }
     }
     res.sendStatus(403);
-  }
-
-  function validateObservationCreateAccess(validateObservationId) {
-    return function (req, res, next) {
-      if (!userRoleHasPermission(req.user, "CREATE_OBSERVATION")) {
-        return res.sendStatus(403);
-      }
-
-      const tasks = [];
-      if (validateObservationId) {
-        tasks.push(function (done) {
-          /*
-          TODO: this is validating the id from body document, but should it
-          validate the id from the url path instead? the path id is the one
-          that is passed down to the update operation
-          */
-          new api.Observation().validateObservationId(req.param("id"), done);
-        });
-      }
-
-      tasks.push(function (done) {
-        Team.teamsForUserInEvent(req.user, req.event, function (err, teams) {
-          if (err) return next(err);
-
-          if (teams.length === 0) {
-            return res
-              .status(403)
-              .send(
-                "Cannot submit an observation for an event that you are not part of."
-              );
-          }
-
-          done();
-        });
-      });
-
-      async.series(tasks, next);
-    };
-  }
-
-  function authorizeEventAccess(collectionPermission, aclPermission) {
-    return async function (req, res, next) {
-      if (userRoleHasPermission(req.user, collectionPermission)) {
-        return next();
-      }
-      const hasPermission = await eventPermissions.userHasEventPermission(
-        req.event,
-        req.user.id,
-        aclPermission
-      );
-      if (hasPermission) {
-        return next();
-      }
-      res.sendStatus(403);
-    };
   }
 
   async function authorizeDeleteAccess(req, res, next) {
@@ -208,128 +151,6 @@ module.exports = function (app, security) {
           }
 
           archive.finalize();
-        }
-      );
-    }
-  );
-
-  app.put(
-    "/api/events/:eventId/observations/:observationIdInPath/favorite",
-    security.authentication.bearerAuthentication,
-    /*
-    TODO: this is a strange permission check.  this is because the request
-    modifies data, but there is a USER_NO_EDIT_ROLE role that has permission to
-    create observations, but not edit them.  however, simply being an event
-    participant with read access would seem to be enough for permission to
-    favorite an observation, because this does not mutate actual observation
-    form data.
-    */
-    validateObservationCreateAccess(false),
-    function (req, res, next) {
-      new api.Observation(req.event).addFavorite(
-        req.params.observationIdInPath,
-        req.user,
-        function (err, updatedObservation) {
-          if (err) {
-            return next(err);
-          }
-          if (!updatedObservation) {
-            return res
-              .status(404)
-              .send(
-                `Observation with ID ${req.params.observationIdInPath} does not exist`
-              );
-          }
-          const response = observationXform.transform(
-            updatedObservation,
-            transformOptions(req)
-          );
-          res.json(response);
-        }
-      );
-    }
-  );
-
-  app.delete(
-    "/api/events/:eventId/observations/:observationIdInPath/favorite",
-    security.authentication.bearerAuthentication,
-    /* TODO: see above note on PUT favorite permission check */
-    validateObservationCreateAccess(false),
-    function (req, res, next) {
-      new api.Observation(req.event).removeFavorite(
-        req.params.observationIdInPath,
-        req.user,
-        function (err, updatedObservation) {
-          if (err) return next(err);
-          if (!updatedObservation)
-            return res
-              .status(404)
-              .send(
-                "Observation with id " +
-                req.params.observationIdInPath +
-                " does not exist"
-              );
-
-          const response = observationXform.transform(
-            updatedObservation,
-            transformOptions(req)
-          );
-          res.json(response);
-        }
-      );
-    }
-  );
-
-  app.put(
-    "/api/events/:eventId/observations/:observationId/important",
-    security.authentication.bearerAuthentication,
-    authorizeEventAccess("UPDATE_EVENT", "update"),
-    function (req, res, next) {
-      const important = {
-        userId: req.user._id,
-        timestamp: new Date(),
-        description: req.body.description,
-      };
-
-      new api.Observation(req.event).addImportant(
-        req.observation._id,
-        important,
-        function (err, updatedObservation) {
-          if (err) return next(err);
-          if (!updatedObservation)
-            return res
-              .status(404)
-              .send("Observation with id " + req.params.id + " does not exist");
-
-          const response = observationXform.transform(
-            updatedObservation,
-            transformOptions(req)
-          );
-          res.json(response);
-        }
-      );
-    }
-  );
-
-  app.delete(
-    "/api/events/:eventId/observations/:observationId/important",
-    security.authentication.bearerAuthentication,
-    authorizeEventAccess("UPDATE_EVENT", "update"),
-    function (req, res, next) {
-      new api.Observation(req.event).removeImportant(
-        req.observation._id,
-        function (err, updatedObservation) {
-          if (err) return next(err);
-          if (!updatedObservation)
-            return res
-              .status(404)
-              .send("Observation with id " + req.params.id + " does not exist");
-
-          const response = observationXform.transform(
-            updatedObservation,
-            transformOptions(req)
-          );
-          res.json(response);
         }
       );
     }

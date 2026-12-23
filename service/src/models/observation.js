@@ -411,6 +411,9 @@ exports.removeObservation = function (event, observationId, callback) {
   );
 };
 
+/**
+ * TODO: This does not remove the user from the observation favorite list.
+ */
 exports.removeUser = function (user, callback) {
   const condition = { userId: user._id };
   const update = { '$unset': { userId: true } };
@@ -469,56 +472,6 @@ exports.addState = function (event, id, state, callback) {
     () => callback(null, state),
     err => callback(err, state)
   );
-};
-
-exports.addFavorite = function (event, observationId, user, callback) {
-  const update = {
-    $addToSet: {
-      favoriteUserIds: user._id
-    }
-  };
-
-  observationModel(event)
-    .findByIdAndUpdate(observationId, update, { new: true })
-    .populate({ path: 'userId', select: 'displayName' })
-    .exec().then(r => callback(null, r), e => callback(e));
-};
-
-exports.removeFavorite = function (event, observationId, user, callback) {
-  const update = {
-    $pull: {
-      favoriteUserIds: user._id
-    }
-  };
-
-  observationModel(event)
-    .findByIdAndUpdate(observationId, update, { new: true })
-    .populate({ path: 'userId', select: 'displayName' })
-    .exec().then(r => callback(null, r), e => callback(e));
-};
-
-exports.addImportant = function (event, observationId, important, callback) {
-  const update = { important };
-
-  observationModel(event)
-    .findByIdAndUpdate(observationId, update, { new: true })
-    .populate({ path: 'userId', select: 'displayName' })
-    .populate({ path: 'important.userId', select: 'displayName' })
-    .exec().then(r => callback(null, r), e => callback(e));
-}
-
-exports.removeImportant = function (event, id, callback) {
-  const update = {
-    '$unset': {
-      important: 1
-    }
-  };
-
-  observationModel(event)
-    .findByIdAndUpdate(id, update, { new: true })
-    .populate({ path: 'userId', select: 'displayName' })
-    .populate({ path: 'important.userId', select: 'displayName' })
-    .exec().then(r => callback(null, r), e => callback(e));
 };
 
 exports.getAttachment = function (event, observationId, attachmentId, callback) {

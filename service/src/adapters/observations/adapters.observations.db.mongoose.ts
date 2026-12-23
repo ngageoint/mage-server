@@ -7,6 +7,7 @@ import { MageEventModelInstance } from '../../models/event'
 import { pageOf, PageOf, PagingParameters } from '../../entities/entities.global'
 import { MongooseMageEventRepository } from '../events/adapters.events.db.mongoose'
 import { EventEmitter } from 'events'
+import { UserId } from '../../entities/users/entities.users'
 import { asyncIterable } from '../adapters.db.mongoose'
 
 export type ObservationIdDocument = mongoose.Document
@@ -161,12 +162,41 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
     return null
   }
 
+  async addFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null> {
+    return await this.#atomicUpdate(observationId, { $addToSet: { favoriteUserIds: new mongoose.Types.ObjectId(userId) } })
+  }
+
+  async removeFavoriteUser(observationId: ObservationId, userId: UserId): Promise<ObservationAttrs | null> {
+    return await this.#atomicUpdate(observationId, { $pull: { favoriteUserIds: new mongoose.Types.ObjectId(userId) } })
+  }
+
+  async flagImportant(observationId: ObservationId, importantFlag: ObservationImportantFlag): Promise<ObservationAttrs | null> {
+    const important: legacy.ObservationDocumentImportantFlag = {
+      userId: importantFlag.userId ? new mongoose.Types.ObjectId(importantFlag.userId) : undefined,
+      timestamp: importantFlag.timestamp,
+      description: importantFlag.description,
+    }
+    return await this.#atomicUpdate(observationId, { $set: { important } })
+  }
+
+  async unflagImportant(observationId: ObservationId): Promise<ObservationAttrs | null> {
+    return await this.#atomicUpdate(observationId, { $unset: { important: 1 } })
+  }
+
   async nextFormEntryIds(count: number = 1): Promise<FormEntryId[]> {
     return Array.from({ length: count }).map(() => (new mongoose.Types.ObjectId()).toHexString())
   }
 
   async nextAttachmentIds(count: number = 1): Promise<AttachmentId[]> {
     return Array.from({ length: count }).map(() => (new mongoose.Types.ObjectId()).toHexString())
+  }
+
+  async #atomicUpdate(observationId: ObservationId, update: mongoose.UpdateQuery<legacy.ObservationDocument>): Promise<ObservationAttrs | null> {
+    if (!mongoose.Types.ObjectId.isValid(observationId)) {
+      return null
+    }
+    const doc = await this.model.findByIdAndUpdate(observationId, update, { new: true })
+    return doc ? this.entityForDocument(doc) : null
   }
 }
 

@@ -71,6 +71,48 @@ export interface SaveObservationRequest extends ObservationRequest {
   observation: ExoObservationMod
 }
 
+export interface ObservationFavoriteRequest extends ObservationRequest {
+  observationId: ObservationId
+}
+
+/**
+ * Mark the observation as a favorite of the requesting user.
+ */
+export interface AddObservationFavorite {
+  (req: ObservationFavoriteRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
+/**
+ * Remove the observation from the requesting user's favorites.
+ */
+export interface RemoveObservationFavorite {
+  (req: ObservationFavoriteRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
+export interface FlagObservationImportantRequest extends ObservationRequest {
+  observationId: ObservationId
+  description?: string | undefined
+}
+
+/**
+ * Flag the observation as important on behalf of the requesting user, with an
+ * optional description, replacing any existing important flag.
+ */
+export interface FlagObservationImportant {
+  (req: FlagObservationImportantRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
+export interface UnflagObservationImportantRequest extends ObservationRequest {
+  observationId: ObservationId
+}
+
+/**
+ * Remove the observation's important flag.
+ */
+export interface UnflagObservationImportant {
+  (req: UnflagObservationImportantRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
 export interface StoreAttachmentContent {
   (req: StoreAttachmentContentRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InvalidInputError | InfrastructureError>>
 }
@@ -252,7 +294,17 @@ export interface ObservationPermissionService {
    */
   ensureUpdateObservationPermission(context: ObservationRequestContext): Promise<null | PermissionDeniedError>
   ensureStoreAttachmentContentPermission(context: ObservationRequestContext, observation: Observation, attachmentId: AttachmentId): Promise<null | PermissionDeniedError>
+  /**
+   * Read permission applies when reading observations, as well as when
+   * adding or removing an observation from the requesting user's favorites,
+   * because favorites do not modify the observation's content.
+   */
   ensureReadObservationPermission(context: ObservationRequestContext): Promise<null | PermissionDeniedError>
+  /**
+   * Flag important permission applies when setting or removing the important
+   * flag on an observation.
+   */
+  ensureFlagImportantPermission(context: ObservationRequestContext): Promise<null | PermissionDeniedError>
 }
 
 export function parseConditionFilter(condition: any): Condition | undefined {
