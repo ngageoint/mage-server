@@ -419,81 +419,71 @@ module.exports = function (app, security) {
     '/api/authentication/configuration/',
     security.authentication.bearerAuthentication,
     access.authorize('UPDATE_AUTH_CONFIG'),
-    function (req, res, next) {
-      const newConfig = {
-        name: req.body.name,
-        type: req.body.type,
-        title: req.body.title,
-        textColor: req.body.textColor,
-        buttonColor: req.body.buttonColor,
-        buttonText: req.body.buttonText,
-        icon: req.body.icon,
-        enabled: JSON.parse(req.body.enabled),
-        settings: {}
-      };
+    async function (req, res, next) {
+      try {
+        const newConfig = {
+          name: req.body.name,
+          type: req.body.type,
+          title: req.body.title,
+          textColor: req.body.textColor,
+          buttonColor: req.body.buttonColor,
+          buttonText: req.body.buttonText,
+          icon: req.body.icon,
+          enabled: JSON.parse(req.body.enabled),
+          settings: {}
+        };
 
-      const securityData = {};
+        const securityData = {};
 
-      const { settings } = req.body;
+        const { settings } = req.body;
 
-      Object.keys(omitLegacySecurityPolicySettings(newConfig.type, settings)).forEach(key => {
-        if (legacyEnrollmentSettingKeys.includes(key)) {
-          return;
-        }
-        if (blacklist && blacklist.indexOf(key.toLowerCase()) != -1) {
-          if (AuthenticationConfiguration.secureMask !== settings[key]) {
-            securityData[key] = settings[key];
+        Object.keys(omitLegacySecurityPolicySettings(newConfig.type, settings)).forEach(key => {
+          if (legacyEnrollmentSettingKeys.includes(key)) {
+            return;
           }
-        } else {
-          newConfig.settings[key] = settings[key];
-        }
-      });
+          if (blacklist && blacklist.indexOf(key.toLowerCase()) != -1) {
+            if (AuthenticationConfiguration.secureMask !== settings[key]) {
+              securityData[key] = settings[key];
+            }
+          } else {
+            newConfig.settings[key] = settings[key];
+          }
+        });
 
-      const userEnrollmentPolicy = enrollmentPolicyForLegacySettings(settings);
-      newConfig.deviceEnrollmentPolicy = deviceEnrollmentPolicyForLegacySettings(settings);
-      /*
-       TODO: the legacy api does not represent the role to assign, so assign the role legacy authentication assigned.
-       this should be obsolete once the legacy AuthenticationConfiguration model is fully migrated to the
-       typescript layered architecture
-       */
-      const securityPolicySaved = isLocalConfig(newConfig) ?
-        saveSecurityPolicyForLegacySettings(settings) :
-        Promise.resolve();
-      securityPolicySaved.then(() => {
-        return util.promisify(Role.getRole)(defaultEnrollmentRoleName);
-      }).then(role => {
-        if (role) {
-          newConfig.userEnrollmentPolicy = { ...userEnrollmentPolicy, assignRole: role.id };
-        }
-        else {
+        const userEnrollmentPolicy = enrollmentPolicyForLegacySettings(settings);
+        newConfig.deviceEnrollmentPolicy = deviceEnrollmentPolicyForLegacySettings(settings);
+        /*
+         TODO: the legacy api does not represent the role to assign, so assign the role legacy authentication assigned.
+         this should be obsolete once the legacy AuthenticationConfiguration model is fully migrated to the
+         typescript layered architecture
+         */
+        const role = await util.promisify(Role.getRole)(defaultEnrollmentRoleName);
+        if (!role) {
           log.error(`role ${defaultEnrollmentRoleName} does not exist to assign to users enrolling from identity provider ${newConfig.name}`);
-          return res.status(500).json({ message: 'internal server error: failed to locate default role for identity provider enrollment policy' })
+          return res.status(500).json({ message: 'internal server error: failed to locate default role for identity provider enrollment policy' });
         }
-        return AuthenticationConfiguration.create(newConfig);
-      }).then(config => {
+        newConfig.userEnrollmentPolicy = { ...userEnrollmentPolicy, assignRole: role.id };
+        if (isLocalConfig(newConfig)) {
+          await saveSecurityPolicyForLegacySettings(settings);
+        }
+        const created = await AuthenticationConfiguration.create(newConfig);
         //Create secure data, if any
-        const response = [];
-        response.push(Promise.resolve(config));
         if (Object.keys(securityData).length > 0) {
           const sss = new SecretStoreService();
-          response.push(sss.write(config._id, securityData));
+          await sss.write(created._id, securityData);
         }
-        return Promise.all(response);
-      }).then(response => {
         // Append secure data to config for the purposes of configuring passport
-        const config = response[0];
-        return SecurePropertyAppender.appendToConfig(config);
-      }).then(config => {
+        const config = await SecurePropertyAppender.appendToConfig(created);
         log.info("Creating new authentication strategy " + config.type + " (" + config.title + ")", {
           createdBy: req.user.username
         });
         const strategy = require('../authentication/' + config.type);
         strategy.initialize(config);
-
-        return transformToLegacyJson(config);
-      }).then(json => {
-        res.json(json);
-      }).catch(err => next(err));
+        res.json(await transformToLegacyJson(config));
+      }
+      catch (err) {
+        next(err);
+      }
     });
 
   app.delete(

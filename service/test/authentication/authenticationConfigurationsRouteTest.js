@@ -475,6 +475,31 @@ describe('authentication configuration routes', function () {
       expect(create).not.to.have.been.called;
     });
 
+    it('stops without saving anything after responding that the default role does not exist', async function () {
+
+      mockTokenWithPermission('UPDATE_AUTH_CONFIG');
+      sinon.stub(Role, 'getRole').withArgs('USER_ROLE').yields(null, null);
+      const create = stubCreate();
+      const policyBefore = await localIdp.service.readSecurityPolicy();
+
+      await request(app)
+        .post('/api/authentication/configuration/')
+        .set('Accept', 'application/json')
+        .set('Authorization', 'Bearer 12345')
+        .send({
+          ...postBody,
+          settings: { ...postBody.settings, clientSecret: 'secret', passwordPolicy: { numbersEnabled: true, numbers: 2 } }
+        })
+        .expect(500)
+        .expect(res => {
+          expect(res.body.message).to.match(/failed to locate default role/);
+        });
+
+      expect(create).not.to.have.been.called;
+      expect(SecretStoreService.prototype.write).not.to.have.been.called;
+      expect(await localIdp.service.readSecurityPolicy()).to.deep.equal(policyBefore);
+    });
+
     it('saves the legacy local security settings to the local identity provider', async function () {
 
       mockTokenWithPermission('UPDATE_AUTH_CONFIG');
