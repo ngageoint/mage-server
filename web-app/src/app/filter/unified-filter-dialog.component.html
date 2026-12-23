@@ -1,0 +1,122 @@
+<h2 mat-dialog-title>Filter</h2>
+
+<div mat-dialog-content>
+  <div class="dialog-content">
+    <mat-form-field appearance="fill">
+      <mat-label>Events</mat-label>
+      <mat-select [value]="selectedEvent()" [compareWith]="compareEvents" (selectionChange)="onEventChange($event.value)">
+        @for (event of events(); track event.id) {
+          <mat-option [value]="event">{{event.name}}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Teams</mat-label>
+      <mat-chip-grid #teamChipGrid aria-label="Selected teams">
+        @for (team of selectedTeams(); track team.id) {
+          <mat-chip-row (removed)="removeTeam(team)">
+            {{team.name}}
+            <button matChipRemove [attr.aria-label]="'Remove ' + team.name">
+              <mat-icon>cancel</mat-icon>
+            </button>
+          </mat-chip-row>
+        }
+        <input
+          placeholder="Select teams..."
+          [formControl]="teamInputControl"
+          [matAutocomplete]="teamAuto"
+          [matChipInputFor]="teamChipGrid"
+          [matChipInputSeparatorKeyCodes]="separatorKeysCodes" />
+      </mat-chip-grid>
+      <mat-autocomplete #teamAuto="matAutocomplete" [displayWith]="emptyDisplay" (optionSelected)="onTeamSelected($event)">
+        @for (team of availableTeams(); track team.id) {
+          <mat-option [value]="team">{{team.name}}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Users</mat-label>
+      <mat-chip-grid #userChipGrid aria-label="Selected users">
+        @for (user of selectedUsers(); track user.id) {
+          <mat-chip-row (removed)="removeUser(user)">
+            {{user.displayName}}
+            <button matChipRemove [attr.aria-label]="'Remove ' + user.displayName">
+              <mat-icon>cancel</mat-icon>
+            </button>
+          </mat-chip-row>
+        }
+        <input
+          placeholder="Select users..."
+          [formControl]="userInputControl"
+          [matAutocomplete]="userAuto"
+          [matChipInputFor]="userChipGrid"
+          [matChipInputSeparatorKeyCodes]="separatorKeysCodes" />
+      </mat-chip-grid>
+      <mat-autocomplete #userAuto="matAutocomplete" [displayWith]="emptyDisplay" (optionSelected)="onUserSelected($event)">
+        @for (user of availableUsers(); track user.id) {
+          <mat-option [value]="user">{{user.displayName}}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill">
+      <mat-label>Forms</mat-label>
+      <mat-chip-grid #formChipGrid aria-label="Selected forms">
+        @for (form of selectedForms(); track form.id) {
+          <mat-chip-row (removed)="removeForm(form)">
+            {{form.name}}
+            <button matChipRemove [attr.aria-label]="'Remove ' + form.name">
+              <mat-icon>cancel</mat-icon>
+            </button>
+          </mat-chip-row>
+        }
+        <input
+          placeholder="Select forms..."
+          [formControl]="formInputControl"
+          [matAutocomplete]="formAuto"
+          [matChipInputFor]="formChipGrid"
+          [matChipInputSeparatorKeyCodes]="separatorKeysCodes" />
+      </mat-chip-grid>
+      <mat-autocomplete #formAuto="matAutocomplete" [displayWith]="emptyDisplay" (optionSelected)="onFormSelected($event)">
+        @for (form of availableForms(); track form.id) {
+          <mat-option [value]="form">{{form.name}}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+
+    <mat-form-field appearance="fill" class="time-field">
+      <mat-label>Time</mat-label>
+      <mat-select [(value)]="intervalChoice" [compareWith]="compareIntervalChoices">
+        @for (choice of intervalChoices; track choice.filter) {
+          <mat-option [value]="choice">{{choice.label}}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (intervalChoice().filter === 'custom') {
+      <div class="datetime">
+        <div class="datetime__pickers">
+          <datetime-picker title="Start" [datetime]="defaultStartDate" [timezone]="timeZone()" (dateTimeChange)="onStartDate($event)"></datetime-picker>
+          <datetime-picker title="End" [datetime]="defaultEndDate" [timezone]="timeZone()" (dateTimeChange)="onEndDate($event)"></datetime-picker>
+        </div>
+        <button matButton="outlined" type="button" class="timezone__button" (click)="onTimezone()">
+          @if (timeZone() === 'local') {
+            <span>Local ({{localOffset}})</span>
+          } @else {
+            <span>GMT (+00:00)</span>
+          }
+        </button>
+      </div>
+      @if (customRangeError()) {
+        <div class="custom-error" role="alert">{{customRangeError()}}</div>
+      }
+    }
+  </div>
+</div>
+
+<div mat-dialog-actions align="end">
+  <button matButton (click)="onCancel()">Cancel</button>
+  <button matButton="filled" cdkFocusInitial (click)="onFilter()">Filter</button>
+</div>

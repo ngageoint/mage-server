@@ -286,6 +286,10 @@ function buildObservationFilter(where: FindObservationsWhere): FilterQuery<legac
     query.push({ 'userId': { $in: where.userIsAnyOf } })
   }
 
+  if (where.formIsAnyOf !== undefined) {
+    query.push({ 'properties.forms.formId': { $in: where.formIsAnyOf } })
+  }
+
   return query.length ? { $and: query } : {}
 }
 

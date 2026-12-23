@@ -542,6 +542,7 @@ export class EventService {
     if (observationFilter?.fieldFilter) params.filter = observationFilter.fieldFilter;
     if (observationFilter?.memberFilter?.teamIds?.length) params.teams = observationFilter.memberFilter.teamIds;
     if (observationFilter?.memberFilter?.userIds?.length) params.users = observationFilter.memberFilter.userIds;
+    if (observationFilter?.formIds?.length) params.forms = observationFilter.formIds;
 
     return params;
   }
