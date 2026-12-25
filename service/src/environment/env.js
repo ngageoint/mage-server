@@ -60,7 +60,7 @@ const mongoConfig = {
   tlsInsecure: process.env.MAGE_MONGO_TLS_INSECURE || null
 };
 
-const port = [ process.env.MAGE_PORT, process.env.PORT, 4242 ].map(parseInt).find(x => typeof x === 'number' && !isNaN(x));
+const port = [ process.env.MAGE_PORT, process.env.PORT, 4242 ].map(x => parseInt(x)).find(x => typeof x === 'number' && !isNaN(x));
 
 const environment = {
   address: process.env.MAGE_ADDRESS || '0.0.0.0',
