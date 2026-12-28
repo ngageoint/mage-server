@@ -3,7 +3,6 @@ import { Api, AuthenticationStrategy } from '../api/api.entity';
 import { UserService } from '../user/user.service';
 import { SignupEvent } from './authentication/@types/signup';
 import { User } from 'core-lib-src/user';
-import * as _ from 'underscore';
 import { SessionService } from 'mage-web-app/http/session.service';
 import { AuthenticationComponent } from './authentication/authentication.component';
 import { AuthorizationComponent, AuthorizationEvent } from './authorization/authorization.component';
@@ -89,7 +88,7 @@ export class IngressComponent {
   readonly api = input<Api>();
   readonly landing = input<boolean>();
   readonly complete = output<void>();
-  readonly cancel = output<void>();
+  readonly cancelOutput = output<void>();
   readonly title = output<string>();
 
   public readonly IngressState: typeof IngressState = IngressState;
@@ -117,7 +116,7 @@ export class IngressComponent {
   private emitTitle(): void {
     const titles: Record<IngressState, string> = {
       [IngressState.Initialize]: 'Initialize Mage',
-      [IngressState.Signin]: 'Sign in to Mage',
+      [IngressState.Signin]: 'Sign into Mage',
       [IngressState.Signup]: 'Create Account',
       [IngressState.Authorization]: 'Access Code',
       [IngressState.Disclaimer]: this.api()?.disclaimer?.title || 'Terms & Conditions',
@@ -193,7 +192,7 @@ export class IngressComponent {
         this.ingress.set(new Signin());
         this.emitTitle();
       } else {
-        this.cancel.emit();
+        this.cancelOutput.emit();
       }
     }
   }

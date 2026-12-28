@@ -22,16 +22,16 @@ export class DisclaimerComponent {
   readonly text = input<string>();
   readonly compact = input<boolean>(false);
 
-  readonly close = output<DisclaimerCloseEvent>();
+  readonly closeEvent = output<DisclaimerCloseEvent>();
 
   onAccept(): void {
-    this.close.emit({
+    this.closeEvent.emit({
       reason: DisclaimerCloseReason.ACCEPT
     })
   }
 
   onReject(): void {
-    this.close.emit({
+    this.closeEvent.emit({
       reason: DisclaimerCloseReason.REJECT
     })
   }

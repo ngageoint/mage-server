@@ -2,6 +2,8 @@ import { Component, input, output, inject } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UserService } from '../../user/user.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonModule } from '@angular/material/button';
 
 export interface AuthorizationEvent {
   token: string
@@ -13,6 +15,8 @@ export interface AuthorizationEvent {
     styleUrls: ['./authorization.component.scss'],
     imports: [
       MatFormFieldModule,
+      MatInputModule,
+      MatButtonModule,
       ReactiveFormsModule
     ]
 })

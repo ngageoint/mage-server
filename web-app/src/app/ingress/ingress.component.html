@@ -12,7 +12,7 @@
     }
     @case (IngressState.Disclaimer) {
       <div class="state" animate.enter="slide-x-enter" animate.leave="slide-x-leave">
-        <disclaimer [title]="api()?.disclaimer?.title" [text]="api()?.disclaimer?.text" [compact]="!landing()" (close)="onDisclaimer($event)"></disclaimer>
+        <disclaimer [title]="api()?.disclaimer?.title" [text]="api()?.disclaimer?.text" [compact]="!landing()" (closeEvent)="onDisclaimer($event)"></disclaimer>
       </div>
     }
     @case (IngressState.Signup) {
