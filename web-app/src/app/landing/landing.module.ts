@@ -17,14 +17,12 @@ const routes: Routes = [{
 }];
 
 @NgModule({
-  declarations: [
-    LandingComponent,
-    InfoComponent
-  ],
   imports: [
     CommonModule,
     IngressModule,
-    RouterModule.forChild(routes)
+    RouterModule.forChild(routes),
+    InfoComponent,
+    LandingComponent
   ],
   exports: [ RouterModule ]
 })

@@ -94,7 +94,6 @@ import {
 import { ObservationEditModule } from '../observation/observation-edit/observation-edit.module';
 
 import { FeedItemComponent } from '../feed/feed-item/feed-item.component';
-import { FeedItemMapPopupComponent } from '../feed/feed-item/feed-item-map/feed-item-map-popup.component';
 import { SidebarTabComponent } from '../sidebar/sidebar-tab.component';
 import { UserPopupComponent } from '../user/user-popup/user-popup.component';
 import { StaticIconModule } from '@ngageoint/mage.web-core-lib/static-icon'
