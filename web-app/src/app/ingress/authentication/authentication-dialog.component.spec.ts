@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
 import { AuthenticationDialogComponent } from './authentication-dialog.component';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { MatDialogRef as MatDialogRef } from '@angular/material/dialog';
-import { IngressModule } from '../ingress.module';
 import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 describe('Authentication Dialog', () => {
@@ -11,8 +10,7 @@ describe('Authentication Dialog', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-    declarations: [AuthenticationDialogComponent],
-    imports: [IngressModule],
+    imports: [AuthenticationDialogComponent],
     providers: [{
             provide: MatDialogRef,
             useValue: {}

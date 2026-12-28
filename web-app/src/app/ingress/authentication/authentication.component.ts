@@ -1,8 +1,11 @@
-import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges } from '@angular/core'
+import { Component, input, output, computed } from '@angular/core'
 import { Api, AuthenticationStrategy } from '../../api/api.entity'
 import { User } from 'core-lib-src/user'
 import * as _ from 'underscore'
 import { SignupEvent } from './@types/signup'
+import { LocalAuthenticationComponent } from './local/local-authentication.component'
+import { IdpAuthenticationComponent } from './idp/idp-authentication.component'
+import { LdapAuthenticationComponent } from './ldap/ldap-authentication.component'
 
 export interface AuthenticationEvent {
   user: User,
@@ -13,34 +16,31 @@ export interface AuthenticationEvent {
     selector: 'authentication',
     templateUrl: './authentication.component.html',
     styleUrls: ['./authentication.component.scss'],
-    standalone: false
+    imports: [
+      IdpAuthenticationComponent,
+      LdapAuthenticationComponent,
+      LocalAuthenticationComponent
+    ]
 })
-export class AuthenticationComponent implements OnChanges {
-  @Input() api: Api
-  @Input() landing: boolean = false
+export class AuthenticationComponent {
+  readonly api = input<Api>();
+  readonly landing = input<boolean>(false);
 
-  @Output() signup = new EventEmitter<void>()
-  @Output() created = new EventEmitter<SignupEvent>()
-  @Output() authenticated = new EventEmitter<{ user: User, token: string}>()
+  readonly signup = output<void>();
+  readonly created = output<SignupEvent>();
+  readonly authenticated = output<{ user: User, token: string}>();
 
-  strategy: any
-  thirdPartyStrategies: any
-  localAuthenticationStrategy: any
+  readonly localAuthenticationStrategy = computed(() => {
+    const strategy = this.api()?.authenticationStrategies?.['local'];
+    return strategy ? { ...strategy, name: 'local' } : undefined;
+  });
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes.api) {
-      this.api = changes.api.currentValue
-      this.localAuthenticationStrategy = this.api?.authenticationStrategies['local']
-      if (this.localAuthenticationStrategy) {
-        this.localAuthenticationStrategy.name = 'local'
-      }
-
-      this.thirdPartyStrategies = _.map(_.omit(this.api?.authenticationStrategies, this.localStrategyFilter), function (strategy: AuthenticationStrategy, name: string) {
-        strategy.name = name
-        return strategy
-      })
-    }
-  }
+  readonly thirdPartyStrategies = computed(() =>
+    _.map(
+      _.omit(this.api()?.authenticationStrategies, this.localStrategyFilter),
+      (strategy: AuthenticationStrategy, name: string) => ({ ...strategy, name })
+    )
+  );
 
   localStrategyFilter(_strategy: AuthenticationStrategy, name: string) {
     return name === 'local'

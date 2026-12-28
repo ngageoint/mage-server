@@ -61,7 +61,6 @@ describe('SignupComponent', () => {
     };
 
     TestBed.configureTestingModule({
-    declarations: [SignupComponent],
     imports: [ReactiveFormsModule,
         MatFormFieldModule,
         MatInputModule,
@@ -70,7 +69,8 @@ describe('SignupComponent', () => {
         MatProgressBarModule,
         CommonModule,
         BrowserModule,
-        NoopAnimationsModule],
+        NoopAnimationsModule,
+        SignupComponent],
     providers: [
         { provide: ApiService, useValue: mockApiService },
         { provide: UserService, useValue: mockUserService },
@@ -93,7 +93,7 @@ describe('SignupComponent', () => {
 
   it('should load passwordHelpText from the local strategy', () => {
     expect(mockApiService.getApi).toHaveBeenCalled();
-    expect(component.passwordHelpText).toBe(
+    expect(component.passwordHelpText()).toBe(
       'Password must be at least 8 characters.'
     );
   });
@@ -107,7 +107,7 @@ describe('SignupComponent', () => {
     const freshComponent = freshFixture.componentInstance;
     freshFixture.detectChanges();
 
-    expect(freshComponent.passwordHelpText).toBeUndefined();
+    expect(freshComponent.passwordHelpText()).toBeUndefined();
   });
 
   it('should emit cancel event on onCancel()', () => {
@@ -120,14 +120,14 @@ describe('SignupComponent', () => {
     component.signup.controls.username.setValue(mockUser.username);
     component.getCaptcha();
     expect(mockUserService.signup).toHaveBeenCalledWith(mockUser.username);
-    expect(component.captcha.token).toBe('captcha-token');
+    expect(component.captcha().token).toBe('captcha-token');
   });
 
   it('should not call getCaptcha() without username', () => {
     component.signup.controls.username.setValue('');
     component.getCaptcha();
     expect(mockUserService.signup).not.toHaveBeenCalled();
-    expect(component.loadingCaptcha).toBeFalse();
+    expect(component.loadingCaptcha()).toBeFalse();
   });
 
   it('should emit signup event if form is valid and passwords match', () => {
@@ -143,7 +143,7 @@ describe('SignupComponent', () => {
       captchaText: 'captcha'
     });
 
-    component.captcha.token = 'valid-token';
+    component.captcha.set({token: 'valid-token'});
 
     component.onSignup();
 
@@ -188,7 +188,7 @@ describe('SignupComponent', () => {
       captchaText: 'text'
     });
 
-    component.captcha.token = 'token';
+    component.captcha.set({token: 'token'});
     component.onSignup();
 
     expect(getCaptchaSpy).toHaveBeenCalled();
@@ -213,7 +213,7 @@ describe('SignupComponent', () => {
       captchaText: 'text'
     });
 
-    component.captcha.token = 'token';
+    component.captcha.set({token: 'token'});
     component.onSignup();
 
     expect(component.signup.controls.captchaText.errors?.invalid).toBeTrue();
@@ -238,7 +238,7 @@ describe('SignupComponent', () => {
       captchaText: 'text'
     });
 
-    component.captcha.token = 'token';
+    component.captcha.set({token: 'token'});
     component.onSignup();
 
     expect(component.signup.controls.username.errors?.exists).toBeTrue();
@@ -268,11 +268,11 @@ describe('SignupComponent', () => {
       captchaText: 'text'
     });
 
-    component.captcha.token = 'token';
+    component.captcha.set({token: 'token'});
     component.onSignup();
 
     expect(component.signup.controls.password.errors?.policy).toBeTrue();
-    expect(component.passwordErrorMessages).toEqual([
+    expect(component.passwordErrorMessages()).toEqual([
       'Password must be at least 8 characters'
     ]);
   });
@@ -280,18 +280,18 @@ describe('SignupComponent', () => {
   it('should evaluate password strength', () => {
     component.signup.controls.username.setValue('testuser');
     component.onPasswordChanged('TestPassword123!');
-    expect(component.passwordStrength).toBeTruthy();
+    expect(component.passwordStrength()).toBeTruthy();
   });
 
   it('should toggle showPassword flag', () => {
-    expect(component.showPassword).toBeFalse();
-    component.showPassword = true;
-    expect(component.showPassword).toBeTrue();
+    expect(component.showPassword()).toBeFalse();
+    component.showPassword.set(true);
+    expect(component.showPassword()).toBeTrue();
   });
 
   it('should toggle showConfirmPassword flag', () => {
-    expect(component.showConfirmPassword).toBeFalse();
-    component.showConfirmPassword = true;
-    expect(component.showConfirmPassword).toBeTrue();
+    expect(component.showConfirmPassword()).toBeFalse();
+    component.showConfirmPassword.set(true);
+    expect(component.showConfirmPassword()).toBeTrue();
   });
 });

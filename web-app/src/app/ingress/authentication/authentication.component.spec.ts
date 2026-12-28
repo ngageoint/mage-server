@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed, waitForAsync } from '@angular/core/testing';
-import { SimpleChange } from '@angular/core';
 import { AuthenticationComponent } from './authentication.component';
 
 describe('AuthenticationComponent', () => {
@@ -8,8 +7,8 @@ describe('AuthenticationComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      declarations: [AuthenticationComponent],
-      imports: []
+      declarations: [],
+      imports: [AuthenticationComponent]
     }).compileComponents();
   }));
 
@@ -50,17 +49,15 @@ describe('AuthenticationComponent', () => {
   });
 
   it('should separate the local strategy from third-party strategies', () => {
-    component.ngOnChanges({
-      api: new SimpleChange(undefined, {
-        authenticationStrategies: {
-          local: { title: 'Local' },
-          oauth: { title: 'OAuth', type: 'oauth' }
-        }
-      } as any, true)
-    });
+    fixture.componentRef.setInput('api', {
+      authenticationStrategies: {
+        local: { title: 'Local' },
+        oauth: { title: 'OAuth', type: 'oauth' }
+      }
+    } as any);
 
-    expect(component.localAuthenticationStrategy.name).toBe('local');
-    expect(component.thirdPartyStrategies.length).toBe(1);
-    expect(component.thirdPartyStrategies[0].name).toBe('oauth');
+    expect(component.localAuthenticationStrategy()?.name).toBe('local');
+    expect(component.thirdPartyStrategies()?.length).toBe(1);
+    expect(component.thirdPartyStrategies()[0]?.name).toBe('oauth');
   });
 });

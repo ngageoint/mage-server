@@ -120,7 +120,6 @@ import { RouterModule, Routes } from '@angular/router';
 import { UserResolver } from '../ingress/user.resolver';
 import { HomeGuard } from '../ingress/home-guard.service';
 import { UserAvatarModule } from '../user/user-avatar/user-avatar.module';
-import { IngressModule } from '../ingress/ingress.module';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
 
@@ -243,7 +242,6 @@ class AngularModule { }
     FeedIconModule,
     GeometryModule,
     MapClipComponent,
-    IngressModule,
     MomentModule,
     ObservationAttachmentModule,
     ExportViewComponent,

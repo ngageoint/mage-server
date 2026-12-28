@@ -48,3 +48,21 @@
     }
   }
 }
+
+.slide-x-enter {
+  animation: slide-x-in 250ms;
+}
+
+.slide-x-leave {
+  animation: slide-x-out 250ms forwards;
+}
+
+@keyframes slide-x-in {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slide-x-out {
+  from { transform: translateX(0); opacity: 1; }
+  to   { transform: translateX(-100%); opacity: 0; }
+}

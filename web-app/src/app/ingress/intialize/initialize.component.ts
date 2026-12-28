@@ -1,6 +1,7 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, DestroyRef, output, signal, inject } from '@angular/core';
+import { switchMap } from 'rxjs';
 import { PasswordStrength, passwordStrengthScores } from '../../entities/password/password';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { zxcvbn, zxcvbnOptions } from '@zxcvbn-ts/core'
 import { InitializeService } from './initialize.service';
 import { UserService } from '../../user/user.service';
@@ -8,6 +9,20 @@ import { User } from 'core-lib-src/user';
 import * as zxcvbnCommonPackage from '@zxcvbn-ts/language-common'
 import * as zxcvbnEnPackage from '@zxcvbn-ts/language-en'
 import { animate, style, transition, trigger } from '@angular/animations';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatButtonModule } from '@angular/material/button';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+zxcvbnOptions.setOptions({
+  dictionary: {
+    ...zxcvbnCommonPackage.dictionary,
+    ...zxcvbnEnPackage.dictionary,
+  },
+  graphs: zxcvbnCommonPackage.adjacencyGraphs,
+  translations: zxcvbnEnPackage.translations,
+})
 
 export interface InitializedEvent {
   token: string
@@ -17,68 +32,52 @@ export interface InitializedEvent {
     selector: 'initialize',
     templateUrl: './initialize.component.html',
     styleUrls: ['./initialize.component.scss'],
-    animations: [
-        trigger('slide', [
-            transition(':enter', [
-                style({ 'height': '0px', opacity: 0 }),
-                animate('250ms ease-out', style({ 'height': '*', opacity: 1 })),
-            ]),
-            transition(":leave", [
-                animate('250ms ease-out', style({ 'height': '0px', opacity: 0 })),
-            ])
-        ]),
-    ],
-    standalone: false
+    imports: [
+      MatFormFieldModule,
+      MatInputModule,
+      ReactiveFormsModule,
+      MatButtonModule,
+      MatProgressBarModule
+    ]
 })
-export class InitializeComponent implements OnInit {
-  @Output() initialized = new EventEmitter<InitializedEvent>()
+export class InitializeComponent {
+  readonly initialized = output<InitializedEvent>();
+  readonly passwordStrength = signal<PasswordStrength | undefined>(undefined);
 
-  passwordStrength?: PasswordStrength
-
-  accountForm = new FormGroup({
-    username: new FormControl<string>('', [Validators.required]),
-    password: new FormControl<string>('', [Validators.required]),
-    passwordconfirm: new FormControl<string>('', [Validators.required]),
-    accessCode: new FormControl<string>('', [Validators.required])
+  readonly accountForm = new FormGroup({
+    username: new FormControl<string>('', {nonNullable: true, validators: [Validators.required]}),
+    password: new FormControl<string>('', {nonNullable: true, validators: [Validators.required]}),
+    passwordconfirm: new FormControl<string>('', {nonNullable: true, validators: [Validators.required]}),
+    accessCode: new FormControl<string>('', {nonNullable: true, validators: [Validators.required]})
   })
 
-  error: {
+  readonly error = signal<{
     title: string,
     message: string
-  }
+  } | undefined>(undefined);
 
-  constructor(
-    private userService: UserService,
-    private initializeService: InitializeService
-  ) {
-    this.accountForm.controls.password.valueChanges.subscribe((password: string) => {
+  private readonly userService = inject(UserService);
+  private readonly initializeService = inject(InitializeService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.accountForm.controls.password.valueChanges.pipe(takeUntilDestroyed())
+    .subscribe((password: string) => {
       this.onPasswordChanged(password)
-    })
-  }
-
-  ngOnInit(): void {
-    zxcvbnOptions.setOptions({
-      dictionary: {
-        ...zxcvbnCommonPackage.dictionary,
-        ...zxcvbnEnPackage.dictionary,
-      },
-      graphs: zxcvbnCommonPackage.adjacencyGraphs,
-      translations: zxcvbnEnPackage.translations,
     })
   }
 
   onPasswordChanged(password: string) {
     if (password && password.length > 0) {
-      const score = password && password.length ? zxcvbn(password, [this.accountForm.value.username]).score : 0;
-      this.passwordStrength = passwordStrengthScores[score]
+      const score = password?.length ? zxcvbn(password, [this.accountForm.getRawValue().username]).score : 0;
+      this.passwordStrength.set(passwordStrengthScores[score]);
     } else {
-      this.passwordStrength = passwordStrengthScores[0]
+      this.passwordStrength.set(passwordStrengthScores[0])
     }
   }
 
   onInitialize(): void {
-    // TODO ensure for valid
-    const { username, password, passwordconfirm, accessCode } = this.accountForm.value
+    const { username, password, passwordconfirm, accessCode } = this.accountForm.getRawValue()
 
     if (password !== passwordconfirm) {
       this.accountForm.controls.password.setErrors({
@@ -97,23 +96,19 @@ export class InitializeComponent implements OnInit {
       return
     }
 
-    this.initializeService.initialize(username, password, accessCode).subscribe({
-      next: () => {
-        this.userService.signin(username, password).subscribe({
-          next: (response: { user: User, token: string }) => {
-            this.userService.authorize(response.token, accessCode).subscribe({
-              next: (response: { user: User, token: string }) => {
-                this.initialized.emit({ token: response.token })
-              }
-            })
-          }
-        })
+    this.initializeService.initialize(username, password, accessCode).pipe(
+      switchMap(() => this.userService.signin(username, password)),
+      switchMap((response: { user: User, token: string }) => this.userService.authorize(response.token, accessCode)),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: (response: { user: User, token: string }) => {
+        this.initialized.emit({ token: response.token })
       },
       error: (response: any) => {
-        this.error = {
+        this.error.set({
           title: 'Could not create account',
           message: response.error
-        }
+        })
       }
     })
   }
