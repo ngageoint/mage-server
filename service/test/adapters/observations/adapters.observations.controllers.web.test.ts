@@ -10,8 +10,8 @@ import { MageEvent } from '../../../lib/entities/events/entities.events'
 import { permissionDenied, entityNotFound, invalidInput } from '../../../lib/app.api/app.api.errors'
 import { jsonForAttachment, jsonForObservation, jsonForObservationMapView, ObservationAppLayer, ObservationRoutes } from '../../../lib/adapters/observations/adapters.observations.controllers.web'
 import { WebAppRequestFactory } from '../../../lib/adapters/adapters.controllers.web'
-import { AttachmentStore, FormEntry, Observation, ObservationAttrs, validationResultMessage } from '../../../lib/entities/observations/entities.observations'
-import { ExoAttachmentContent, ExoObservation, ExoObservationMapView, ExoObservationMod, FlagObservationImportantRequest, ObservationRequest, ObservationRequestContext, SaveObservationRequest } from '../../../lib/app.api/observations/app.api.observations'
+import { AttachmentStore, FormEntry, Observation, ObservationAttrs, ObservationState, validationResultMessage } from '../../../lib/entities/observations/entities.observations'
+import { AddObservationStateRequest, ExoAttachmentContent, ExoObservation, ExoObservationMapView, ExoObservationMod, FlagObservationImportantRequest, ObservationRequest, ObservationRequestContext, SaveObservationRequest } from '../../../lib/app.api/observations/app.api.observations'
 import { Geometry, Point } from 'geojson'
 import { ObservationStateName } from '../../../lib/entities/observations/entities.observations.types'
 import { BufferWriteable } from '../../utils'
@@ -748,6 +748,127 @@ describe('observations web controller', function () {
 
       expect(put.status).to.equal(404)
       expect(del.status).to.equal(404)
+    })
+  })
+
+  describe('POST /observations/{observationId}/states', function () {
+
+    let observationId: string
+
+    beforeEach(function () {
+      observationId = uniqid()
+    })
+
+    it('adds the state and returns the state json with status 201', async function () {
+
+      const state: ObservationState = { id: uniqid(), name: ObservationStateName.Archived, userId: context.userId }
+      app.addObservationState(Arg.any()).resolves(AppResponse.success({ state, stateAdded: true }))
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .set('accept', 'application/json')
+        .send({ name: 'archive' })
+
+      expect(res.status).to.equal(201)
+      expect(res.type).to.match(jsonMediaType)
+      expect(res.body).to.deep.equal({
+        id: state.id,
+        name: ObservationStateName.Archived,
+        userId: context.userId,
+        url: `${baseUrl}/events/${mageEvent.id}/observations/${observationId}/states/${state.id as string}`
+      })
+      app.received(1).addObservationState(Arg.is((req: AddObservationStateRequest) =>
+        req.observationId === observationId && req.stateName === ObservationStateName.Archived && req.context === context))
+    })
+
+    it('returns the unchanged current state with status 200 when the current state already has the requested name', async function () {
+
+      const state: ObservationState = { id: uniqid(), name: ObservationStateName.Archived, userId: uniqid() }
+      app.addObservationState(Arg.any()).resolves(AppResponse.success({ state, stateAdded: false }))
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .set('accept', 'application/json')
+        .send({ name: 'archive' })
+
+      expect(res.status).to.equal(200)
+      expect(res.type).to.match(jsonMediaType)
+      expect(res.body).to.deep.equal({
+        id: state.id,
+        name: ObservationStateName.Archived,
+        userId: state.userId,
+        url: `${baseUrl}/events/${mageEvent.id}/observations/${observationId}/states/${state.id as string}`
+      })
+    })
+
+    it('adds the active state', async function () {
+
+      const state: ObservationState = { id: uniqid(), name: ObservationStateName.Active, userId: context.userId }
+      app.addObservationState(Arg.any()).resolves(AppResponse.success({ state, stateAdded: true }))
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .send({ name: 'active' })
+
+      expect(res.status).to.equal(201)
+      expect(res.body.name).to.equal(ObservationStateName.Active)
+      app.received(1).addObservationState(Arg.is((req: AddObservationStateRequest) => req.stateName === ObservationStateName.Active))
+    })
+
+    it('ignores other properties in the request body', async function () {
+
+      const state: ObservationState = { id: uniqid(), name: ObservationStateName.Archived, userId: context.userId }
+      app.addObservationState(Arg.any()).resolves(AppResponse.success({ state, stateAdded: true }))
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .send({ name: 'archive', userId: 'someone else', id: 'nope' })
+
+      expect(res.status).to.equal(201)
+      app.received(1).addObservationState(Arg.is((req: AddObservationStateRequest) =>
+        _.isEqual(_.omit(req, 'context'), { observationId, stateName: ObservationStateName.Archived })))
+    })
+
+    it('returns 400 if the state name is missing', async function () {
+
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .set('accept', 'application/json')
+        .send({})
+
+      expect(res.status).to.equal(400)
+      expect(res.body.message).to.match(/^name required/)
+      app.didNotReceive().addObservationState(Arg.any())
+    })
+
+    it('returns 400 if the request has no body', async function () {
+
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+
+      expect(res.status).to.equal(400)
+      app.didNotReceive().addObservationState(Arg.any())
+    })
+
+    it('returns 400 if the state name is invalid', async function () {
+
+      for (const name of [ 'complete', 'ARCHIVE', 123, [ 'archive' ] ]) {
+        const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+          .set('accept', 'application/json')
+          .send({ name })
+
+        expect(res.status, String(name)).to.equal(400)
+        expect(res.body.message).to.match(/^state name must be one of 'active', 'archive'/)
+      }
+      app.didNotReceive().addObservationState(Arg.any())
+    })
+
+    it('returns 403 without permission', async function () {
+
+      app.addObservationState(Arg.any()).resolves(AppResponse.error(permissionDenied('change state', testUser)))
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .send({ name: 'archive' })
+
+      expect(res.status).to.equal(403)
+    })
+
+    it('returns 404 when the observation does not exist', async function () {
+
+      app.addObservationState(Arg.any()).resolves(AppResponse.error(entityNotFound(observationId, 'Observation')))
+      const res = await client.post(`${basePath}/events/${mageEvent.id}/observations/${observationId}/states`)
+        .send({ name: 'archive' })
+
+      expect(res.status).to.equal(404)
     })
   })
 

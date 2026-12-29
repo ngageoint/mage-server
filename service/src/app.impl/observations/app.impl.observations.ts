@@ -242,6 +242,30 @@ async function updateObservationImportantFlag(
   }
 }
 
+export function AddObservationState(permissionService: api.ObservationPermissionService, obsRepoFactory: ObservationRepositoryForEvent): api.AddObservationState {
+  return async function addObservationState(req: api.AddObservationStateRequest): ReturnType<api.AddObservationState> {
+    try {
+      const repo = await obsRepoFactory(req.context.mageEvent.id)
+      const observation = await repo.findById(req.observationId)
+      if (!observation) {
+        return AppResponse.error(entityNotFound(req.observationId, 'Observation'))
+      }
+      const denied = await permissionService.ensureUpdateStatePermission(req.context, observation)
+      if (denied) {
+        return AppResponse.error(denied)
+      }
+      const added = await repo.addState(req.observationId, { name: req.stateName, userId: req.context.userId })
+      if (!added) {
+        return AppResponse.error(entityNotFound(req.observationId, 'Observation'))
+      }
+      return AppResponse.success({ state: added.observation.states[0], stateAdded: added.stateAdded })
+    }
+    catch (err) {
+      return AppResponse.error(infrastructureError(err instanceof Error ? err : String(err)))
+    }
+  }
+}
+
 /**
  * Map the given observation to its external view, populating the creator and
  * important flagger users from the user repository.

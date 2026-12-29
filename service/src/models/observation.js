@@ -456,24 +456,6 @@ exports.removeDevice = function (device, callback) {
   });
 };
 
-exports.addState = function (event, id, state, callback) {
-  const condition = { _id: new mongoose.Types.ObjectId(id), 'states.0.name': { '$ne': state.name } };
-  state._id = new mongoose.Types.ObjectId();
-  const update = {
-    '$push': {
-      states: {
-        '$each': [state],
-        '$position': 0
-      }
-    }
-  };
-
-  observationModel(event).updateOne(condition, update, { upsert: false }).then(
-    () => callback(null, state),
-    err => callback(err, state)
-  );
-};
-
 exports.getAttachment = function (event, observationId, attachmentId, callback) {
   const condition = {
     _id: observationId,

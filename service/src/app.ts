@@ -478,6 +478,7 @@ type AppLayer = {
     removeObservationFavorite: observationsApi.RemoveObservationFavorite
     flagObservationImportant: observationsApi.FlagObservationImportant
     unflagObservationImportant: observationsApi.UnflagObservationImportant
+    addObservationState: observationsApi.AddObservationState
   }
   feeds: {
     jsonSchemaService: JsonSchemaService
@@ -1145,6 +1146,10 @@ async function initObservationsAppLayer(
       obsPermissionsService,
       repos.observations.obsRepoFactory,
       repos.users.userRepo
+    ),
+    addObservationState: observationsImpl.AddObservationState(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory
     )
   };
 }

@@ -5,16 +5,8 @@ module.exports = function (app, security) {
     path = require("path"),
     environment = require("../environment/env"),
     { default: turfCentroid } = require("@turf/centroid"),
-    observationXform = require("../transformers/observation"),
     { userRoleHasPermission } = require('../permissions/permissions.role-based.base'),
     { defaultEventPermissionsService: eventPermissions} = require("../permissions/permissions.events");
-
-  function transformOptions(req) {
-    return {
-      event: req.event,
-      path: req.getPath().match(/(.*observations)/)[0],
-    };
-  }
 
   async function validateObservationReadAccess(req, res, next) {
     if (userRoleHasPermission(req.user, "READ_OBSERVATION_ALL")) {
@@ -30,24 +22,6 @@ module.exports = function (app, security) {
       if (hasPermission) {
         return next();
       }
-    }
-    res.sendStatus(403);
-  }
-
-  async function authorizeDeleteAccess(req, res, next) {
-    if (userRoleHasPermission(req.user, "UPDATE_EVENT")) {
-      return next();
-    }
-    if (req.user._id.toString() === req.observation.userId.toString()) {
-      return next();
-    }
-    const hasPermission = await eventPermissions.userHasEventPermission(
-      req.event,
-      req.user.id,
-      "update"
-    );
-    if (hasPermission) {
-      return next();
     }
     res.sendStatus(403);
   }
@@ -151,42 +125,6 @@ module.exports = function (app, security) {
           }
 
           archive.finalize();
-        }
-      );
-    }
-  );
-
-  app.post(
-    "/api/events/:eventId/observations/:observationId/states",
-    security.authentication.bearerAuthentication,
-    authorizeDeleteAccess,
-    function (req, res) {
-      let state = req.body;
-      if (!state) {
-        return res.send(400);
-      }
-      if (!state.name) {
-        return res.status(400).send("name required");
-      }
-      if (state.name !== "active" && state.name !== "archive") {
-        return res
-          .status(400)
-          .send("state name must be one of 'active', 'complete', 'archive'");
-      }
-      state = { name: state.name };
-      if (req.user) {
-        state.userId = req.user._id;
-      }
-      new api.Observation(req.event).addState(
-        req.observation._id,
-        state,
-        function (err, state) {
-          if (err) {
-            return res
-              .status(400)
-              .send("state is already " + "'" + state.name + "'");
-          }
-          res.status(201).json(state);
         }
       );
     }

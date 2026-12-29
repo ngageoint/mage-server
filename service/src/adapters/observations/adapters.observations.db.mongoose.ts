@@ -1,5 +1,5 @@
 import { MageEvent, MageEventId } from '../../entities/events/entities.events'
-import { Attachment, AttachmentId, AttachmentNotFoundError, AttachmentPatchAttrs, copyObservationAttrs, EventScopedObservationRepository, FindObservationsResult, FindObservationsSort, FindObservationsSpec, FindObservationsStreamSpec, FindObservationsWhere, FormEntry, FormEntryId, Observation, ObservationAttrs, ObservationId, ObservationImportantFlag, ObservationRepositoryError, ObservationRepositoryErrorCode, ObservationRepositoryForEvent, ObservationState, patchAttachment, Thumbnail, AttachmentProcessingStatus, ObservationUserExpanded, UsersExpandedObservationAttrs } from '../../entities/observations/entities.observations'
+import { Attachment, AttachmentId, AttachmentNotFoundError, AttachmentPatchAttrs, copyObservationAttrs, EventScopedObservationRepository, FindObservationsResult, FindObservationsSort, FindObservationsSpec, FindObservationsStreamSpec, FindObservationsWhere, FormEntry, FormEntryId, Observation, ObservationAttrs, ObservationId, ObservationAddStateResult, ObservationImportantFlag, ObservationRepositoryError, ObservationRepositoryErrorCode, ObservationRepositoryForEvent, ObservationState, patchAttachment, Thumbnail, AttachmentProcessingStatus, ObservationUserExpanded, UsersExpandedObservationAttrs } from '../../entities/observations/entities.observations'
 import { BaseMongooseRepository, DocumentMapping, pageQuery } from '../base/adapters.base.db.mongoose'
 import mongoose, { FilterQuery } from 'mongoose'
 import * as legacy from '../../models/observation'
@@ -183,6 +183,31 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
     return await this.#atomicUpdate(observationId, { $unset: { important: 1 } })
   }
 
+  async addState(observationId: ObservationId, state: Omit<ObservationState, 'id'>): Promise<ObservationAddStateResult | null> {
+    if (!mongoose.Types.ObjectId.isValid(observationId)) {
+      return null
+    }
+    const stateDoc: { _id: mongoose.Types.ObjectId, name: ObservationState['name'], userId?: mongoose.Types.ObjectId } = { _id: new mongoose.Types.ObjectId(), name: state.name }
+    if (state.userId) {
+      stateDoc.userId = new mongoose.Types.ObjectId(state.userId)
+    }
+    const updated = await this.#atomicUpdate(
+      observationId,
+      { $push: { states: { $each: [ stateDoc ], $position: 0 } } },
+      { 'states.0.name': { $ne: state.name } })
+    if (updated) {
+      return { observation: updated, stateAdded: true }
+    }
+    /*
+    The conditional update matched no document, so either the observation does
+    not exist, or its current state already has the requested name.  It's possible
+    the observation state could be changed between the previous update and this
+    read, but that should be an acceptably rare scenario.
+    */
+    const current = await this.model.findById(observationId)
+    return current ? { observation: this.entityForDocument(current), stateAdded: false } : null
+  }
+
   async nextFormEntryIds(count: number = 1): Promise<FormEntryId[]> {
     return Array.from({ length: count }).map(() => (new mongoose.Types.ObjectId()).toHexString())
   }
@@ -191,11 +216,11 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
     return Array.from({ length: count }).map(() => (new mongoose.Types.ObjectId()).toHexString())
   }
 
-  async #atomicUpdate(observationId: ObservationId, update: mongoose.UpdateQuery<legacy.ObservationDocument>): Promise<ObservationAttrs | null> {
+  async #atomicUpdate(observationId: ObservationId, update: mongoose.UpdateQuery<legacy.ObservationDocument>, condition: FilterQuery<legacy.ObservationDocument> = {}): Promise<ObservationAttrs | null> {
     if (!mongoose.Types.ObjectId.isValid(observationId)) {
       return null
     }
-    const doc = await this.model.findByIdAndUpdate(observationId, update, { new: true })
+    const doc = await this.model.findOneAndUpdate({ ...condition, _id: new mongoose.Types.ObjectId(observationId) }, update, { new: true })
     return doc ? this.entityForDocument(doc) : null
   }
 }

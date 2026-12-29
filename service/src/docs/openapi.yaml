@@ -1840,7 +1840,9 @@ paths:
         appended to a list of states on the observation, the head of which is
         the current state.  The requesting user must be the user that created
         the observation, have `UPDATE_EVENT` permission, or have an ACL entry on
-        the event with `update` permission.
+        the event with `update` permission.  If the observation's state is
+        already the requested state, the observation remains unchanged and the
+        response body reflects the current state.
       requestBody:
         description: >
           The request body contains the name of the state to set on the
@@ -1852,11 +1854,25 @@ paths:
         required: true
       responses:
         201:
-          description: Success - return the added state document.
+          description: Success - return the added state, which is now the observation's current state.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObservationState'
+        200:
+          description: >
+            The observation's state is already the requested state -
+            return the unchanged current state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObservationState'
+        400:
+          description: The state name is missing or invalid.
+        403:
+          description: The requesting user does not have permission to change the observation's state.
+        404:
+          description: The observation does not exist.
   /api/events/{eventId}/observations/{observationId}/attachments:
     parameters:
       - $ref: '#/components/parameters/eventIdInPath'
