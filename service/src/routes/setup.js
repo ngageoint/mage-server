@@ -4,6 +4,7 @@ module.exports = function (app, security) {
     , User = require('../models/user')
     , Device = require('../models/device')
     , userTransformer = require('../transformers/user')
+    , { createLocalAccountForUser } = require('../authentication/local')
     , AuthenticationConfiguration = require('../models/authenticationconfiguration');
 
   function authorizeSetup(req, res, next) {
@@ -48,17 +49,13 @@ module.exports = function (app, security) {
       registered: true
     };
 
+    req.credentials = { username, password };
+
     req.user = {
       username: username,
       displayName: username,
       active: true,
-      authentication: {
-        type: 'local',
-        password: password,
-        authenticationConfiguration: {
-          name: 'local'
-        }
-      }
+      authentication: {}
     };
     next();
   }
@@ -80,16 +77,21 @@ module.exports = function (app, security) {
         },
         function (done) {
           AuthenticationConfiguration.getConfiguration('local', 'local').then(config => {
-            req.user.authentication.authenticationConfigurationId = config._id;
+            req.user.authentication.idpId = config._id;
             done();
           }).catch(err => {
             done(err);
           });
         },
         function (done) {
-          User.createUser(req.user, function (err, user) {
-            done(err, user);
-          });
+          createLocalAccountForUser(req.credentials, localAccount => {
+            req.user.authentication.idpAccountId = localAccount.id;
+            return new Promise((resolve, reject) => {
+              User.createUser(req.user, (err, user) => err ? reject(err) : resolve(user));
+            });
+          })
+            .then(user => done(null, user))
+            .catch(err => done(err));
         },
         function (user, done) {
           req.device.registered = true;

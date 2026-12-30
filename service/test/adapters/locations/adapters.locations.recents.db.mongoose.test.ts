@@ -215,7 +215,6 @@ describe('MongooseRecentUserLocationsRepository', function() {
     async function createUserWithLocation(attrs: Record<string, unknown>) {
       const userDoc = await UserModel.create({
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId(),
         active: true,
         enabled: true,
         ...attrs,

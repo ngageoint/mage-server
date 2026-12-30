@@ -1,5 +1,5 @@
 const UserModel = require('../models/user')
-  , log = require('winston')
+  , log = require('../logger')
   , TokenModel = require('../models/token')
   , LoginModel = require('../models/login')
   , DeviceModel = require('../models/device')
@@ -88,96 +88,48 @@ User.prototype.getById = function (id, callback) {
   });
 };
 
-User.prototype.create = async function (user, options = {}) {
+User.prototype.create = async function (user) {
 
-  const authType = user.authentication.type;
   const authName = user.authentication.authenticationConfiguration.name;
-
-  const authenticationConfig = await AuthenticationConfiguration.getConfiguration(authType, authName);
-
+  const authenticationConfig = await AuthenticationConfiguration.getConfigurationByName(authName);
   delete user.authentication.authenticationConfiguration;
 
   let defaultTeams;
   let defaultEvents
   if (authenticationConfig) {
-    user.authentication.authenticationConfigurationId = authenticationConfig._id;
-    const requireAdminActivation = authenticationConfig.settings.usersReqAdmin || { enabled: true };
-    if (requireAdminActivation) {
-      user.active = user.active || !requireAdminActivation.enabled;
-    }
+    user.authentication.idpId = authenticationConfig._id;
+    const enrollmentPolicy = authenticationConfig.userEnrollmentPolicy || {};
+    // require approval unless the policy explicitly does not
+    user.active = user.active || enrollmentPolicy.accountApprovalRequired === false;
 
-    defaultTeams = authenticationConfig.settings.newUserTeams;
-    defaultEvents = authenticationConfig.settings.newUserEvents;
+    defaultTeams = enrollmentPolicy.assignToTeams;
+    defaultEvents = enrollmentPolicy.assignToEvents;
   } else {
-    throw new Error('No configuration defined for ' + user.authentication.type);
+    throw new Error('No configuration defined for ' + authName);
   }
 
   const newUser = await util.promisify(UserModel.createUser)(user);
-  
-  // silently log warning because user already exists and error could be misleading
-  if (options.avatar) {
-    const outcome = await runPipeline(getAttachmentHooks(), { name: options.avatar.originalname }, options.avatar.path);
-    if (outcome.outcome !== 'pass') {
-      log.warn(`avatar not attached for new user ${newUser.username}: ${outcome.outcome === 'reject' ? outcome.reason : outcome.error.message}`);
-      // fs.remove() is deleting the temp file to avoid an unhandled rejection that would cause node.js to crash
-      await fs.remove(options.avatar.path).catch(() => { });
-    } else {
-      try {
-        const avatar = avatarPath(newUser._id, newUser, options.avatar);
-        await fs.move(options.avatar.path, avatar.absolutePath);
-
-        newUser.avatar = {
-          relativePath: avatar.relativePath,
-          contentType: options.avatar.mimetype,
-          size: options.avatar.size
-        };
-
-        await newUser.save();
-      } catch { }
-    }
-  }
-
-  if (options.icon && (options.icon.type === 'create' || options.icon.type === 'upload')) {
-    const outcome = await runPipeline(getAttachmentHooks(), { name: options.icon.originalname }, options.icon.path);
-    if (outcome.outcome !== 'pass') {
-      log.warn(`icon not attached for new user ${newUser.username}: ${outcome.outcome === 'reject' ? outcome.reason : outcome.error.message}`);
-      // fs.remove() is deleting the temp file to avoid an unhandled rejection that would cause node.js to crash
-      await fs.remove(options.icon.path).catch(() => { });
-    } else {
-      try {
-        const icon = iconPath(newUser._id, newUser, options.icon);
-        await fs.move(options.icon.path, icon.absolutePath);
-
-        newUser.icon.type = options.icon.type;
-        newUser.icon.relativePath = icon.relativePath;
-        newUser.icon.contentType = options.icon.mimetype;
-        newUser.icon.size = options.icon.size;
-        newUser.icon.text = options.icon.text;
-        newUser.icon.color = options.icon.color;
-
-        await newUser.save();
-      } catch { }
-    }
-  }
 
   if (defaultTeams && Array.isArray(defaultTeams)) {
-    const addUserToTeam = util.promisify(TeamModel.addUser);
     for (let i = 0; i < defaultTeams.length; i++) {
       try {
-        await addUserToTeam({ _id: defaultTeams[i] }, newUser);
-      } catch { }
+        await TeamModel.addUser({ _id: defaultTeams[i] }, newUser);
+      } catch (error) {
+        log.error('failed to add user to team', { teamId: defaultTeams[i], userId: newUser._id, error });
+      }
     }
   }
 
   if (defaultEvents && Array.isArray(defaultEvents)) {
-    const addUserToTeam = util.promisify(TeamModel.addUser);
-
     for (let i = 0; i < defaultEvents.length; i++) {
-      const team = await TeamModel.getTeamForEvent({ _id: defaultEvents[i] });
+      const eventId = defaultEvents[i];
+      const team = await TeamModel.getTeamForEvent({ _id: eventId });
       if (team) {
         try {
-          await addUserToTeam(team, newUser);
-        } catch { }
+          await TeamModel.addUser(team, newUser);
+        } catch (error) {
+          log.error('failed to add user to event team', { eventId, teamId: defaultEvents[i], userId: newUser._id, error });
+        }
       }
     }
   }
@@ -196,6 +148,7 @@ User.prototype.update = function (user, options, callback) {
     done(null, user);
   });
 
+  // TODO: users-next: move avatar and icon to separate operations
   if (options.avatar) {
     operations.push(function (updatedUser, done) {
       runPipeline(getAttachmentHooks(), { name: options.avatar.originalname }, options.avatar.path).then(

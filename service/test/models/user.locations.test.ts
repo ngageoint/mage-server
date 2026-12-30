@@ -39,7 +39,6 @@ describe('user model location cascade', function() {
       displayName: 'Cascade Test',
       active: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     })
 
     await locationModel.create({
@@ -70,7 +69,6 @@ describe('user model location cascade', function() {
       displayName: 'Cascade Test',
       active: true,
       roleId: new mongoose.Types.ObjectId(),
-      authenticationId: new mongoose.Types.ObjectId()
     })
     const otherUserId = new mongoose.Types.ObjectId()
 
@@ -104,7 +102,6 @@ describe('user model location cascade', function() {
         displayName: 'Cascade Test',
         active: true,
         roleId: new mongoose.Types.ObjectId(),
-        authenticationId: new mongoose.Types.ObjectId()
       })
 
       await user.deleteOne()

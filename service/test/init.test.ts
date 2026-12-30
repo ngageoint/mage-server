@@ -19,10 +19,12 @@ declare module 'mocha' {
 
 import chai, { Assertion } from 'chai'
 import asPromised from 'chai-as-promised'
+import sinonChai from 'sinon-chai'
 import { AppRequest, AppRequestContext } from '../src/app.api/app.api.global'
 import { Arg } from '@fluffy-spoon/substitute'
 import { Argument } from '@fluffy-spoon/substitute/dist/src/Arguments'
 import deepEqual from 'deep-equal'
+chai.use(sinonChai)
 
 declare global {
   namespace Chai {

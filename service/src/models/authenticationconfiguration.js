@@ -14,20 +14,31 @@ const AuthenticationConfigurationSchema = new Schema(
     buttonText: { type: String, required: false },
     icon: { type: Buffer, required: false },
     enabled: { type: Boolean, default: true },
-    settings: Schema.Types.Mixed
+    settings: Schema.Types.Mixed,
+    userEnrollmentPolicy: {
+      accountApprovalRequired: { type: Boolean, default: true },
+      assignRole: { type: Schema.Types.ObjectId, ref: 'Role' },
+      assignToTeams: { type: [ Schema.Types.ObjectId ], ref: 'Team', default: [] },
+      assignToEvents: { type: [ Number ], ref: 'Event', default: [] },
+    },
+    deviceEnrollmentPolicy: {
+      deviceApprovalRequired: { type: Boolean, default: true },
+    }
   },
   {
     timestamps: {
       updatedAt: 'lastUpdated'
     },
     versionKey: false,
+    // migration 033-identity-providers renamed the collection from authenticationconfigurations
+    collection: 'identity_providers',
     toObject: {
       transform: DbAuthenticationConfigurationToObject
     }
   }
 );
 
-AuthenticationConfigurationSchema.index({ name: 1, type: 1 }, { unique: true });
+AuthenticationConfigurationSchema.index({ name: 1 }, { unique: true });
 
 const whitelist = ['name', 'type', 'title', 'textColor', 'buttonColor', 'buttonText', 'icon'];
 const blacklist = ['clientsecret', 'bindcredentials', 'privatecert', 'decryptionpvk'];
@@ -37,15 +48,8 @@ function DbAuthenticationConfigurationToObject(config, ret, options) {
   delete ret.__v;
 
   if (options.whitelist) {
-    if (config.type === 'local') {
-      const policy = config.settings?.passwordPolicy;
-      if (policy?.customizeHelpText && policy?.helpText) {
-        ret.passwordHelpText = policy.helpText;
-      }
-    }
-
     Object.keys(ret).forEach(key => {
-      if (!whitelist.includes(key) && key !== 'passwordHelpText') {
+      if (!whitelist.includes(key)) {
         delete ret[key];
       }
     });
@@ -62,6 +66,7 @@ function DbAuthenticationConfigurationToObject(config, ret, options) {
   ret.icon = ret.icon ? ret.icon.toString('base64') : null;
 }
 
+exports.Schema = AuthenticationConfigurationSchema;
 exports.transform = DbAuthenticationConfigurationToObject;
 exports.secureMask = secureMask;
 exports.blacklist = blacklist;
@@ -75,6 +80,10 @@ exports.getById = function (id) {
 
 exports.getConfiguration = function (type, name) {
   return AuthenticationConfiguration.findOne({ type: type, name: name }).exec();
+};
+
+exports.getConfigurationByName = function (name) {
+  return AuthenticationConfiguration.findOne({ name }).exec();
 };
 
 exports.getConfigurationsByType = function (type) {

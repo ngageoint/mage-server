@@ -14,6 +14,7 @@ Mage adheres to [Semantic Versioning](http://semver.org/).
 #### Bug Fixes
 * Re-indexing a single event's observation search (`POST /api/search-index/events/:eventId`) no longer always fails with 403, even for admins; an unknown event now returns 404
 * Upload filenames use `crypto.randomBytes` instead of the deprecated `crypto.pseudoRandomBytes`
+* The server listens on the port from `PORT` when `MAGE_PORT` is not set, instead of a random free port
 #### Security
 
 ### Web App
