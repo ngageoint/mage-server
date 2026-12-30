@@ -86,6 +86,22 @@ describe("environment", function() {
       expect(options).to.have.deep.property('auth', { "username": "mage_test", "password": "test_mage" });
     });
 
+    it("uses PORT when MAGE_PORT is not set", function() {
+
+      process.env.PORT = '8080';
+      const environment = proxyquire('../../lib/environment/env', {});
+
+      expect(environment).to.have.property('port', 8080);
+    });
+
+    it("uses the default port when MAGE_PORT is not a number", function() {
+
+      process.env.MAGE_PORT = 'http';
+      const environment = proxyquire('../../lib/environment/env', {});
+
+      expect(environment).to.have.property('port', 4242);
+    });
+
     it("prefers x509 authentication when present", function() {
 
       const keyFile = path.resolve(__dirname, 'test.key.pem');
