@@ -23,9 +23,10 @@ describe('IconUploadComponent', () => {
 
     const iconUpload = fixture.debugElement.query(By.directive(IconUploadComponent)).componentInstance as IconUploadComponent;
     const file = new File([new Uint8Array([137, 80, 78, 71])], 'icon.png', { type: 'image/png' });
-    const iconChanged = new Promise((resolve) => iconUpload.iconChange.subscribe(resolve));
+    const iconChanged = new Promise<void>(resolve => {
+      const sub = iconUpload.iconChange.subscribe(() => { sub.unsubscribe(); resolve(); });
+    });
     iconUpload.onImageChange({ target: { files: [file] } });
-
     await iconChanged;
     await fixture.whenStable();
 

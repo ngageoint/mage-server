@@ -1,5 +1,12 @@
 import { URL } from 'url'
 
+/**
+ * Result is a utility type that defines a discriminated union for strong type inference of success and error states.
+ */
+export type Result<T, E = Error> =
+  | { ok: true, value: T }
+  | { ok: false, error: E, message?: string | undefined | null }
+
 export interface EntityIdFactory<T = string> {
   nextId(): Promise<T>
 }
@@ -19,8 +26,6 @@ export class PluginResourceUrl extends URL {
    * Return the plugin module path from the given URL which is the path
    * component of the URL with no leading slash.  Return `undefined` if the
    * given URL does not have the appropriate {@link PluginResourceUrl.pluginProtocol | protocol}.
-   * @param source
-   * @returns
    */
   static pluginPathOf(source: URL): string | undefined {
     if (source.protocol !== PluginResourceUrl.pluginProtocol) {

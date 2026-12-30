@@ -104,6 +104,7 @@ export class CreateUserModalComponent implements OnInit {
       username: this.signup.get('username')?.value,
       displayName: this.signup.get('displayName')?.value,
       email: this.signup.get('email')?.value,
+      phone: this.signup.get('phone')?.value,
       password: this.signup.get('password')?.value,
       passwordconfirm: this.signup.get('passwordconfirm')?.value,
       roleId: this.signup.get('selectedRole')?.value,

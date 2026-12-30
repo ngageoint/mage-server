@@ -28,8 +28,8 @@ exports.getToken = function (token, callback) {
   Token.findOne({ token: token }).populate({
     path: 'userId',
     populate: {
-      path: 'authenticationId',
-      model: 'Authentication'
+      path: 'authentication',
+      populate: { path: 'idpId' }
     }
   }).exec().then(
     async function (token) {

@@ -844,8 +844,8 @@ export type ObservationSearchAttrs = {
 
 /**
  * Provides observation full-text/condition search results for a
- * {@link EventScopedObservationRepository.find | find} or
- * {@link EventScopedObservationRepository.iterate | iterate} query's
+ * {@link EventScopedObservationRepository.find find} or
+ * {@link EventScopedObservationRepository.iterate iterate} query's
  * {@link FindObservationsWhere.fieldFilter}.
  */
 export interface ObservationSearchRepository {

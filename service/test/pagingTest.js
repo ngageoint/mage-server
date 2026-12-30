@@ -1,15 +1,11 @@
 "use strict";
 
 const Paging = require('../lib/utilities/paging.js'),
-    chai = require('chai'),
     sinon = require('sinon'),
-    sinonChai = require('sinon-chai'),
     expect = require("chai").expect,
     mongoose = require('mongoose'),
     User = require('../lib/models/user.js'),
     Device = require('../lib/models/device.js');
-
-chai.use(sinonChai);
 
 describe("Paging Tests", function () {
 

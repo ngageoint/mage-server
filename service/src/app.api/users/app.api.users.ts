@@ -17,6 +17,9 @@ export type UserSearchResult = Pick<User, 'id' | 'username' | 'displayName' | 'e
    * A reduction of all the phone numbers to a single string
    */
   allPhones?: string | null | undefined
+  /**
+   * TODO: move to web layer
+   */
   avatarUrl?: string | null | undefined
 }
 
@@ -25,12 +28,10 @@ export interface SearchUsers {
 }
 
 export interface UsersPermissionService {
+  ensureCreateUserPermission(context: AppRequestContext): Promise<null | PermissionDeniedError>
   ensureReadUsersPermission(context: AppRequestContext): Promise<null | PermissionDeniedError>
 }
 
-export type ExoUser = Omit<User, 'avatar'> & {
-  avatarUrl?: string
-}
 
 export function searchResultFor(from: User): UserSearchResult {
   return {
@@ -49,6 +50,9 @@ export function searchResultFor(from: User): UserSearchResult {
   };
 }
 
+/**
+ * TODO: move to web layer to compute actual base url
+ */
 function avatarUrlForUser(user: User): string | undefined {
   if (user.avatar?.relativePath) {
     return `/api/users/${user.id}/avatar`

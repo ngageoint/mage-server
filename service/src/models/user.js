@@ -2,15 +2,12 @@
 
 const mongoose = require('mongoose')
   , async = require('async')
-  , moment = require('moment')
   , Token = require('./token')
   , Login = require('./login')
   , Event = require('./event')
   , Team = require('./team')
   , Observation = require('./observation')
   , Authentication = require('./authentication')
-  , AuthenticationConfiguration = require('./authenticationconfiguration')
-  , log = require('../logger').child({ component: 'users' })
   , FilterParser = require('../utilities/filterParser');
 
 const Schema = mongoose.Schema;
@@ -25,7 +22,8 @@ const PhoneSchema = new Schema({
 
 const UserSchema = new Schema(
   {
-    username: { type: String, required: true, unique: true },
+    // Usernames cannot change after enrollment, because the local identity provider account references the username.
+    username: { type: String, required: true, unique: true, immutable: true },
     displayName: { type: String, required: true },
     email: { type: String, required: false },
     phones: [PhoneSchema],
@@ -47,7 +45,6 @@ const UserSchema = new Schema(
     roleId: { type: Schema.Types.ObjectId, ref: 'Role', required: true },
     status: { type: String, required: false, index: 'sparse' },
     recentEventIds: [{ type: Number, ref: 'Event' }],
-    authenticationId: { type: Schema.Types.ObjectId, ref: 'Authentication', required: true }
   },
   {
     versionKey: false,
@@ -63,28 +60,28 @@ const UserSchema = new Schema(
   }
 );
 
-UserSchema.virtual('authentication').get(function () {
-  return this.populated('authenticationId') ? this.authenticationId : null;
+/**
+ * The authentication references the user, so populate the authentication of a user through this virtual.
+ */
+UserSchema.virtual('authentication', {
+  ref: 'Authentication',
+  localField: '_id',
+  foreignField: 'userId',
+  justOne: true,
 });
 
 // Lowercase the username we store, this will allow for case insensitive usernames
 // Validate that username does not already exist
+// TODO: users-next move to entity layer
 UserSchema.pre('save', function (next) {
   const user = this;
-  user.username = user.username.toLowerCase();
-  this.model('User').findOne({ username: user.username }).then(
-    possibleDuplicate => {
-      if (possibleDuplicate && !possibleDuplicate._id.equals(user._id)) {
-        const error = new Error('username already exists');
-        error.status = 409;
-        return next(error);
-      }
-      next();
-    },
-    err => next(err)
-  );
+  if (user.isNew) {
+    user.username = user.username.toLowerCase();
+  }
+  next()
 });
 
+// TODO: users-next: move to app/entity layer
 UserSchema.pre('save', function (next) {
   const user = this;
   if (user.active === false || user.enabled === false) {
@@ -145,7 +142,7 @@ UserSchema.pre('deleteOne', { document: true, query: false }, function (next) {
       Team.removeUserFromAllAcls(user, done);
     },
     authentication: function (done) {
-      Authentication.removeAuthenticationById(user.authenticationId, done);
+      Authentication.removeAuthenticationsForUser(user._id, done);
     }
   },
     function (err) {
@@ -169,18 +166,9 @@ function DbUserToObject(user, userOut, options) {
     delete userOut.roleId;
   }
 
-  /*
-  TODO: this used to use user.populated('authenticationId'), but when paging
-  and using the cursor(), mongoose was not setting the populated flag on the
-  cursor documents, so this condition was never met and paged user documents
-  erroneously retained the authenticationId key with the populated
-  authentication object.  this occurs in mage server 6.2.x with mongoose 4.x.
-  this might be fixed in mongoose 5+, so revisit on mage server 6.3.x.
-  */
-  if (!!user.authenticationId && typeof user.authenticationId.toObject === 'function') {
-    const authPlain = user.authenticationId.toObject({ virtuals: true });
-    delete userOut.authenticationId;
-    userOut.authentication = authPlain;
+  // the authentication is a virtual, so it is only present when populated
+  if (!!user.authentication && typeof user.authentication.toObject === 'function') {
+    userOut.authentication = user.authentication.toObject({ virtuals: true });
   }
 
   if (user.avatar && user.avatar.relativePath) {
@@ -204,7 +192,7 @@ exports.Model = User;
 exports.Schema = UserSchema;
 
 exports.getUserById = function (id, callback) {
-  let result = User.findById(id).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } });
+  let result = User.findById(id).populate('roleId').populate({ path: 'authentication', populate: { path: 'idpId' } });
   if (typeof callback === 'function') {
     result = result.then(
       user => {
@@ -218,21 +206,21 @@ exports.getUserById = function (id, callback) {
 };
 
 exports.getUserByUsername = function (username, callback) {
-  User.findOne({ username: username.toLowerCase() }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
+  User.findOne({ username: username.toLowerCase() }).populate('roleId').populate({ path: 'authentication', populate: { path: 'idpId' } }).exec().then(r => callback(null, r), e => callback(e));
 };
 
-exports.getUserByAuthenticationId = function (id, callback) {
-  User.findOne({ authenticationId: id }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
-}
-
+/**
+ * The strategy is an authentication configuration.
+ */
 exports.getUserByAuthenticationStrategy = function (strategy, uid, callback) {
-  // Make sure we handle any orphaned authentication documents that may cause a login error
-  Authentication.getAuthenticationsByStrategy(strategy, uid).then(authentications => {
-    if (!authentications || !authentications.length) return callback(null, null);
-
-    const authenticationIds = authentications.map(authentication => authentication._id);
-    User.findOne({ authenticationId: { $in: authenticationIds } }).populate('roleId').populate({ path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } }).exec().then(r => callback(null, r), e => callback(e));
-  }, err => callback(err));
+  const findUser = async () => {
+    const authentication = await Authentication.getAuthenticationByStrategy(strategy, uid);
+    if (!authentication) {
+      return null;
+    }
+    return await User.findById(authentication.userId).populate('roleId').populate({ path: 'authentication', populate: { path: 'idpId' } }).exec();
+  };
+  findUser().then(user => callback(null, user), err => callback(err));
 }
 
 function createQueryConditions(filter) {
@@ -265,125 +253,50 @@ exports.count = function (options, callback) {
   );
 };
 
+/**
+ * Create the user, and then the authentication that references the user.  If creating the authentication fails, remove
+ * the user, so a failed attempt does not leave a user who cannot sign in.
+ */
 exports.createUser = function (user, callback) {
-  // Fail fast if the username is already taken so we don't create an
-  // Authentication document that would be orphaned by the duplicate-username
-  // guard in the User pre('save') hook.
-  User.findOne({ username: user.username.toLowerCase() }).then(existing => {
+  // Fail fast with a conflict status if the username is already taken.
+  User.findOne({ username: user.username.toLowerCase() }).then(async existing => {
     if (existing) {
       const error = new Error('username already exists');
       error.status = 409;
       return callback(error);
     }
-
-    Authentication.createAuthentication(user.authentication).then(authentication => {
-      const newUser = {
-        username: user.username,
-        displayName: user.displayName,
-        email: user.email,
-        phones: user.phones,
-        active: user.active,
-        roleId: user.roleId,
-        avatar: user.avatar,
-        icon: user.icon,
-        authenticationId: authentication._id
-      };
-
-      User.create(newUser).then(async user => {
-        await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } } ]);
-        callback(null, user);
-      }).catch(err => {
-        Authentication.removeAuthenticationById(authentication._id, () => callback(err));
-      });
-    }).catch(err => callback(err));
-  }, err => callback(err));
+    const newUser = await User.create({
+      username: user.username,
+      displayName: user.displayName,
+      email: user.email,
+      phones: user.phones,
+      active: user.active,
+      roleId: user.roleId,
+      avatar: user.avatar,
+      icon: user.icon,
+    });
+    try {
+      await Authentication.createAuthentication({ ...user.authentication, userId: newUser._id });
+    }
+    catch (err) {
+      // delete without the document middleware, because the user has no related data yet
+      await User.deleteOne({ _id: newUser._id }).catch(() => {});
+      throw err;
+    }
+    await newUser.populate([ { path: 'roleId' }, { path: 'authentication', populate: { path: 'idpId' } } ]);
+    callback(null, newUser);
+  }).catch(err => callback(err));
 };
 
 exports.updateUser = function (user, callback) {
   user.save().then(async user => {
-    await user.populate([ { path: 'roleId' }, { path: 'authenticationId', populate: { path: 'authenticationConfigurationId' } } ]);
+    await user.populate([ { path: 'roleId' }, { path: 'authentication', populate: { path: 'idpId' } } ]);
     callback(null, user);
   }).catch(err => callback(err));
 };
 
 exports.deleteUser = function (user, callback) {
   user.deleteOne().then(() => callback(null, user), err => callback(err));
-};
-
-exports.invalidLogin = async function (user) {
-  const local = await AuthenticationConfiguration.getConfiguration('local', 'local');
-  const { accountLock = {} } = local.settings;
-
-  if (!accountLock.enabled) return user;
-
-  const authentication = user.authentication;
-  const invalidLoginAttempts = authentication.security.invalidLoginAttempts + 1;
-  if (invalidLoginAttempts >= accountLock.threshold) {
-    const numberOfTimesLocked = authentication.security.numberOfTimesLocked + 1;
-    if (numberOfTimesLocked >= accountLock.max) {
-      user.enabled = false;
-      await user.save();
-
-      authentication.security = {};
-
-      log.warn('user account disabled after exceeding maximum account lockouts', {
-        user: user.username,
-        userId: user._id.toString(),
-        invalidLoginAttempts,
-        numberOfTimesLocked,
-        disabledTime: new Date().toISOString()
-      });
-    } else {
-      authentication.security = {
-        locked: true,
-        numberOfTimesLocked: numberOfTimesLocked,
-        lockedUntil: moment().add(accountLock.interval, 'seconds').toDate()
-      };
-
-      log.warn('user account locked after invalid login attempts', {
-        user: user.username,
-        userId: user._id.toString(),
-        invalidLoginAttempts,
-        numberOfTimesLocked,
-        lockedUntil: authentication.security.lockedUntil.toISOString()
-      });
-    }
-  } else {
-    authentication.security.invalidLoginAttempts = invalidLoginAttempts;
-    authentication.security.locked = undefined;
-    authentication.security.lockedUntil = undefined;
-  }
-
-  await authentication.save();
-};
-
-exports.validLogin = async function (user) {
-  user.authentication.security = {};
-  await user.authentication.save();
-};
-
-exports.setStatusForUser = function (user, status, callback) {
-  const update = { status: status };
-  User.findByIdAndUpdate(user._id, update, { new: true }).then(
-    user => callback(null, user),
-    err => callback(err)
-  );
-};
-
-exports.setRoleForUser = function (user, role, callback) {
-  const update = { role: role };
-  User.findByIdAndUpdate(user._id, update, { new: true }).then(
-    user => callback(null, user),
-    err => callback(err)
-  );
-};
-
-exports.removeRolesForUser = function (user, callback) {
-  const update = { roles: [] };
-  User.findByIdAndUpdate(user._id, update, { new: true }).then(
-    user => callback(null, user),
-    err => callback(err)
-  );
 };
 
 exports.removeRoleFromUsers = function (role, callback) {

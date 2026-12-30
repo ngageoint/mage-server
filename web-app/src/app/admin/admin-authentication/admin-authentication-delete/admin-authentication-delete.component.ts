@@ -23,6 +23,7 @@ export class AuthenticationDeleteComponent implements OnInit {
   private readonly authenticationConfigurationService: AuthenticationConfigurationService = inject(AuthenticationConfigurationService)
 
   readonly userCount = signal(0)
+  readonly errorMessage = signal('')
 
   ngOnInit(): void {
     this.authenticationConfigurationService.countUsers(this.strategy._id).subscribe({
@@ -46,6 +47,10 @@ export class AuthenticationDeleteComponent implements OnInit {
       },
       error: (err: any) => {
         console.error(err)
+        if (err?.status === 409) {
+          this.errorMessage.set(err.error)
+          return
+        }
         this.dialogRef.close('error')
       }
     })

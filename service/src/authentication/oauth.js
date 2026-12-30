@@ -77,7 +77,7 @@ function configure(strategy) {
 
       const profileId = profile[strategy.settings.profile.id];
 
-      User.getUserByAuthenticationStrategy(strategy.type, profileId, function (err, user) {
+      User.getUserByAuthenticationStrategy(strategy, profileId, function (err, user) {
          if (err) return done(err);
 
          if (!user) {
@@ -106,8 +106,7 @@ function configure(strategy) {
                   active: false,
                   roleId: role.id,
                   authentication: {
-                     type: strategy.type,
-                     id: profileId,
+                     idpAccountId: profileId,
                      authenticationConfiguration: {
                         name: strategy.name
                      }
@@ -123,10 +122,12 @@ function configure(strategy) {
                }).catch(err => done(err));
             });
          } else if (!user.active) {
-            return done(null, user, { message: "User is not approved, please contact your Mage administrator to approve your account." });
+            return done(null, user, { message: "User is not approved.  Please contact your Mage administrator to approve your account." });
+         } else if (!user.authentication.authenticationConfiguration) {
+            return done(null, user, { message: 'Authentication method is not configured.  Please contact a Mage administrator for assistance.' });
          } else if (!user.authentication.authenticationConfiguration.enabled) {
             log.warn(user.authentication.authenticationConfiguration.title + " authentication is not enabled");
-            return done(null, user, { message: 'Authentication method is not enabled, please contact a Mage administrator for assistance.' });
+            return done(null, user, { message: 'Authentication method is disabled.  Please contact a Mage administrator for assistance.' });
          } else {
             return done(null, user);
          }
@@ -169,8 +170,8 @@ function initialize(strategy) {
             return next();
          }
 
-         if (!user.authentication.authenticationConfigurationId) {
-            log.warn('Failed user login attempt: ' + user.authentication.type + ' is not configured');
+         if (!user.authentication.idpId) {
+            log.warn('Failed user login attempt: ' + strategy.title + ' is not configured');
             return next();
          }
 
