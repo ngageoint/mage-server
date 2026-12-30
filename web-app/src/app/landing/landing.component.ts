@@ -1,28 +1,21 @@
-import { Component } from '@angular/core';
-import { Api } from '../api/api.entity';
+import { Component, inject } from '@angular/core';
 import { ApiService } from 'mage-web-app/api/api.service';
 import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
     selector: 'landing',
     templateUrl: './landing.component.html',
     styleUrls: ['./landing.component.scss'],
-    standalone: false
+    imports: [ ]
 })
 export class LandingComponent {
-  api: Api
+  private readonly router = inject(Router);
+  private readonly apiService = inject(ApiService);
 
-  constructor(
-    apiService: ApiService,
-    private router: Router
-  ) {
-    apiService.getApi().subscribe((api: Api) => {
-      this.api = api
-    })
-  }
+  protected readonly api = toSignal(this.apiService.getApi());
 
   onIngress(): void {
     this.router.navigate(['home'])
   }
-
 }
