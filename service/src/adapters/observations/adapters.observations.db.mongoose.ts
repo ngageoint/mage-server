@@ -34,13 +34,10 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
     if (observation.validation.hasErrors) {
       return new ObservationRepositoryError(ObservationRepositoryErrorCode.InvalidObservation)
     }
-    let dbId
-    try {
-      dbId = new mongoose.Types.ObjectId(observation.id)
-    }
-    catch (err) {
+    if (!mongoose.Types.ObjectId.isValid(observation.id)) {
       return new ObservationRepositoryError(ObservationRepositoryErrorCode.InvalidObservationId)
     }
+    const dbId = new mongoose.Types.ObjectId(observation.id)
     const attrs = copyObservationAttrs(observation)
     const docSeed = { ...attrs, _id: dbId } as any
     delete docSeed.importantFlag
@@ -119,6 +116,9 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
   }
 
   async findById(id: ObservationId): Promise<Observation | null> {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return null
+    }
     const attrs = await super.findById(id)
     if (!attrs) {
       return null
@@ -142,7 +142,6 @@ export class MongooseObservationRepository extends BaseMongooseRepository<legacy
     for await (const doc of counted.query.cursor()) {
       observations.push(this.entityForDocument(doc))
     }
-
     return pageOf(observations, paging, counted.totalCount)
   }
 

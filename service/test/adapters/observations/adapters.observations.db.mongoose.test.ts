@@ -1,31 +1,51 @@
-import { describe, it } from 'mocha'
+import Substitute, { Arg, SubstituteOf } from '@fluffy-spoon/substitute'
 import { expect } from 'chai'
-import mongoose from 'mongoose'
+import EventEmitter from 'events'
 import _ from 'lodash'
+import { describe, it } from 'mocha'
+import mongoose from 'mongoose'
+import uniqid from 'uniqid'
+import util from 'util'
 import { MongooseMageEventRepository } from '../../../lib/adapters/events/adapters.events.db.mongoose'
 import { MongooseObservationRepository } from '../../../lib/adapters/observations/adapters.observations.db.mongoose'
-import * as legacy from '../../../lib/models/observation'
-import * as legacyEvent from '../../../lib/models/event'
-import { MageEventDocument, MageEventModelInstance } from '../../../lib/models/event'
+import { PendingEntityId } from '../../../lib/entities/entities.global'
 
 import { MageEvent, MageEventAttrs, MageEventCreateAttrs, MageEventId } from '../../../lib/entities/events/entities.events'
-import { ObservationDocument, ObservationModel } from '../../../lib/models/observation'
-import { ObservationAddStateResult, ObservationAttrs, ObservationId, Observation, ObservationRepositoryError, ObservationRepositoryErrorCode, copyObservationAttrs, AttachmentContentPatchAttrs, copyAttachmentAttrs, AttachmentNotFoundError, AttachmentPatchAttrs, AttachmentProcessingStatus, removeAttachment, validationResultMessage, ObservationDomainEventType, ObservationEmitted, PendingObservationDomainEvent, AttachmentsRemovedDomainEvent, UsersExpandedObservationAttrs } from '../../../lib/entities/observations/entities.observations'
-import { AttachmentPresentationType, FormFieldType, Form, AttachmentMediaTypes } from '../../../lib/entities/events/entities.events.forms'
-import util from 'util'
-import { PendingEntityId } from '../../../lib/entities/entities.global'
-import uniqid from 'uniqid'
-import EventEmitter from 'events'
-import Substitute, { Arg, SubstituteOf } from '@fluffy-spoon/substitute'
+import { AttachmentMediaTypes, AttachmentPresentationType, Form, FormFieldType } from '../../../lib/entities/events/entities.events.forms'
+import {
+  AttachmentContentPatchAttrs,
+  AttachmentNotFoundError,
+  AttachmentPatchAttrs,
+  AttachmentProcessingStatus,
+  AttachmentsRemovedDomainEvent,
+  copyAttachmentAttrs,
+  copyObservationAttrs,
+  Observation,
+  ObservationAddStateResult,
+  ObservationAttrs,
+  ObservationDomainEventType,
+  ObservationEmitted,
+  ObservationId,
+  ObservationRepositoryError,
+  ObservationRepositoryErrorCode,
+  PendingObservationDomainEvent,
+  removeAttachment,
+  UsersExpandedObservationAttrs,
+  validationResultMessage
+} from '../../../lib/entities/observations/entities.observations'
 import { ObservationStateName } from '../../../lib/entities/observations/entities.observations.types'
+import * as legacyEvent from '../../../lib/models/event'
+import { MageEventDocument, MageEventModelInstance } from '../../../lib/models/event'
+import * as legacy from '../../../lib/models/observation'
+import { ObservationDocument, ObservationModel } from '../../../lib/models/observation'
 
 function observationStub(id: ObservationId, eventId: MageEventId): ObservationAttrs {
   const now = Date.now()
-  const attrs: ObservationAttrs = {
+  return {
     id,
     eventId,
     type: 'Feature',
-    geometry: { type: 'Point', coordinates: [0, 0] },
+    geometry: { type: 'Point', coordinates: [ 0, 0 ] },
     createdAt: new Date(now),
     lastModified: new Date(now),
     properties: {
@@ -36,7 +56,6 @@ function observationStub(id: ObservationId, eventId: MageEventId): ObservationAt
     favoriteUserIds: [],
     attachments: [],
   }
-  return attrs
 }
 
 function omitUndefinedValues<T extends object>(x: T): T {
@@ -1439,6 +1458,30 @@ describe('mongoose observation repository', function () {
           expect(found.properties.forms.map(x => x.field1)).to.deep.equal([ 'first' ])
           expect(found.states.map(x => x.name)).to.deep.equal([ ObservationStateName.Archived ])
         }
+      })
+    })
+
+    describe('findById', function () {
+
+      it('returns the observation for the given id', async function () {
+
+        const found = await repo.findById(obsA.id) as Observation
+
+        expect(found).to.be.instanceOf(Observation)
+        expect(copyObservationAttrs(found)).to.deep.equal(copyObservationAttrs(obsA))
+        expect(found.mageEvent.id).to.equal(event.id)
+      })
+
+      it('returns null if the observation does not exist', async function () {
+
+        const unsavedId = await repo.allocateObservationId()
+
+        expect(await repo.findById(unsavedId)).to.be.null
+      })
+
+      it('returns null if the observation id is invalid', async function () {
+
+        expect(await repo.findById('not an object id')).to.be.null
       })
     })
   })
