@@ -1405,7 +1405,6 @@ async function initWebLayer(
 
   const observationsRoutes = ObservationRoutes(
     app.observations,
-    repos.observations.attachmentStore,
     observationRequestFactory
   );
 

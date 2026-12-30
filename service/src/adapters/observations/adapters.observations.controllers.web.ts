@@ -29,7 +29,6 @@ import {
   parseConditionFilter
 } from '../../app.api/observations/app.api.observations'
 import {
-  AttachmentStore,
   FindObservationsSort,
   FindObservationsSortField,
   ObservationFieldFilter,
@@ -64,7 +63,7 @@ export interface ObservationAppLayer {
 
 const observationStateNames: ObservationStateName[] = [ ObservationStateName.Active, ObservationStateName.Archived ]
 
-export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: AttachmentStore, createAppRequest: WebAppRequestFactory<ObservationRequest>): express.Router {
+export function ObservationRoutes(app: ObservationAppLayer, createAppRequest: WebAppRequestFactory<ObservationRequest>): express.Router {
 
   const routes = express.Router().use(express.json())
 
@@ -278,7 +277,7 @@ export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: Att
       const appRes = await app.addObservationState(appReq)
       if (appRes.success) {
         const { state, stateAdded } = appRes.success
-        return res.status(stateAdded ? 201 : 200).json(jsonForObservationState(state, `${qualifiedBaseUrl(req)}/${observationId}`))
+        return res.status(stateAdded ? 201 : 200).json(state)
       }
       next(appRes.error)
     })
@@ -318,14 +317,9 @@ export function ObservationRoutes(app: ObservationAppLayer, attachmentStore: Att
   return routes.use(compatibilityMageAppErrorHandler)
 }
 
-export type WebObservation = Omit<ExoObservation, 'attachments' | 'state'> & {
+export type WebObservation = Omit<ExoObservation, 'attachments'> & {
   url: string
-  state?: WebObservationState
   attachments: WebAttachment[]
-}
-
-export type WebObservationState = ObservationState & {
-  url: string
 }
 
 export type WebAttachment = ExoAttachment & {
@@ -337,13 +331,8 @@ export function jsonForObservation(o: ExoObservation, baseUrl: string): WebObser
   return {
     ...o,
     url: obsUrl,
-    state: o.state ? { ...o.state, url: `${obsUrl}/states/${o.state.id as string}` } : void(0),
     attachments: o.attachments.map(a => jsonForAttachment(a, obsUrl)),
   }
-}
-
-export function jsonForObservationState(state: ObservationState, observationUrl: string): WebObservationState {
-  return { ...state, url: `${observationUrl}/states/${state.id as string}` }
 }
 
 export function jsonForAttachment(a: ExoAttachment, observationUrl: string): WebAttachment {

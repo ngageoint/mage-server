@@ -58,7 +58,7 @@ describe('observations web controller', function () {
     }
     app = Sub.for<ObservationAppLayer>()
     attachmentStore = Sub.for<AttachmentStore>()
-    const routes = ObservationRoutes(app, attachmentStore, createAppRequest)
+    const routes = ObservationRoutes(app, createAppRequest)
     webApp = express()
       .use((req, res, next) => {
         req.getRoot = () => hostUrl
@@ -97,13 +97,11 @@ describe('observations web controller', function () {
       const withoutUrls = _.omit(
         {
           ...obsWeb,
-          state: _.omit(obsWeb.state, 'url'),
           attachments: obsWeb.attachments.map(x => _.omit(x, 'url'))
         }, 'url')
 
       expect(withoutUrls).to.deep.equal(obs)
       expect(obsWeb.url).to.equal(`${baseUrl}/events/${mageEvent.id}/observations/${obs.id}`)
-      expect(obsWeb.state?.url).to.equal(`${baseUrl}/events/${mageEvent.id}/observations/${obs.id}/states/${obs.state?.id as string}`)
       expect(obsWeb.attachments[0].url).to.equal(`${baseUrl}/events/${mageEvent.id}/observations/${obs.id}/attachments/${obs.attachments[0].id}`)
       expect(obsWeb.attachments[1].url).to.equal(`${baseUrl}/events/${mageEvent.id}/observations/${obs.id}/attachments/${obs.attachments[1].id}`)
     })
@@ -772,8 +770,7 @@ describe('observations web controller', function () {
       expect(res.body).to.deep.equal({
         id: state.id,
         name: ObservationStateName.Archived,
-        userId: context.userId,
-        url: `${baseUrl}/events/${mageEvent.id}/observations/${observationId}/states/${state.id as string}`
+        userId: context.userId
       })
       app.received(1).addObservationState(Arg.is((req: AddObservationStateRequest) =>
         req.observationId === observationId && req.stateName === ObservationStateName.Archived && req.context === context))
@@ -792,8 +789,7 @@ describe('observations web controller', function () {
       expect(res.body).to.deep.equal({
         id: state.id,
         name: ObservationStateName.Archived,
-        userId: state.userId,
-        url: `${baseUrl}/events/${mageEvent.id}/observations/${observationId}/states/${state.id as string}`
+        userId: state.userId
       })
     })
 
