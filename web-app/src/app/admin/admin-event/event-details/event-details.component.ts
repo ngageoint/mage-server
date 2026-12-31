@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, TemplateRef, ViewChild, DestroyRef, inject, signal, computed, linkedSignal, effect } from '@angular/core'
+import { Component, OnInit, OnDestroy, TemplateRef, ViewChild, DestroyRef, inject, input, output, signal, computed, linkedSignal, effect } from '@angular/core'
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop'
 import { KeyValuePipe } from '@angular/common'
 import { MatDialog } from '@angular/material/dialog'
@@ -98,12 +98,28 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
 
   private takeUntilDestroyed = <T>() => takeUntilDestroyed<T>(this.destroyRef)
 
-  readonly eventId: string = this.route.snapshot.paramMap.get('eventId')
+  embedded = input(false)
+  embeddedEventId = input<string | null>(null)
+  active = input(true)
+  eventChange = output<MageEvent>()
+  deleted = output<MageEvent>()
+
+  private resolvedEventId = computed(() =>
+    this.embedded() ? (this.embeddedEventId() ?? '') : (this.route.snapshot.paramMap.get('eventId') ?? ''))
+
+  get eventId(): string {
+    return this.resolvedEventId()
+  }
+
+  hasUnsavedChanges(): boolean {
+    return !!this.restrictionsForm?.dirty
+  }
 
   private eventResource = rxResource({
-    stream: () => forkJoin({
-      event: this.eventsService.getEventById(this.eventId),
-      teams: this.eventsService.getTeamsInEvent(this.eventId, { page: 0, page_size: 100, total: false })
+    params: () => this.resolvedEventId() || undefined,
+    stream: ({ params: id }) => forkJoin({
+      event: this.eventsService.getEventById(id),
+      teams: this.eventsService.getTeamsInEvent(id, { page: 0, page_size: 100, total: false })
     }).pipe(
       map(({ event, teams }) => ({
         event: event as EventWithStatus,
@@ -149,12 +165,16 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
   memberSearchTerm = signal('')
 
   members = rxResource({
-    params: () => ({
-      page: this.membersPageIndex(),
-      pageSize: this.membersPageSize(),
-      term: this.memberSearchTerm()
-    }),
-    stream: ({ params }) => this.eventsService.getMembers(this.eventId, {
+    params: () => {
+      const id = this.resolvedEventId()
+      return id ? {
+        id,
+        page: this.membersPageIndex(),
+        pageSize: this.membersPageSize(),
+        term: this.memberSearchTerm()
+      } : undefined
+    },
+    stream: ({ params }) => this.eventsService.getMembers(params.id, {
       page: params.page,
       page_size: params.pageSize,
       term: params.term,
@@ -169,12 +189,16 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
   teamSearchTerm = signal('')
 
   teams = rxResource({
-    params: () => ({
-      page: this.teamsPageIndex(),
-      pageSize: this.teamsPageSize(),
-      term: this.teamSearchTerm()
-    }),
-    stream: ({ params }) => this.eventsService.getTeamsInEvent(this.eventId, {
+    params: () => {
+      const id = this.resolvedEventId()
+      return id ? {
+        id,
+        page: this.teamsPageIndex(),
+        pageSize: this.teamsPageSize(),
+        term: this.teamSearchTerm()
+      } : undefined
+    },
+    stream: ({ params }) => this.eventsService.getTeamsInEvent(params.id, {
       page: params.page,
       page_size: params.pageSize,
       term: params.term,
@@ -190,7 +214,8 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
   layerSearchTerm = signal('')
 
   layers = rxResource({
-    stream: () => this.eventsService.getLayersForEvent(this.eventId)
+    params: () => this.resolvedEventId() || undefined,
+    stream: ({ params: id }) => this.eventsService.getLayersForEvent(id)
   })
   loadingLayers = this.layers.isLoading
 
@@ -228,8 +253,11 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
   accessSearchTerm = signal('')
 
   acl = rxResource({
-    params: () => this.hasUpdatePermission() || undefined,
-    stream: () => this.eventsService.getEventAcl(this.eventId)
+    params: () => {
+      const id = this.resolvedEventId()
+      return id && this.hasUpdatePermission() ? id : undefined
+    },
+    stream: ({ params: id }) => this.eventsService.getEventAcl(id)
   })
   loadingAcl = this.acl.isLoading
   aclEntries = computed(() => this.acl.hasValue() ? this.acl.value() : [])
@@ -261,15 +289,29 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
   })
 
   constructor() {
-    effect(() => this.breadcrumbService.setBreadcrumbs(this.breadcrumbs()))
+    effect(() => {
+      if (!this.embedded()) {
+        this.breadcrumbService.setBreadcrumbs(this.breadcrumbs())
+      }
+    })
+    effect(() => {
+      const ev = this.event()
+      if (ev) {
+        this.eventChange.emit(ev)
+      }
+    })
   }
 
   ngOnInit(): void {
-    this.breadcrumbService.setActions(this.breadcrumbActions)
+    if (!this.embedded()) {
+      this.breadcrumbService.setActions(this.breadcrumbActions)
+    }
   }
 
   ngOnDestroy(): void {
-    this.breadcrumbService.setActions(null)
+    if (!this.embedded()) {
+      this.breadcrumbService.setActions(null)
+    }
   }
 
   reloadEvent(): void {
@@ -475,7 +517,12 @@ export class EventDetailsComponent implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe((result: any) => {
       if (result) {
-        this.router.navigate(['../../events'], { relativeTo: this.route })
+        const current = this.event()
+        if (this.embedded() && current) {
+          this.deleted.emit(current)
+        } else {
+          this.router.navigate(['../../events'], { relativeTo: this.route })
+        }
       }
     })
   }

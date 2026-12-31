@@ -47,6 +47,12 @@
               ? 'Marking an event as active will show it as a selectable event on clients. At that point users can contribute observations and locations to the event.'
               : 'Marking an event as complete will remove it as a selectable event. The event is not destroyed and can be changed back to an active state at any time.'">info</mat-icon>
         </div>
+
+        @if (embedded() && hasDeletePermission()) {
+          <button matButton="outlined" class="delete-event-button" type="button" (click)="deleteEvent()">
+            <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>Delete
+          </button>
+        }
       </div>
     }
   </mat-card>
@@ -83,7 +89,7 @@
         @if (membersPage().totalCount > 0 && !loadingMembers()) {
           <mat-nav-list>
             @for (user of membersPage().items; track user.id) {
-              <mat-list-item [routerLink]="['../../users', user.id]">
+              <mat-list-item [routerLink]="['/admin/users', user.id]">
                 <mat-icon matListItemIcon fontSet="material-symbols-outlined">person</mat-icon>
                 <span matListItemTitle>{{ user.displayName }}</span>
                 <span matListItemLine>{{ user.username }}</span>
@@ -153,7 +159,7 @@
         @if (teamsPage().totalCount > 0 && !loadingTeams()) {
           <mat-nav-list>
             @for (team of teamsPage().items; track team.id) {
-              <mat-list-item [routerLink]="['../../teams', team.id]">
+              <mat-list-item [routerLink]="['/admin/teams', team.id]">
                 <mat-icon matListItemIcon fontSet="material-symbols-outlined">groups</mat-icon>
                 <span matListItemTitle>{{ team.name }}</span>
                 @if (team.description) {
@@ -225,7 +231,7 @@
         @if (layersPage().totalCount > 0 && !loadingLayers()) {
           <mat-nav-list>
             @for (layer of layersPage().items; track layer.id) {
-              <mat-list-item [routerLink]="['../../layers', layer.id]">
+              <mat-list-item [routerLink]="['/admin/layers', layer.id]">
                 <mat-icon matListItemIcon fontSet="material-symbols-outlined">{{ layerIcon(layer) }}</mat-icon>
                 <span matListItemTitle>{{ layer.name }}</span>
                 @if (layer.description) {
@@ -297,7 +303,7 @@
             <mat-nav-list>
               @for (entry of accessPage().items; track entry.user.id) {
                 @let lockReason = accessLockReason(entry);
-                <mat-list-item [routerLink]="['../../users', entry.user.id]">
+                <mat-list-item [routerLink]="['/admin/users', entry.user.id]">
                   <mat-icon matListItemIcon fontSet="material-symbols-outlined">person</mat-icon>
                   <span matListItemTitle>{{ entry.user.displayName }}</span>
                   <span matListItemLine>{{ entry.user.username }}</span>
@@ -376,7 +382,7 @@
         <button matButton="outlined" type="button" (click)="uploadForm()">
           <mat-icon fontSet="material-symbols-outlined">upload</mat-icon>Upload Form
         </button>
-        <button matButton="outlined" type="button" [routerLink]="['./forms', 'new']">
+        <button matButton="outlined" type="button" [routerLink]="['/admin/events', event.id, 'forms', 'new']">
           <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Create Form
         </button>
       </div>
@@ -387,7 +393,7 @@
           @for (form of filteredForms(); track form.id) {
             <div class="form-item" cdkDrag>
               <mat-icon cdkDragHandle class="drag-handle">drag_indicator</mat-icon>
-              <div class="form-info" [routerLink]="['./forms', form.id]">
+              <div class="form-info" [routerLink]="['/admin/events', event.id, 'forms', form.id]">
                 <div class="form-name">
                   <mat-icon class="form-icon" fontSet="material-symbols-outlined">description</mat-icon>
                   <span>

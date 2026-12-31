@@ -107,6 +107,11 @@
               <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
               Edit Layer
             </button>
+            @if (embedded && hasLayerDeletePermission) {
+              <button matButton="outlined" class="delete-layer-button" type="button" (click)="deleteLayer()">
+                <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>Delete
+              </button>
+            }
           </div>
         }
       </mat-card>
@@ -287,7 +292,7 @@
             @if (eventsPage.totalCount > 0 && !loadingEvents) {
               <mat-nav-list>
                 @for (event of eventsPage.items; track event.id) {
-                  <mat-list-item [routerLink]="['../events', event.id]">
+                  <mat-list-item [routerLink]="['/admin/events', event.id]">
                     <mat-icon matListItemIcon fontSet="material-symbols-outlined">calendar_month</mat-icon>
                     <span matListItemTitle>{{ event.name }}</span>
                     @if (event.description) {

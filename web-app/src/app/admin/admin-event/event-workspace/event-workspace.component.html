@@ -1,0 +1,120 @@
+<div class="workspace">
+  <nav class="rail" aria-label="Event workspace">
+    <button type="button" class="rail-item rail-add" [class.active]="mode() === 'add'"
+            [attr.aria-current]="mode() === 'add' ? 'page' : null" (click)="showAdd()">
+      <mat-icon fontSet="material-symbols-outlined">add_circle</mat-icon>
+      <span class="rail-text">
+        <span class="rail-name">Add an event</span>
+        @if (createBusy()) { <span class="rail-meta">Saving…</span> }
+      </span>
+    </button>
+
+    <h2 class="rail-heading" id="open-events-heading">Open events</h2>
+    @if (openEvents().length) {
+      <ul class="rail-list" aria-labelledby="open-events-heading">
+        @for (item of openEvents(); track item.id) {
+          <li class="rail-row" [class.active]="selectedId() === item.id">
+            <button type="button" class="rail-item" (click)="select(item.id)"
+                    [attr.aria-current]="selectedId() === item.id ? 'page' : null">
+              <mat-icon fontSet="material-symbols-outlined">event</mat-icon>
+              <span class="rail-text">
+                <span class="rail-name">{{ item.name }}</span>
+                <span class="rail-meta">
+                  {{ item.complete ? 'Complete' : 'Active' }}{{ item.created ? ' · new' : '' }}
+                  @if (hasDraft(item.id)) { <span class="draft-dot">· unsaved edits</span> }
+                </span>
+              </span>
+            </button>
+            <button matIconButton type="button" class="rail-close" (click)="close(item.id, $event)"
+                    [attr.aria-label]="'Close ' + item.name">
+              <mat-icon fontSet="material-symbols-outlined">close</mat-icon>
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="rail-empty">Events you create or open appear here so you can move between them.</p>
+    }
+
+    <div class="rail-open">
+      <mat-form-field appearance="fill" subscriptSizing="dynamic">
+        <mat-label>Open a saved event</mat-label>
+        <mat-select [(ngModel)]="catalogChoice" (selectionChange)="openFromCatalog()" [disabled]="catalogLoading()">
+          @for (ev of catalog(); track ev.id) {
+            <mat-option [value]="'' + ev.id">
+              {{ ev.name }} <span class="opt-status">· {{ ev.complete ? 'Complete' : 'Active' }}</span>
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (catalogError()) {
+        <div class="notice error" role="alert">{{ catalogError() }}
+          <button matButton type="button" (click)="loadCatalog()">Retry</button>
+        </div>
+      }
+    </div>
+  </nav>
+
+  <main class="stage">
+    <section class="add-pane" [hidden]="mode() !== 'add'" aria-labelledby="add-event-heading">
+      <header class="stage-header">
+        <h1 id="add-event-heading">Add an event</h1>
+        <p>Create an event here, then configure its forms, members, teams, layers, and feeds in place.</p>
+      </header>
+
+      @if (!canCreate) {
+        <div class="notice" role="status">Your role cannot create events. Open a saved event from the list to manage it.</div>
+      } @else {
+        <mat-card appearance="outlined" class="editor-card">
+          <form [formGroup]="eventForm" class="event-form" (ngSubmit)="createEvent()">
+            <mat-form-field appearance="fill">
+              <mat-label>Event Name</mat-label>
+              <input matInput type="text" formControlName="name" placeholder="Enter event name" required />
+              @if (eventForm.controls.name.hasError('required')) {
+                <mat-error>Name is required</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="fill">
+              <mat-label>Description</mat-label>
+              <textarea matInput formControlName="description" rows="3" placeholder="Enter event description (optional)"></textarea>
+            </mat-form-field>
+
+            @if (createError()) {
+              <div class="notice error" role="alert">{{ createError() }}</div>
+            }
+
+            <div class="form-actions">
+              <button matButton type="button" (click)="resetCreateForm()" [disabled]="createBusy() || eventForm.pristine">
+                Clear
+              </button>
+              <button matButton="filled" type="submit" [disabled]="eventForm.invalid || createBusy()">
+                {{ createBusy() ? 'Creating…' : 'Create Event' }}
+              </button>
+            </div>
+          </form>
+        </mat-card>
+      }
+    </section>
+
+    @for (item of openEvents(); track item.id) {
+      <section class="event-pane" [hidden]="selectedId() !== item.id" [attr.aria-label]="item.name">
+        <header class="stage-header stage-header--row">
+          <h1>{{ item.name }}</h1>
+          @if (canCreate) {
+            <button matButton="filled" type="button" (click)="showAdd()">
+              <mat-icon fontSet="material-symbols-outlined">add</mat-icon>Add another event
+            </button>
+          }
+        </header>
+        <mage-event-details
+          [embedded]="true"
+          [embeddedEventId]="item.id"
+          [active]="selectedId() === item.id"
+          (eventChange)="onEventChange($event)"
+          (deleted)="onDeleted($event)">
+        </mage-event-details>
+      </section>
+    }
+  </main>
+</div>

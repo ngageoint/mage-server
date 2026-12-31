@@ -1,4 +1,5 @@
-import { Component, inject, signal, Signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject, signal, Signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialogRef as MatDialogRef, MAT_DIALOG_DATA as MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import {
@@ -30,6 +31,7 @@ import { ImageryLayerConfig, ImageryLayerSettingsComponent } from '../imagery-la
     styleUrls: ['./create-layer.component.scss'],
     standalone: true,
     imports: [
+        NgTemplateOutlet,
         ReactiveFormsModule,
         MatDialogModule,
         MatFormFieldModule,
@@ -42,7 +44,13 @@ import { ImageryLayerConfig, ImageryLayerSettingsComponent } from '../imagery-la
         ImageryLayerSettingsComponent
     ]
 })
-export class CreateLayerDialogComponent {
+export class CreateLayerDialogComponent implements OnInit {
+  @Input() layer: Partial<Layer> = {};
+  @Input() lockType = false;
+  @Output() saved = new EventEmitter<Layer>();
+  @Output() cancelled = new EventEmitter<void>();
+  @Output() busyChange = new EventEmitter<boolean>();
+
   layerForm: FormGroup;
   formStatus: Signal<FormControlStatus>;
   errorMessage = signal('');
@@ -51,7 +59,7 @@ export class CreateLayerDialogComponent {
   uploading = signal(false);
   uploadProgress = signal<number | null>(null);
 
-  isEditMode: boolean;
+  isEditMode = false;
 
   imageryConfig: ImageryLayerConfig = {
     url: '',
@@ -63,42 +71,64 @@ export class CreateLayerDialogComponent {
 
   selectedWmsLayersString = '';
 
-  data = inject<{ layer: Partial<Layer> }>(MAT_DIALOG_DATA);
+  dialogRef = inject<MatDialogRef<CreateLayerDialogComponent>>(MatDialogRef, { optional: true });
+  data = inject<{ layer: Partial<Layer> }>(MAT_DIALOG_DATA, { optional: true }) ?? { layer: {} };
+  get inDialog(): boolean { return !!this.dialogRef; }
+  get dirty(): boolean { return this.layerForm.dirty || !!this.geopackageFile; }
 
   constructor(
-    public dialogRef: MatDialogRef<CreateLayerDialogComponent>,
     private fb: FormBuilder,
     private layersService: LayersService
   ) {
-    this.isEditMode = this.data.layer?.id != null;
-
     this.layerForm = this.fb.group({
       name: [
-        this.data.layer?.name ?? '',
+        '',
         [Validators.required],
         [this.duplicateLayerNameValidator()]
       ],
-      type: [this.data.layer?.type ?? '', [Validators.required]],
-      description: [this.data.layer?.description ?? ''],
-      base: [this.data.layer?.base ?? false]
+      type: ['', [Validators.required]],
+      description: [''],
+      base: [false]
     });
 
     this.formStatus = toSignal(this.layerForm.statusChanges, { initialValue: this.layerForm.status });
+    this.applyInitialLayer(this.data.layer ?? {});
+  }
+
+  ngOnInit(): void {
+    if (!this.inDialog && this.layer) {
+      this.data = { layer: this.layer };
+      this.applyInitialLayer(this.layer);
+    }
+    if (this.lockType) {
+      this.layerForm.get('type')?.disable({ emitEvent: false });
+    }
+  }
+
+  private applyInitialLayer(layer: Partial<Layer>): void {
+    this.isEditMode = layer?.id != null;
+    this.layerForm.patchValue({
+      name: layer?.name ?? '',
+      type: layer?.type ?? '',
+      description: layer?.description ?? '',
+      base: layer?.base ?? false
+    }, { emitEvent: false });
+    this.layerForm.markAsPristine();
 
     if (this.isEditMode) {
-      this.layerForm.get('type')?.disable();
+      this.layerForm.get('type')?.disable({ emitEvent: false });
 
-      if (this.data.layer?.type === 'Imagery') {
+      if (layer?.type === 'Imagery') {
         this.imageryConfig = {
-          url: this.data.layer.url || '',
-          format: this.data.layer.format || 'XYZ',
-          wmsVersion: this.data.layer.wms?.version || '1.3.0',
-          wmsTransparent: this.data.layer.wms?.transparent !== false,
-          wmsStyles: this.data.layer.wms?.styles || ''
+          url: layer.url || '',
+          format: layer.format || 'XYZ',
+          wmsVersion: layer.wms?.version || '1.3.0',
+          wmsTransparent: layer.wms?.transparent !== false,
+          wmsStyles: layer.wms?.styles || ''
         };
 
         this.selectedWmsLayersString =
-          this.data.layer.format === 'WMS' ? this.data.layer.wms?.layers || '' : '';
+          layer.format === 'WMS' ? layer.wms?.layers || '' : '';
       }
     }
   }
@@ -222,6 +252,7 @@ export class CreateLayerDialogComponent {
     }
 
     this.uploading.set(true);
+    this.busyChange.emit(true);
     this.uploadProgress.set(0);
 
     this.layersService.createLayer(layerData).subscribe({
@@ -232,11 +263,17 @@ export class CreateLayerDialogComponent {
           );
         } else if (event.type === HttpEventType.Response) {
           this.uploading.set(false);
-          this.dialogRef.close(event.body);
+          this.busyChange.emit(false);
+          if (this.dialogRef) {
+            this.dialogRef.close(event.body);
+          } else if (event.body) {
+            this.saved.emit(event.body);
+          }
         }
       },
       error: ({ status, error }) => {
         this.uploading.set(false);
+        this.busyChange.emit(false);
         this.uploadProgress.set(null);
 
         if (status === 400 && error?.errors) {
@@ -280,7 +317,11 @@ export class CreateLayerDialogComponent {
 
     this.layersService.updateLayer(String(this.data.layer!.id), updatedLayer).subscribe({
       next: (updated) => {
-        this.dialogRef.close(updated);
+        if (this.dialogRef) {
+          this.dialogRef.close(updated);
+        } else {
+          this.saved.emit(updated);
+        }
       },
       error: ({ status, error }) => {
         if (status === 400 && error?.errors) {
@@ -303,7 +344,7 @@ export class CreateLayerDialogComponent {
     if (this.uploading()) return true;
 
     const nameControl = this.layerForm.get('name');
-    const type = this.isEditMode
+    const type = this.isEditMode || this.lockType
       ? this.data.layer?.type
       : this.layerForm.get('type')?.value;
 
@@ -317,6 +358,10 @@ export class CreateLayerDialogComponent {
   }
 
   cancel(): void {
-    this.dialogRef.close();
+    if (this.dialogRef) {
+      this.dialogRef.close();
+    } else {
+      this.cancelled.emit();
+    }
   }
 }
