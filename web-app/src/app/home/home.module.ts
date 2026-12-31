@@ -53,6 +53,8 @@ import { LocationComponent } from '../map/controls/location.component';
 import { SearchComponent } from '../map/controls/search.component';
 import { LayersComponent } from '../map/layers/layers.component'
 import { LayersControlComponent } from '../map/controls/layers-control.component';
+import { OsmControlComponent } from '../map/osm/osm-control.component';
+import { OsmSearchComponent } from '../map/osm/osm-search.component';
 import { MapComponent } from '../map/map.component';
 import { ExportComponent } from '../export/export.component';
 import { ExportViewComponent } from '../export/export-view/export-view.component';
@@ -197,6 +199,7 @@ class AngularModule { }
     LocationComponent,
     MapComponent,
     NavigationComponent,
+    OsmControlComponent,
     PasswordResetSuccessDialog,
     PollingIntervalComponent,
     PreferencesComponent,
@@ -218,6 +221,7 @@ class AngularModule { }
     EventMemberFilterComponent,
     LayersComponent,
     LocationFilterDialogComponent,
+    OsmSearchComponent,
     ObservationDeleteComponent,
     ObservationEditComponent,
     ObservationEditDiscardComponent,

@@ -31,6 +31,7 @@ export interface VectorLayer {
   group: Extract<MapLayerGroup, 'feature' | 'feed' | 'mage'>
   selectedByDefault?: boolean
   hidden?: boolean
+  localOnly?: boolean
   cluster?: boolean
   iconUrl?: string
   iconWidth?: number

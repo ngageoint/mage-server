@@ -1,0 +1,110 @@
+<div class="ose" [class.ose--disabled]="disabled">
+  <div class="ose__presets" role="group" [attr.aria-label]="'Style presets'">
+    <span class="ose__label">Presets</span>
+    <div class="ose__preset-row">
+      <button *ngFor="let p of presets" type="button" mat-stroked-button class="ose__preset"
+        [class.ose__preset--active]="isPreset(p)" [attr.aria-pressed]="isPreset(p)" [disabled]="disabled" (click)="applyPreset(p)">
+        <osm-style-symbol [style]="p.style" [compact]="true"></osm-style-symbol>
+        <span>{{ p.label }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="ose__body">
+    <div class="ose__controls">
+      <fieldset class="ose__group">
+        <legend>Points</legend>
+        <div class="ose__symbols" role="radiogroup" aria-label="Point symbol">
+          <button *ngFor="let s of symbols" type="button" class="ose__symbol" role="radio"
+            [attr.aria-checked]="!value.pointImage && value.pointSymbol === s" [class.ose__symbol--active]="!value.pointImage && value.pointSymbol === s"
+            [disabled]="disabled" (click)="setSymbol(s)">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path [attr.d]="symbolPath(s, 18)" [attr.fill]="safe.pointColor" stroke="#1f2937" stroke-width="1"></path>
+            </svg>
+            <span>{{ symbolLabel(s) }}</span>
+          </button>
+        </div>
+        @if (customSymbolLayerId != null) {
+          <label>Custom point image
+            <input type="file" accept="image/png,image/jpeg" [disabled]="disabled || symbolBusy" (change)="selectImage($event)">
+          </label>
+          <p>PNG or JPEG, up to 256 KB and 512 × 512 pixels. Prepared images are saved only with Save Style.</p>
+          @if (symbolBusy) { <p role="status">Preparing symbol…</p> }
+          @if (symbolError) { <p role="alert">{{ symbolError }}</p> }
+          @if (safe.pointImage) {
+            <img [src]="safe.pointImage" [width]="safe.pointSize" [height]="safe.pointSize" alt="Custom point symbol preview">
+            <button mat-button type="button" [disabled]="disabled" (click)="removeImage()">Remove custom image</button>
+          }
+        }
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ose__num">
+          <mat-label>Point diameter (px)</mat-label>
+          <input matInput type="number" min="8" max="48" step="1" [ngModel]="value.pointSize" (ngModelChange)="setNumber('pointSize', $event)" [disabled]="disabled" [attr.aria-invalid]="numberInvalid('pointSize')">
+          @if (numberInvalid('pointSize')) { <mat-hint class="ose__invalid" role="alert">Enter 8 to 48.</mat-hint> }
+        </mat-form-field>
+      </fieldset>
+
+      <fieldset class="ose__group">
+        <legend>Lines and areas</legend>
+        <div class="ose__nums">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ose__num">
+            <mat-label>Line width</mat-label>
+            <input matInput type="number" min="1" max="12" step="1" [ngModel]="value.lineWidth" (ngModelChange)="setNumber('lineWidth', $event)" [disabled]="disabled" [attr.aria-invalid]="numberInvalid('lineWidth')">
+            @if (numberInvalid('lineWidth')) { <mat-hint class="ose__invalid" role="alert">Enter 1 to 12.</mat-hint> }
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ose__num">
+            <mat-label>Outline width</mat-label>
+            <input matInput type="number" min="1" max="12" step="1" [ngModel]="value.polygonWidth" (ngModelChange)="setNumber('polygonWidth', $event)" [disabled]="disabled" [attr.aria-invalid]="numberInvalid('polygonWidth')">
+            @if (numberInvalid('polygonWidth')) { <mat-hint class="ose__invalid" role="alert">Enter 1 to 12.</mat-hint> }
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="ose__num">
+            <mat-label>Fill opacity (%)</mat-label>
+            <input matInput type="number" min="0" max="100" step="5" [ngModel]="opacityPercent" (ngModelChange)="setOpacityPercent($event)" [disabled]="disabled" [attr.aria-invalid]="numberInvalid('polygonOpacity')">
+            @if (numberInvalid('polygonOpacity')) { <mat-hint class="ose__invalid" role="alert">Enter 0 to 100.</mat-hint> }
+          </mat-form-field>
+        </div>
+      </fieldset>
+
+      <fieldset class="ose__group">
+        <legend>Colors</legend>
+        <div class="ose__color" *ngFor="let f of colorFields">
+          <input type="color" class="ose__picker" [id]="uid + '-' + f.key" [ngModel]="safe[f.key]" (ngModelChange)="setColor(f.key, $event)"
+            [disabled]="disabled" [attr.aria-label]="f.label + ' picker'">
+          <label class="ose__color-label" [for]="uid + '-' + f.key">
+            <span>{{ f.label }}</span>
+            <span class="ose__color-name">{{ colorName(value[f.key]) }}</span>
+          </label>
+          <input class="ose__hex" [class.ose__hex--invalid]="hexInvalid(f.key)" [ngModel]="value[f.key]" (ngModelChange)="setColor(f.key, $event)"
+            maxlength="7" spellcheck="false" [disabled]="disabled" [attr.aria-label]="f.label + ' hex value'"
+            [attr.aria-invalid]="hexInvalid(f.key)">
+        </div>
+      </fieldset>
+    </div>
+
+    <figure class="ose__preview" aria-label="Live style preview">
+      <svg viewBox="0 0 180 120" role="img" [attr.aria-label]="'Preview: ' + colorName(safe.pointColor) + ' ' + safe.pointSymbol + ' points, ' + colorName(safe.lineColor) + ' line, ' + colorName(safe.polygonFill) + ' area'">
+        <rect width="180" height="120" fill="#eef1ec"></rect>
+        <path d="M0 92 C40 80 70 104 120 88 S170 70 180 74" fill="none" stroke="#d8ddd3" stroke-width="7"></path>
+        <polygon points="96,14 168,22 160,72 104,64" [attr.fill]="safe.polygonFill" [attr.fill-opacity]="safe.polygonOpacity"
+          [attr.stroke]="safe.polygonOutline" [attr.stroke-width]="safe.polygonWidth" stroke-linejoin="round"></polygon>
+        <polyline points="8,104 46,70 80,84 120,46" fill="none" [attr.stroke]="safe.lineColor" [attr.stroke-width]="safe.lineWidth"
+          stroke-linecap="round" stroke-linejoin="round"></polyline>
+        <g [attr.transform]="'translate(' + (40 - safe.pointSize / 2) + ' ' + (32 - safe.pointSize / 2) + ')'">
+          @if (safe.pointImage) {
+            <image [attr.href]="safe.pointImage" [attr.width]="safe.pointSize" [attr.height]="safe.pointSize"></image>
+          } @else {
+            <path [attr.d]="symbolPath(safe.pointSymbol, safe.pointSize, 1)" [attr.fill]="safe.pointColor" stroke="#ffffff" stroke-width="1.5"></path>
+          }
+        </g>
+      </svg>
+      <figcaption>
+        <span>{{ safe.pointImage ? 'Custom image' : symbolLabel(safe.pointSymbol) }}, {{ safe.pointSize }} px{{ safe.pointImage ? '' : ', ' + colorName(safe.pointColor) }}</span>
+        <span>Line {{ safe.lineWidth }} px {{ colorName(safe.lineColor) }}</span>
+        <span>Area {{ colorName(safe.polygonFill) }} at {{ safe.polygonOpacity * 100 }}%, outline {{ colorName(safe.polygonOutline) }}</span>
+      </figcaption>
+    </figure>
+  </div>
+
+  <div *ngIf="errors.length" class="ose__errors" role="alert">
+    <div *ngFor="let e of errors">{{ e }}</div>
+  </div>
+</div>

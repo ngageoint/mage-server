@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild } from '@angular/core'
+import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, EventEmitter, OnDestroy, Output, ViewChild } from '@angular/core'
 import { LocationEvent, LocationState } from '../../app/map/controls/location.component'
 import { ZoomDirection, ZoomEvent as ZoomControlEvent } from '../../app/map/controls/zoom.component'
 import { LayerService } from '../layer/layer.service'
@@ -6,7 +6,7 @@ import { MapLayerService, StyleEvent, ToggleEvent } from './layers/layer.service
 import { FeatureEdit, FeatureEditDelegate, MapService } from './map.service'
 import { LocalStorageService } from '../http/local-storage.service'
 import { EventService } from '../event/event.service'
-import { latLng, popup, tileLayer, Icon, Util, marker, TileLayer, geoJSON, GeoJSON as GeoJSONLayer, latLngBounds, LatLng, markerClusterGroup, MarkerClusterGroup, Map, Polyline, DomEvent, LocationEvent as LeafletLocationEvent, divIcon, DomUtil, Marker } from "leaflet"
+import { latLng, popup, tileLayer, Icon, Util, marker, TileLayer, geoJSON, GeoJSON as GeoJSONLayer, latLngBounds, LatLng, markerClusterGroup, MarkerClusterGroup, Map, Polyline, DomEvent, LocationEvent as LeafletLocationEvent, divIcon, DomUtil, Marker, circleMarker } from "leaflet"
 import { OpacityEvent, ZoomEvent as LayerZoomEvent } from './layers/layer.service'
 import { ReorderEvent } from './layers/layers.component'
 import { moveItemInArray } from '@angular/cdk/drag-drop'
@@ -23,7 +23,9 @@ import { FilterService } from '../filter/filter.service'
 import { GARSLayer } from './layers/gars/GARSLayer'
 import { MGRSLayer } from './layers/mgrs/MGRSLayer'
 import { GeoPackageLayer, GridOverlay, MapFeature, MapFeatureLayer, MapLayer, MapLayerGroup, MapLayerId, RasterLayer, RenderedMapLayer, RenderedRasterLayer, VectorLayer } from './entities.map-layer'
-import { MatDialog } from '@angular/material/dialog'
+import { MatDialog, MatDialogRef } from '@angular/material/dialog'
+import { LocalOsmLayerPayload, OsmSearchComponent } from './osm/osm-search.component'
+import { pathStyle, pointSvg } from './osm/osm-style'
 import * as _ from 'lodash'
 import moment from 'moment';
 import { Subscription, interval } from 'rxjs'
@@ -68,6 +70,8 @@ export class MapComponent implements OnDestroy, AfterViewInit {
     mage: []
   }
   layers: Record<string, RenderedMapLayer> = {}
+  private savedOsmLayerIds = new Set<string>()
+  private localOsmLayerCounter = 0
   geoPackageLayers: any
   temporalLayers: Extract<RenderedMapLayer, { type: 'vector' }>[] = []
   currentLocation: any = null
@@ -77,16 +81,20 @@ export class MapComponent implements OnDestroy, AfterViewInit {
   searchHighlight?: Marker
   searchHighlightTimeout?: ReturnType<typeof setTimeout>
   featurePanes: string[] = []
+  osmDialogRef?: MatDialogRef<OsmSearchComponent>
+  private destroyed = false
 
   toggleSubscription: Subscription
   zoomSubscription: Subscription
   opacitySubscription: Subscription
   styleSubscription: Subscription
+  removeSubscription: Subscription
   temporalLayerSubscription: Subscription
 
   private static readonly TEMPORAL_LAYER_REFRESH_INTERVAL_MS = 60000
 
   constructor(
+    private changeDetector: ChangeDetectorRef,
     public dialog: MatDialog,
     private readonly mapService: MapService,
     private readonly sessionService: SessionService,
@@ -100,6 +108,7 @@ export class MapComponent implements OnDestroy, AfterViewInit {
     this.zoomSubscription = mapLayerService.zoom$.subscribe(event => this.zoom(event));
     this.opacitySubscription = mapLayerService.opacity$.subscribe(event => this.opacityChanged(event));
     this.styleSubscription = mapLayerService.style$.subscribe(event => this.styleChanged(event));
+    this.removeSubscription = mapLayerService.remove$.subscribe(event => this.removeLayer(event.layer.id));
     this.temporalLayerSubscription = interval(MapComponent.TEMPORAL_LAYER_REFRESH_INTERVAL_MS)
       .subscribe(() => this.adjustTemporalLayers());
 
@@ -198,6 +207,7 @@ export class MapComponent implements OnDestroy, AfterViewInit {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true
     clearTimeout(this.listenerTimeout)
     this.mapService.removeListener(this)
     this.mapReizeObserver?.unobserve(this.mapElement.nativeElement)
@@ -206,6 +216,8 @@ export class MapComponent implements OnDestroy, AfterViewInit {
     this.zoomSubscription.unsubscribe()
     this.opacitySubscription.unsubscribe()
     this.styleSubscription.unsubscribe()
+    this.removeSubscription.unsubscribe()
+    this.osmDialogRef?.close()
     this.temporalLayerSubscription.unsubscribe()
 
     this.map?.remove()
@@ -328,6 +340,114 @@ export class MapComponent implements OnDestroy, AfterViewInit {
       this.map.removeLayer(this.searchMarker)
     }
     this.clearSearchHighlight()
+  }
+
+  onOsmSearch() {
+    if (this.osmDialogRef) return
+    this.osmDialogRef = this.dialog.open(OsmSearchComponent, {
+      width: '440px',
+      maxWidth: 'calc(100vw - 88px)',
+      hasBackdrop: false,
+      autoFocus: false,
+      position: { top: '72px', right: '72px' },
+      data: {
+        map: this.map,
+        onLayerSaved: (id: number | string) => this.showSavedOsmLayer(id),
+        onShowLocalLayer: (payload: LocalOsmLayerPayload) => this.addLocalOsmLayer(payload)
+      }
+    })
+    this.osmDialogRef.afterClosed().subscribe(() => {
+      this.osmDialogRef = undefined
+      if (!this.destroyed) {
+        this.changeDetector.markForCheck()
+      }
+    })
+  }
+
+  showSavedOsmLayer(id: number | string): void {
+    this.savedOsmLayerIds.add(String(id))
+  }
+
+  addLocalOsmLayer(payload: LocalOsmLayerPayload): void {
+    if (this.destroyed || !this.map || !payload.features?.length) return
+    const id = `local-osm-${++this.localOsmLayerCounter}-${Date.now()}`
+    const vectorLayer: VectorLayer = {
+      id,
+      name: `${payload.name} (Local)`,
+      group: 'feature',
+      type: 'vector',
+      selectedByDefault: true,
+      localOnly: true,
+      renderHooks: {}
+    }
+    const pane = this.createLayerPane(vectorLayer)
+    const defaultStyle = { color: '#d9480f', weight: 2, opacity: 0.95, fillColor: '#ff922b', fillOpacity: 0.35 }
+    const featureIdToLayer: Record<string, MapFeatureLayer> = {}
+    const layer = geoJSON(payload.features as any, {
+      pane,
+      style: (feature: any) => (payload.style
+        ? pathStyle(payload.style, feature?.geometry?.type, true)
+        : defaultStyle) as any,
+      pointToLayer: (feature: any, latlng) => {
+        if (!payload.style) {
+          return circleMarker(latlng, { ...defaultStyle, radius: 7, pane })
+        }
+        const { html, size } = pointSvg(payload.style, true)
+        return marker(latlng, {
+          pane,
+          icon: divIcon({
+            html,
+            className: 'osm-point osm-point--selected',
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2],
+            popupAnchor: [0, -size / 2]
+          }),
+          keyboard: true,
+          title: feature?.properties?.name ? String(feature.properties.name) : 'Unnamed'
+        })
+      },
+      onEachFeature: (feature: any, featureLayer: any) => {
+        if (feature?.id != null) featureIdToLayer[String(feature.id)] = featureLayer
+        featureLayer.bindPopup(() => this.createLocalOsmPopup(feature, payload.attribution), {
+          className: 'leaflet-material-popup',
+          maxWidth: 300
+        })
+      }
+    })
+    const rendered: RenderedMapLayer = {
+      ...vectorLayer,
+      layer: layer as GeoJSONLayer & { options: { pane: string } },
+      featureIdToLayer
+    }
+    this.layers[id] = rendered
+    this.addLayer(rendered)
+  }
+
+  private createLocalOsmPopup(feature: any, attribution: string): HTMLElement {
+    const root = document.createElement('div')
+    root.className = 'osm-popup'
+    const title = document.createElement('strong')
+    title.textContent = feature?.properties?.name ? String(feature.properties.name) : 'Unnamed'
+    root.append(title)
+    const src = feature?.properties?.source
+    if (typeof src === 'string' && src.startsWith('https://www.openstreetmap.org/')) {
+      const linkWrap = document.createElement('div')
+      const a = document.createElement('a')
+      a.href = src
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
+      a.textContent = 'View on OpenStreetMap'
+      linkWrap.append(a)
+      root.append(linkWrap)
+    }
+    const localNote = document.createElement('div')
+    localNote.textContent = 'Local layer (this device only)'
+    root.append(localNote)
+    const attr = document.createElement('div')
+    attr.className = 'osm-popup__attribution'
+    attr.textContent = String(feature?.properties?.attribution || attribution || '')
+    root.append(attr)
+    return root
   }
 
   onAddObservation() {
@@ -559,6 +679,9 @@ export class MapComponent implements OnDestroy, AfterViewInit {
   }
 
   addLayer(layerInfo: RenderedMapLayer) {
+    if (layerInfo.type === 'GeoPackage' && this.savedOsmLayerIds.has(String(layerInfo.layerId))) {
+      layerInfo.selectedByDefault = true
+    }
     if (this.isSelected(layerInfo)) {
       layerInfo.selected = true
       const toggleEvent: ToggleEvent = {
@@ -569,7 +692,8 @@ export class MapComponent implements OnDestroy, AfterViewInit {
     }
 
     const group = this.getGroup(layerInfo)
-    this.groups[group].push(layerInfo)
+    this.groups[group] = [...this.groups[group], layerInfo]
+    this.changeDetector.markForCheck()
     this.restackGroup(group)
   }
 
@@ -695,6 +819,7 @@ export class MapComponent implements OnDestroy, AfterViewInit {
 
       const group = this.getGroup(layerInfo)
       this.groups[group] = this.groups[group].filter(groupLayer => groupLayer !== layerInfo)
+      this.changeDetector.markForCheck()
     }
   }
 

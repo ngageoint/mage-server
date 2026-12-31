@@ -1,0 +1,47 @@
+:host { display: block; container-type: inline-size; container-name: osm-style; }
+
+.ose { display: flex; flex-direction: column; gap: 12px; }
+.ose--disabled { opacity: .7; }
+.ose__label { font-size: 12px; font-weight: 500; opacity: .75; display: block; margin-bottom: 4px; }
+.ose__preset-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ose__preset { font-size: 12px; }
+.ose__preset ::ng-deep .mdc-button__label { display: inline-flex; align-items: center; gap: 6px; }
+.ose__preset--active { outline: 2px solid var(--mat-sys-primary, #1e3a8a); outline-offset: 1px; }
+
+.ose__body { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 12px; align-items: start; }
+@media (max-width: 640px) { .ose__body { grid-template-columns: 1fr; } }
+// Editors can sit in a narrow map dialog even on a wide desktop.
+@container osm-style (max-width: 540px) {
+  .ose__body { display: flex; flex-direction: column-reverse; }
+  .ose__controls { width: 100%; }
+  .ose__preview { width: 190px; align-self: center; }
+}
+
+.ose__controls { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ose__group { border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, .15)); border-radius: 8px; padding: 8px 10px 10px; margin: 0; min-width: 0; }
+.ose__group legend { font-size: 12px; font-weight: 500; padding: 0 4px; }
+
+.ose__symbols { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ose__symbol {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font: inherit; font-size: 12px;
+  border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, .2)); border-radius: 6px; background: transparent; cursor: pointer; color: inherit;
+}
+.ose__symbol--active { border-color: var(--mat-sys-primary, #1e3a8a); box-shadow: inset 0 0 0 1px var(--mat-sys-primary, #1e3a8a); font-weight: 600; }
+.ose__symbol:focus-visible { outline: 2px solid var(--mat-sys-primary, #1e3a8a); outline-offset: 2px; }
+
+.ose__nums { display: flex; flex-wrap: wrap; gap: 8px; }
+.ose__num { width: 140px; }
+
+.ose__color { display: grid; grid-template-columns: 32px minmax(0, 1fr) 84px; gap: 8px; align-items: center; padding: 3px 0; }
+.ose__picker { width: 32px; height: 28px; padding: 0; border: 1px solid rgba(0, 0, 0, .25); border-radius: 4px; background: none; cursor: pointer; }
+.ose__color-label { display: flex; flex-direction: column; font-size: 13px; min-width: 0; }
+.ose__color-name { font-size: 11px; opacity: .7; }
+.ose__hex { font-family: monospace; font-size: 12px; padding: 4px 6px; border: 1px solid rgba(0, 0, 0, .25); border-radius: 4px; width: 100%; box-sizing: border-box; background: transparent; color: inherit; }
+.ose__hex--invalid { border-color: var(--mat-sys-error, #b3261e); }
+
+.ose__preview { margin: 0; border: 1px solid var(--mat-sys-outline-variant, rgba(0, 0, 0, .15)); border-radius: 8px; overflow: hidden; }
+.ose__preview svg { display: block; width: 100%; height: auto; }
+.ose__preview figcaption { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; font-size: 11px; line-height: 1.35; }
+
+.ose__errors { color: var(--mat-sys-error, #b3261e); font-size: 12px; }
+.ose__invalid { color: var(--mat-sys-error, #b3261e); }
