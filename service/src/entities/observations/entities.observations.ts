@@ -941,11 +941,36 @@ export interface EventScopedObservationRepository {
    */
   unflagImportant(observationId: ObservationId): Promise<ObservationAttrs | null>
   /**
+   * Make the given state the observation's current state by inserting the
+   * state at the front of the observation's `states` list, unless the
+   * observation's current state already has the given state's name.  Like
+   * {@link patchAttachment}, this exists alongside {@link save} so changing
+   * the state of an observation does not overwrite concurrent changes to the
+   * observation's content.  The repository assigns the ID of the new state.
+   * Return the resulting observation attributes, with
+   * {@link ObservationAddStateResult.stateAdded} indicating whether the
+   * repository added the state, or null if the observation does not exist.
+   */
+  addState(observationId: ObservationId, state: Omit<ObservationState, 'id'>): Promise<ObservationAddStateResult | null>
+  /**
    * Because attachments reference a form entry by its ID, an API to generate
    * form entry IDs is necessary.
    */
   nextFormEntryIds(count?: number): Promise<FormEntryId[]>
   nextAttachmentIds(count?: number): Promise<AttachmentId[]>
+}
+
+export interface ObservationAddStateResult {
+  /**
+   * The observation attributes after the operation
+   */
+  observation: ObservationAttrs
+  /**
+   * True if the repository added the state to the observation, or false if
+   * the observation's current state already had the requested name, so the
+   * repository left the observation unchanged
+   */
+  stateAdded: boolean
 }
 
 export class ObservationRepositoryError extends Error {

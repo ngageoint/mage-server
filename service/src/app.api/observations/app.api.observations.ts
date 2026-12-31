@@ -113,6 +113,33 @@ export interface UnflagObservationImportant {
   (req: UnflagObservationImportantRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
 }
 
+export interface AddObservationStateRequest extends ObservationRequest {
+  observationId: ObservationId
+  stateName: ObservationStateName
+}
+
+export interface AddObservationStateResult {
+  /**
+   * The observation's current state after the operation
+   */
+  state: ObservationState
+  /**
+   * False if the observation's current state already had the requested name,
+   * so the observation remains unchanged
+   */
+  stateAdded: boolean
+}
+
+/**
+ * Make the state with the given name the observation's current state on behalf
+ * of the requesting user.  Archiving an observation is how clients delete an
+ * observation.  If the observation's current state already has the given name,
+ * leave the observation unchanged and return the current state.
+ */
+export interface AddObservationState {
+  (req: AddObservationStateRequest): Promise<AppResponse<AddObservationStateResult, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
 export interface StoreAttachmentContent {
   (req: StoreAttachmentContentRequest): Promise<AppResponse<ExoObservation, PermissionDeniedError | EntityNotFoundError | InvalidInputError | InfrastructureError>>
 }
@@ -305,6 +332,11 @@ export interface ObservationPermissionService {
    * flag on an observation.
    */
   ensureFlagImportantPermission(context: ObservationRequestContext): Promise<null | PermissionDeniedError>
+  /**
+   * Update state permission applies when changing the state of the given
+   * observation, e.g., archiving the observation.
+   */
+  ensureUpdateStatePermission(context: ObservationRequestContext, observation: ObservationAttrs): Promise<null | PermissionDeniedError>
 }
 
 export function parseConditionFilter(condition: any): Condition | undefined {

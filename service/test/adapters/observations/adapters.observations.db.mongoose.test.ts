@@ -1,31 +1,51 @@
-import { describe, it } from 'mocha'
+import Substitute, { Arg, SubstituteOf } from '@fluffy-spoon/substitute'
 import { expect } from 'chai'
-import mongoose from 'mongoose'
+import EventEmitter from 'events'
 import _ from 'lodash'
+import { describe, it } from 'mocha'
+import mongoose from 'mongoose'
+import uniqid from 'uniqid'
+import util from 'util'
 import { MongooseMageEventRepository } from '../../../lib/adapters/events/adapters.events.db.mongoose'
 import { MongooseObservationRepository } from '../../../lib/adapters/observations/adapters.observations.db.mongoose'
-import * as legacy from '../../../lib/models/observation'
-import * as legacyEvent from '../../../lib/models/event'
-import { MageEventDocument, MageEventModelInstance } from '../../../lib/models/event'
+import { PendingEntityId } from '../../../lib/entities/entities.global'
 
 import { MageEvent, MageEventAttrs, MageEventCreateAttrs, MageEventId } from '../../../lib/entities/events/entities.events'
-import { ObservationDocument, ObservationModel } from '../../../lib/models/observation'
-import { ObservationAttrs, ObservationId, Observation, ObservationRepositoryError, ObservationRepositoryErrorCode, copyObservationAttrs, AttachmentContentPatchAttrs, copyAttachmentAttrs, AttachmentNotFoundError, AttachmentPatchAttrs, AttachmentProcessingStatus, removeAttachment, validationResultMessage, ObservationDomainEventType, ObservationEmitted, PendingObservationDomainEvent, AttachmentsRemovedDomainEvent, UsersExpandedObservationAttrs } from '../../../lib/entities/observations/entities.observations'
-import { AttachmentPresentationType, FormFieldType, Form, AttachmentMediaTypes } from '../../../lib/entities/events/entities.events.forms'
-import util from 'util'
-import { PendingEntityId } from '../../../lib/entities/entities.global'
-import uniqid from 'uniqid'
-import EventEmitter from 'events'
-import Substitute, { Arg, SubstituteOf } from '@fluffy-spoon/substitute'
+import { AttachmentMediaTypes, AttachmentPresentationType, Form, FormFieldType } from '../../../lib/entities/events/entities.events.forms'
+import {
+  AttachmentContentPatchAttrs,
+  AttachmentNotFoundError,
+  AttachmentPatchAttrs,
+  AttachmentProcessingStatus,
+  AttachmentsRemovedDomainEvent,
+  copyAttachmentAttrs,
+  copyObservationAttrs,
+  Observation,
+  ObservationAddStateResult,
+  ObservationAttrs,
+  ObservationDomainEventType,
+  ObservationEmitted,
+  ObservationId,
+  ObservationRepositoryError,
+  ObservationRepositoryErrorCode,
+  PendingObservationDomainEvent,
+  removeAttachment,
+  UsersExpandedObservationAttrs,
+  validationResultMessage
+} from '../../../lib/entities/observations/entities.observations'
 import { ObservationStateName } from '../../../lib/entities/observations/entities.observations.types'
+import * as legacyEvent from '../../../lib/models/event'
+import { MageEventDocument, MageEventModelInstance } from '../../../lib/models/event'
+import * as legacy from '../../../lib/models/observation'
+import { ObservationDocument, ObservationModel } from '../../../lib/models/observation'
 
 function observationStub(id: ObservationId, eventId: MageEventId): ObservationAttrs {
   const now = Date.now()
-  const attrs: ObservationAttrs = {
+  return {
     id,
     eventId,
     type: 'Feature',
-    geometry: { type: 'Point', coordinates: [0, 0] },
+    geometry: { type: 'Point', coordinates: [ 0, 0 ] },
     createdAt: new Date(now),
     lastModified: new Date(now),
     properties: {
@@ -36,7 +56,6 @@ function observationStub(id: ObservationId, eventId: MageEventId): ObservationAt
     favoriteUserIds: [],
     attachments: [],
   }
-  return attrs
 }
 
 function omitUndefinedValues<T extends object>(x: T): T {
@@ -878,6 +897,122 @@ describe('mongoose observation repository', function () {
     })
   })
 
+  describe('adding states', function () {
+
+    let obs: Observation
+
+    beforeEach(async function () {
+      const id = await repo.allocateObservationId()
+      const formEntryId = (await repo.nextFormEntryIds())[0]
+      const attrs = observationStub(id, event.id)
+      attrs.properties.forms = [
+        { id: formEntryId, formId: event.forms[0].id, field1: 'makes it valid' }
+      ]
+      obs = await repo.save(Observation.evaluate(attrs, event)) as Observation
+
+      expect(obs).to.be.instanceOf(Observation)
+      const doc = await model.findById(obs.id).lean()
+      expect(doc?.states).to.have.length(1)
+      expect(doc?.states[0].name).to.equal(ObservationStateName.Active)
+    })
+
+    it('adds the state to the front of the states list', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      const lastModifiedBefore = (await model.findById(obs.id).lean())!.lastModified!
+      await new Promise(resolve => setTimeout(resolve, 5))
+      const added = await repo.addState(obs.id, { name: ObservationStateName.Archived, userId }) as ObservationAddStateResult
+      const updated = added.observation
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(added.stateAdded).to.be.true
+      expect(updated.id).to.equal(obs.id)
+      expect(updated.states).to.have.length(2)
+      expect(updated.states[0]).to.deep.include({ name: ObservationStateName.Archived, userId })
+      expect(updated.states[0].id).to.be.a('string').and.match(/^[0-9a-f]{24}$/)
+      expect(updated.states[1]).to.deep.equal(obs.states[0])
+      expect(updated.lastModified.getTime()).to.be.greaterThan(lastModifiedBefore.getTime())
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(updated))
+    })
+
+    it('adds the state without a user id', async function () {
+
+      const { observation: updated } = await repo.addState(obs.id, { name: ObservationStateName.Archived }) as ObservationAddStateResult
+      const doc = await model.findById(obs.id).lean()
+
+      expect(updated.states[0].name).to.equal(ObservationStateName.Archived)
+      expect(updated.states[0].userId).to.be.undefined
+      expect(doc?.states[0]).to.not.have.property('userId')
+    })
+
+    it('adds the state when the observation has no states', async function () {
+
+      await model.updateOne({ _id: obs.id }, { $set: { states: [] } })
+      const added = await repo.addState(obs.id, { name: ObservationStateName.Active }) as ObservationAddStateResult
+      const updated = added.observation
+
+      expect(added.stateAdded).to.be.true
+      expect(updated.states).to.have.length(1)
+      expect(updated.states[0].name).to.equal(ObservationStateName.Active)
+    })
+
+    it('alternates states', async function () {
+
+      await repo.addState(obs.id, { name: ObservationStateName.Archived })
+      const { observation: updated } = await repo.addState(obs.id, { name: ObservationStateName.Active }) as ObservationAddStateResult
+
+      expect(updated.states.map(x => x.name)).to.deep.equal([ ObservationStateName.Active, ObservationStateName.Archived, ObservationStateName.Active ])
+    })
+
+    it('indicates the state was not added and does not modify the observation if the current state has the same name', async function () {
+
+      const { observation: archived } = await repo.addState(obs.id, { name: ObservationStateName.Archived }) as ObservationAddStateResult
+      const again = await repo.addState(obs.id, { name: ObservationStateName.Archived }) as ObservationAddStateResult
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(again).to.not.be.null
+      expect(again.stateAdded).to.be.false
+      expect(again.observation).to.deep.equal(archived)
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(archived))
+    })
+
+    it('indicates the state was not added if the current state is the initial active state', async function () {
+
+      const again = await repo.addState(obs.id, { name: ObservationStateName.Active }) as ObservationAddStateResult
+      const fetched = await repo.findById(obs.id) as Observation
+
+      expect(again.stateAdded).to.be.false
+      expect(again.observation.states).to.deep.equal(obs.states)
+      expect(copyObservationAttrs(fetched)).to.deep.equal(copyObservationAttrs(obs))
+    })
+
+    it('does not modify other observation attributes', async function () {
+
+      const userId = new mongoose.Types.ObjectId().toHexString()
+      await repo.addFavoriteUser(obs.id, userId)
+      await repo.flagImportant(obs.id, { userId, timestamp: new Date(), description: 'look at this' })
+      const before = await repo.findById(obs.id) as Observation
+      const { observation: updated } = await repo.addState(obs.id, { name: ObservationStateName.Archived, userId }) as ObservationAddStateResult
+
+      expect(_.omit(copyObservationAttrs(updated), 'states', 'lastModified'))
+        .to.deep.equal(_.omit(copyObservationAttrs(before), 'states', 'lastModified'))
+    })
+
+    it('returns null if the observation does not exist', async function () {
+
+      const unsavedId = await repo.allocateObservationId()
+      const updated = await repo.addState(unsavedId, { name: ObservationStateName.Archived })
+
+      expect(updated).to.be.null
+      expect(await repo.findById(unsavedId)).to.be.null
+    })
+
+    it('returns null if the observation id is invalid', async function () {
+
+      expect(await repo.addState('not an object id', { name: ObservationStateName.Archived })).to.be.null
+    })
+  })
+
   describe('dispatching domain events', function () {
 
     let obs: Observation
@@ -1321,6 +1456,30 @@ describe('mongoose observation repository', function () {
           expect(found.properties.forms.map(x => x.field1)).to.deep.equal([ 'first' ])
           expect(found.states.map(x => x.name)).to.deep.equal([ ObservationStateName.Archived ])
         }
+      })
+    })
+
+    describe('findById', function () {
+
+      it('returns the observation for the given id', async function () {
+
+        const found = await repo.findById(obsA.id) as Observation
+
+        expect(found).to.be.instanceOf(Observation)
+        expect(copyObservationAttrs(found)).to.deep.equal(copyObservationAttrs(obsA))
+        expect(found.mageEvent.id).to.equal(event.id)
+      })
+
+      it('returns null if the observation does not exist', async function () {
+
+        const unsavedId = await repo.allocateObservationId()
+
+        expect(await repo.findById(unsavedId)).to.be.null
+      })
+
+      it('returns null if the observation id is invalid', async function () {
+
+        expect(await repo.findById('not an object id')).to.be.null
       })
     })
   })

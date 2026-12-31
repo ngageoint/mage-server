@@ -2,7 +2,7 @@ import { permissionDenied, PermissionDeniedError } from '../app.api/app.api.erro
 import { ObservationPermissionService, ObservationRequestContext } from '../app.api/observations/app.api.observations'
 import { MageEventPermission, ObservationPermission } from '../entities/authorization/entities.permissions'
 import { EventAccessType } from '../entities/events/entities.events'
-import { AttachmentId, Observation } from '../entities/observations/entities.observations'
+import { AttachmentId, Observation, ObservationAttrs } from '../entities/observations/entities.observations'
 import { EventPermissionServiceImpl } from './permissions.events'
 import { ensureContextUserHasPermission, userRoleHasPermission, UserWithRole } from './permissions.role-based.base'
 
@@ -62,6 +62,26 @@ export class ObservationPermissionsServiceImpl implements ObservationPermissionS
       return null
     }
     return permissionDenied(MageEventPermission.UPDATE_EVENT, user.id)
+  }
+
+  /**
+   * Allow changing an observation's state, e.g., archiving the observation,
+   * when the context user's role has permission to update events, when the
+   * context user created the observation, or when the context event's ACL
+   * grants the user update access.
+   */
+  async ensureUpdateStatePermission(context: ObservationRequestContext<UserWithRole>, observation: ObservationAttrs): Promise<PermissionDeniedError | null> {
+    const user = context.requestingPrincipal()
+    if (userRoleHasPermission(user, MageEventPermission.UPDATE_EVENT)) {
+      return null
+    }
+    if (observation.userId && observation.userId === user.id) {
+      return null
+    }
+    if (await this.eventPermissions.userHasEventPermission(context.mageEvent, user.id, EventAccessType.Update)) {
+      return null
+    }
+    return permissionDenied('UPDATE_OBSERVATION_STATE', user.id, `observation ${observation.id}`)
   }
 
   async ensureStoreAttachmentContentPermission(context: ObservationRequestContext<UserWithRole>, observation: Observation, attachmentId: AttachmentId): Promise<PermissionDeniedError | null> {

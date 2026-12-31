@@ -308,19 +308,4 @@ Observation.prototype.update = function (observationId, observation, callback) {
   );
 };
 
-Observation.prototype.addState = function (observationId, state, callback) {
-  ObservationModel.addState(this._event, observationId, state, (err, state) => {
-    if (!err) {
-      if (state.name === "archive") {
-        EventEmitter.emit(
-          ObservationEvents.events.remove,
-          observationId,
-          this._event
-        );
-      }
-    }
-    callback(err, state);
-  });
-};
-
 module.exports = Observation;

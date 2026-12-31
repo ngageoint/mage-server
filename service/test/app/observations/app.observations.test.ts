@@ -20,6 +20,7 @@ import {
 import * as api from '../../../lib/app.api/observations/app.api.observations'
 import {
   AddObservationFavorite,
+  AddObservationState,
   AllocateObservationId,
   FlagObservationImportant,
   ReadAttachmentContent,
@@ -1021,6 +1022,96 @@ describe('observations use case interactions', function() {
       expect(flagged.error?.code).to.equal(ErrInfrastructure)
       expect(unflagged.success).to.be.null
       expect(unflagged.error?.code).to.equal(ErrInfrastructure)
+    })
+  })
+
+  describe('adding states', function() {
+
+    let addState: api.AddObservationState
+    let observationAttrs: ObservationAttrs
+    let observation: Observation
+
+    beforeEach(function() {
+      addState = AddObservationState(permissions, obsRepoFactory)
+      observationAttrs = {
+        ...minimalObservationAttrs(),
+        eventId: mageEvent.id,
+        userId: uniqid(),
+        states: [ { id: uniqid(), name: ObservationStateName.Active, userId: uniqid() } ]
+      }
+      observation = Observation.evaluate(observationAttrs, mageEvent)
+    })
+
+    it('adds the state on behalf of the requesting user and returns the new state', async function() {
+
+      const archived: ObservationState = { id: uniqid(), name: ObservationStateName.Archived, userId: context.userId }
+      obsRepo.findById(observation.id).resolves(observation)
+      permissions.ensureUpdateStatePermission(Arg.all()).resolves(null)
+      obsRepo.addState(Arg.all()).resolves({ observation: { ...observationAttrs, states: [ archived, ...observationAttrs.states ] }, stateAdded: true })
+      const res = await addState({ context, observationId: observation.id, stateName: ObservationStateName.Archived })
+
+      expect(res.error).to.be.null
+      expect(res.success).to.deep.equal({ state: archived, stateAdded: true })
+      permissions.received(1).ensureUpdateStatePermission(context, observation)
+      obsRepo.received(1).addState(observation.id, Arg.is(x => _.isEqual(x, { name: ObservationStateName.Archived, userId: context.userId })))
+      obsRepo.didNotReceive().save(Arg.all())
+    })
+
+    it('returns the current state when the current state already has the requested name', async function() {
+
+      obsRepo.findById(observation.id).resolves(observation)
+      permissions.ensureUpdateStatePermission(Arg.all()).resolves(null)
+      obsRepo.addState(Arg.all()).resolves({ observation: observationAttrs, stateAdded: false })
+      const res = await addState({ context, observationId: observation.id, stateName: ObservationStateName.Active })
+
+      expect(res.error).to.be.null
+      expect(res.success).to.deep.equal({ state: observationAttrs.states[0], stateAdded: false })
+      obsRepo.received(1).addState(observation.id, Arg.any())
+    })
+
+    it('fails without change state permission', async function() {
+
+      obsRepo.findById(observation.id).resolves(observation)
+      permissions.ensureUpdateStatePermission(Arg.all()).resolves(permissionDenied('change state', 'test1'))
+      const res = await addState({ context, observationId: observation.id, stateName: ObservationStateName.Archived })
+
+      expect(res.success).to.be.null
+      expect(res.error?.code).to.equal(ErrPermissionDenied)
+      obsRepo.didNotReceive().addState(Arg.all())
+      permissions.didNotReceive().ensureUpdateObservationPermission(Arg.all())
+    })
+
+    it('returns entity not found when the observation does not exist', async function() {
+
+      obsRepo.findById(Arg.all()).resolves(null)
+      const res = await addState({ context, observationId: uniqid(), stateName: ObservationStateName.Archived })
+
+      expect(res.success).to.be.null
+      expect(res.error?.code).to.equal(ErrEntityNotFound)
+      permissions.didNotReceive().ensureUpdateStatePermission(Arg.all())
+      obsRepo.didNotReceive().addState(Arg.all())
+    })
+
+    it('returns entity not found when the repository does not find the observation to update', async function() {
+
+      obsRepo.findById(observation.id).resolves(observation)
+      permissions.ensureUpdateStatePermission(Arg.all()).resolves(null)
+      obsRepo.addState(Arg.all()).resolves(null)
+      const res = await addState({ context, observationId: observation.id, stateName: ObservationStateName.Archived })
+
+      expect(res.success).to.be.null
+      expect(res.error?.code).to.equal(ErrEntityNotFound)
+    })
+
+    it('returns an infrastructure error if the repository throws', async function() {
+
+      obsRepo.findById(observation.id).resolves(observation)
+      permissions.ensureUpdateStatePermission(Arg.all()).resolves(null)
+      obsRepo.addState(Arg.all()).rejects(new Error('database error'))
+      const res = await addState({ context, observationId: observation.id, stateName: ObservationStateName.Archived })
+
+      expect(res.success).to.be.null
+      expect(res.error?.code).to.equal(ErrInfrastructure)
     })
   })
 

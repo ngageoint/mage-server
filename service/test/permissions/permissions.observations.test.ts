@@ -254,6 +254,105 @@ describe('observation permissions service', function() {
     })
   })
 
+  describe('change state permission', function() {
+
+    let observation: ObservationAttrs
+
+    beforeEach(function() {
+      observation = {
+        id: uniqid(),
+        eventId: mageEvent.id,
+        userId: uniqid(),
+        createdAt: new Date(),
+        lastModified: new Date(),
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [ 0, 0 ] },
+        properties: { timestamp: new Date(), forms: [] },
+        states: [],
+        favoriteUserIds: [],
+        attachments: []
+      }
+    })
+
+    it('grants when the context user role has permission to update events', async function() {
+
+      user.roleId.permissions = [ MageEventPermission.UPDATE_EVENT ]
+      eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+      const denied = await permissions.ensureUpdateStatePermission(context, observation)
+
+      expect(denied).to.be.null
+    })
+
+    it('grants when the context user created the observation', async function() {
+
+      user.roleId.permissions = []
+      observation.userId = user.id
+      eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+      const denied = await permissions.ensureUpdateStatePermission(context, observation)
+
+      expect(denied).to.be.null
+    })
+
+    it('grants when the context event acl grants the user update access', async function() {
+
+      user.roleId.permissions = []
+      eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x === EventAccessType.Update)).resolves(true)
+      eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x !== EventAccessType.Update)).resolves(false)
+      const denied = await permissions.ensureUpdateStatePermission(context, observation)
+
+      expect(denied).to.be.null
+    })
+
+    describe('denies', function() {
+
+      const denyTests: [ testName: string, setupContext: () => any ][] = [
+        [
+          'with empty permissions, without event update access, and not the observation creator',
+          () => {
+            eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+          }
+        ],
+        [
+          'when the observation has no creator',
+          () => {
+            delete observation.userId
+            eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+          }
+        ],
+        [
+          'with observation update, read, and delete permissions but without event update access',
+          () => {
+            user.roleId.permissions = [
+              ObservationPermission.UPDATE_OBSERVATION_ALL,
+              ObservationPermission.UPDATE_OBSERVATION_EVENT,
+              ObservationPermission.READ_OBSERVATION_ALL,
+              ObservationPermission.DELETE_OBSERVATION,
+              ObservationPermission.CREATE_OBSERVATION
+            ]
+            eventPermissions.userHasEventPermission(Arg.all()).resolves(false)
+            eventPermissions.userIsParticipantInEvent(Arg.all()).resolves(true)
+          }
+        ],
+        [
+          'with event read access but without event update access',
+          () => {
+            eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x === EventAccessType.Read)).resolves(true)
+            eventPermissions.userHasEventPermission(context.mageEvent, user.id, Arg.is(x => x !== EventAccessType.Read)).resolves(false)
+          }
+        ]
+      ]
+      denyTests.forEach(([ testName, setupContext ]) => {
+        it(testName, async function() {
+          setupContext()
+          const denied = await permissions.ensureUpdateStatePermission(context, observation)
+          expect(denied).to.be.instanceOf(MageError)
+          expect(denied?.code).to.equal(ErrPermissionDenied)
+          expect(denied?.data.permission).to.equal('UPDATE_OBSERVATION_STATE')
+        })
+      })
+    })
+  })
+
   describe('store attachment content permission', function() {
 
     let observation: Observation
