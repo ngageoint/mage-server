@@ -41,6 +41,7 @@ export class FilterService {
       const observationFilter = { ...DEFAULT_OBSERVATION_FILTER, ...this.localStorageService.getObservationFilter(event.id) };
       const locationFilter = { ...DEFAULT_LOCATION_FILTER, ...this.localStorageService.getLocationFilter(event.id) };
       if (observationFilter.memberFilter) observationFilter.memberFilter = this.pruneStaleTeamIds(observationFilter.memberFilter, event);
+      if (observationFilter.formIds) observationFilter.formIds = this.pruneStaleFormIds(observationFilter.formIds, event);
       if (locationFilter.memberFilter) locationFilter.memberFilter = this.pruneStaleTeamIds(locationFilter.memberFilter, event);
       this.applyObservationFilter(observationFilter);
       this.locationFilterSubject.next(locationFilter);
@@ -67,6 +68,16 @@ export class FilterService {
     const teamIds = memberFilter.teamIds.filter(id => eventTeamIds.has(id));
     if (teamIds.length === memberFilter.teamIds.length) return memberFilter;
     return teamIds.length || memberFilter.userIds.length ? { ...memberFilter, teamIds } : null;
+  }
+
+  private pruneStaleFormIds(
+    formIds: number[] | undefined,
+    event: MageEvent
+  ): number[] | undefined {
+    if (!formIds?.length) return undefined;
+    const eventFormIds = new Set((event.forms ?? []).filter(form => !form.archived).map(form => form.id));
+    const valid = formIds.filter(id => eventFormIds.has(id));
+    return valid.length ? valid : undefined;
   }
 
   setObservationFilter(

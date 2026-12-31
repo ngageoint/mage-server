@@ -6,7 +6,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 // Collapsed: just the mini FAB, matching the other map controls.
@@ -92,7 +92,7 @@
 .search-results-wrapper {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
   // Above the sibling map controls: a mini FAB's icon is z-index 1, which would
   // otherwise paint over this panel.
   z-index: 2;

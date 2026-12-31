@@ -19,6 +19,7 @@ import { EventObservationFilter } from '../../filter/filter.types';
 
 const filterDefinitions = {
   members: { icon: 'group', tooltip: 'Members' },
+  forms: { icon: 'description', tooltip: 'Forms' },
   attachments: { icon: 'attach_file', tooltip: 'Has attachments' },
   favorites: { icon: 'favorite', tooltip: 'Favorites' },
   important: { icon: 'flag', tooltip: 'Important' },
@@ -152,9 +153,10 @@ export class ObservationListComponent implements OnInit, OnDestroy {
   }
 
   private buildActiveFilters(filter: EventObservationFilter): { icon: string; tooltip: string }[] {
-    const { memberFilter, hasAttachments, isUserFavorite, isFlaggedImportant, fieldFilter } = filter
+    const { memberFilter, formIds, hasAttachments, isUserFavorite, isFlaggedImportant, fieldFilter } = filter
     const filters: { icon: string; tooltip: string }[] = []
     if (memberFilter && (memberFilter.teamIds.length > 0 || memberFilter.userIds.length > 0)) filters.push(filterDefinitions.members)
+    if (formIds && formIds.length > 0) filters.push(filterDefinitions.forms)
     if (hasAttachments) filters.push(filterDefinitions.attachments)
     if (isUserFavorite) filters.push(filterDefinitions.favorites)
     if (isFlaggedImportant) filters.push(filterDefinitions.important)

@@ -21,6 +21,7 @@ export type ObservationsRequestOptions = {
   hasAttachments?: boolean
   teams?: string[]
   users?: string[]
+  forms?: number[]
   filter?: ObservationFieldFilter
   page?: number
   page_size?: number

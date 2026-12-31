@@ -7,6 +7,7 @@ import { User, UserId } from '../../entities/users/entities.users'
 import { TeamId } from '../../entities/teams/entities.teams'
 import { PageOf, PagingParameters } from '../../entities/entities.global'
 import { MageEvent } from '../../entities/events/entities.events'
+import { FormId } from '../../entities/events/entities.events.forms'
 
 
 
@@ -34,6 +35,7 @@ export interface ObservationSearch {
   hasAttachments?: boolean
   userIsAnyOf?: UserId[]
   teamIsAnyOf?: TeamId[]
+  formIsAnyOf?: FormId[]
   filter?: ObservationFieldFilter
   orderBy?: FindObservationsSort
   paging?: PagingParameters
