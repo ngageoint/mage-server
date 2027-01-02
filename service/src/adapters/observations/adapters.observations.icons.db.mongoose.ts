@@ -1,5 +1,5 @@
 import { BaseMongooseRepository } from '../base/adapters.base.db.mongoose'
-import { Model, Document, Schema, Connection } from 'mongoose'
+import { Model, Document, Schema, Connection, FilterQuery } from 'mongoose'
 import { ObservationIcon, ObservationIconRepository } from '../../entities/observations/entities.observations.icons'
 import { MageEventId } from '../../entities/events/entities.events'
 import { FormId } from '../../entities/events/entities.events.forms'
@@ -55,6 +55,24 @@ export class MongooseObservationIconRepository extends BaseMongooseRepository<Ob
     if (primary) { condition.primary = { '$in': [primary, null] } }
     if (secondary) { condition.variant = { '$in': [secondary, null] } }
 
+    const icon = await this.model.findOne(condition, {}, { sort: { primary: -1, variant: -1 } })
+    return icon ? this.entityForDocument(icon) : null
+  }
+
+  async findBestMatch(eventId: MageEventId, formId?: FormId | null, primary?: string | null, variant?: string | number | null): Promise<ObservationIcon | null> {
+    const variantNumber = typeof variant === 'number' ? variant :
+      typeof variant === 'string' && variant.trim().length ? Number(variant) : Number.NaN
+    const condition: FilterQuery<ObservationIconDocument> = {
+      eventId,
+      formId: typeof formId === 'number' ? formId : null,
+      primary: { $in: [ primary || null, null ] },
+    }
+    if (Number.isNaN(variantNumber)) {
+      condition.variant = { $in: [ variant || null, null ] }
+    }
+    else {
+      condition.$or = [ { variant: { $lte: variantNumber } }, { variant: null } ]
+    }
     const icon = await this.model.findOne(condition, {}, { sort: { primary: -1, variant: -1 } })
     return icon ? this.entityForDocument(icon) : null
   }

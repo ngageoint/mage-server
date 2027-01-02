@@ -11,7 +11,7 @@ import { permissionDenied, entityNotFound, invalidInput } from '../../../lib/app
 import { jsonForAttachment, jsonForObservation, jsonForObservationMapView, ObservationAppLayer, ObservationRoutes } from '../../../lib/adapters/observations/adapters.observations.controllers.web'
 import { WebAppRequestFactory } from '../../../lib/adapters/adapters.controllers.web'
 import { AttachmentStore, FormEntry, Observation, ObservationAttrs, ObservationState, validationResultMessage } from '../../../lib/entities/observations/entities.observations'
-import { AddObservationStateRequest, ExoAttachmentContent, ExoObservation, ExoObservationMapView, ExoObservationMod, FlagObservationImportantRequest, ObservationRequest, ObservationRequestContext, SaveObservationRequest } from '../../../lib/app.api/observations/app.api.observations'
+import { AddObservationStateRequest, ExoAttachmentContent, ExoObservationArchive, ReadObservationArchiveRequest, ExoObservation, ExoObservationMapView, ExoObservationMod, FlagObservationImportantRequest, ObservationRequest, ObservationRequestContext, SaveObservationRequest } from '../../../lib/app.api/observations/app.api.observations'
 import { Geometry, Point } from 'geojson'
 import { ObservationStateName } from '../../../lib/entities/observations/entities.observations.types'
 import { BufferWriteable } from '../../utils'
@@ -1604,6 +1604,70 @@ describe('observations web controller', function () {
     })
 
     it('TODO: supports localization?')
+  })
+
+  describe('GET /observations/{observationId}.zip', function () {
+
+    const observationId = uniqid()
+
+    function zipRequest(): supertest.Test {
+      return client.get(`${basePath}/events/${mageEvent.id}/observations/${observationId}.zip`)
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = []
+          res.on('data', (chunk: Buffer) => chunks.push(chunk))
+          res.on('end', () => callback(null, Buffer.concat(chunks)))
+        })
+    }
+
+    it('sends the archive bytes as a zip attachment', async function () {
+
+      const archive: ExoObservationArchive = {
+        fileName: `${observationId}.zip`,
+        mediaType: 'application/zip',
+        bytes: Readable.from([ Buffer.from('zip '), Buffer.from('bytes') ])
+      }
+      app.readObservationArchive(Arg.any()).resolves(AppResponse.success(archive))
+      const res = await zipRequest()
+
+      expect(res.status).to.equal(200)
+      expect(res.headers['content-type']).to.match(/^application\/zip/)
+      expect(res.headers['content-disposition']).to.equal(`attachment; filename="${observationId}.zip"`)
+      expect(res.body.toString()).to.equal('zip bytes')
+      app.received(1).readObservationArchive(Arg.is((req: ReadObservationArchiveRequest) => req.observationId === observationId && req.context === context))
+      app.didNotReceive().readObservation(Arg.all())
+    })
+
+    it('destroys the archive stream when the archive fails', async function () {
+
+      const bytes = new Readable({ read() {} })
+      bytes.push('partial')
+      const archive: ExoObservationArchive = { fileName: `${observationId}.zip`, mediaType: 'application/zip', bytes }
+      app.readObservationArchive(Arg.any()).resolves(AppResponse.success(archive))
+      setTimeout(() => bytes.destroy(new Error('archive failed')), 50)
+      const err = await zipRequest().then(() => null, err => err)
+
+      expect(err).to.be.instanceOf(Error)
+      expect(bytes.destroyed).to.be.true
+    })
+
+    it('returns 403 without permission', async function () {
+
+      app.readObservationArchive(Arg.any()).resolves(AppResponse.error(permissionDenied('READ_OBSERVATION', testUser)))
+      const res = await client.get(`${basePath}/events/${mageEvent.id}/observations/${observationId}.zip`)
+
+      expect(res.status).to.equal(403)
+      expect(res.type).to.match(jsonMediaType)
+    })
+
+    it('returns 404 when the observation does not exist', async function () {
+
+      app.readObservationArchive(Arg.any()).resolves(AppResponse.error(entityNotFound(observationId, 'Observation')))
+      const res = await client.get(`${basePath}/events/${mageEvent.id}/observations/${observationId}.zip`)
+
+      expect(res.status).to.equal(404)
+      expect(res.type).to.match(jsonMediaType)
+    })
   })
 })
 

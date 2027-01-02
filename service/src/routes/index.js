@@ -84,22 +84,4 @@ module.exports = function(app, security) {
       })
       .catch(err => next(err));
   });
-
-  // Grab the feature for any endpoint that uses observationId
-  app.param('observationId', function(req, res, next, observationId) {
-    req.observationId = observationId;
-    new api.Observation(req.event).getById(observationId, function(
-      err,
-      observation
-    ) {
-      if (err) {
-        return next(err);
-      }
-      if (!observation) {
-        return res.status(404).send('Observation not found');
-      }
-      req.observation = observation;
-      next();
-    });
-  });
 };

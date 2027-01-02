@@ -46,6 +46,7 @@ import * as eventAclApi from './app.api/events/app.api.events.acl';
 import * as eventAclImpl from './app.impl/events/app.impl.events.acl';
 import * as observationsApi from './app.api/observations/app.api.observations';
 import * as observationsImpl from './app.impl/observations/app.impl.observations';
+import * as observationsArchiveImpl from './app.impl/observations/app.impl.observations.archive';
 import * as observationsSearchImpl from './app.impl/observations/app.impl.observations.search';
 import { SearchIndexAppLayer, SearchIndexRoutes } from './adapters/observations/adapters.observations.search.controllers.web';
 import { SearchIndexPermissionsServiceImpl } from './permissions/permissions.observations.search';
@@ -505,6 +506,7 @@ type AppLayer = {
     flagObservationImportant: observationsApi.FlagObservationImportant
     unflagObservationImportant: observationsApi.UnflagObservationImportant
     addObservationState: observationsApi.AddObservationState
+    readObservationArchive: observationsApi.ReadObservationArchive
   }
   feeds: {
     jsonSchemaService: JsonSchemaService
@@ -1224,6 +1226,15 @@ async function initObservationsAppLayer(
     addObservationState: observationsImpl.AddObservationState(
       obsPermissionsService,
       repos.observations.obsRepoFactory
+    ),
+    readObservationArchive: observationsArchiveImpl.ReadObservationArchive(
+      obsPermissionsService,
+      repos.observations.obsRepoFactory,
+      repos.users.userRepo,
+      repos.observations.iconRepo,
+      repos.observations.iconStore,
+      repos.observations.attachmentStore,
+      log.child({ component: 'observations' })
     )
   };
 }

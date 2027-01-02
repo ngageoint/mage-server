@@ -1,8 +1,8 @@
 import EventEmitter from 'events'
-import stream from 'stream'
-import util from 'util'
+import { pipeline } from 'node:stream/promises'
 import { entityNotFound, EntityNotFoundError, infrastructureError, InfrastructureError, invalidInput, InvalidInputError, MageError, PermissionDeniedError } from '../../app.api/app.api.errors'
 import { AppResponse } from '../../app.api/app.api.global'
+import { ExoObservation, ExoObservationMapView } from '../../app.api/observations/app.api.observations'
 import * as api from '../../app.api/observations/app.api.observations'
 import { Logger, NoopLogger } from '../../entities/entities.logging'
 import { MageEvent } from '../../entities/events/entities.events'
@@ -12,8 +12,6 @@ import { AddRecentFormFieldChoiceEntry, UserId, UserPreferenceRepository, UserRe
 import { TeamRepository } from '../../entities/teams/entities.teams'
 import { resolveUserIsAnyOf } from '../teams/app.impl.teams'
 import { AttachmentHook } from '../../plugins.api/plugins.api.attachments'
-
-const pipeline = util.promisify(stream.pipeline)
 
 export function ReadObservations(
   permissionService: api.ObservationPermissionService,
@@ -27,14 +25,11 @@ export function ReadObservations(
       return AppResponse.error(denied)
     }
     try {
-      const mapper = req.mapping || ((x: api.ExoObservation | api.ExoObservationMapView) => x)
+      const mapper = req.mapping || ((x: api.ExoObservation | api.ExoObservationMapView): ExoObservation | ExoObservationMapView => x)
       const search = req.search
       const event = req.context.mageEvent
-
       const userIsAnyOf = await resolveUserIsAnyOf(teamRepo, search.userIsAnyOf, search.teamIsAnyOf)
-
       const searchIds = await findSearchIds(req.context.mageEvent, search.filter, observationSearchRepo)
-
       const where: FindObservationsWhere = {
         ids: searchIds,
         lastModifiedAfter: search.lastModifiedAfter,
@@ -55,7 +50,6 @@ export function ReadObservations(
         populateUserNames: search.populateUserNames === true,
         view: search.view,
       }
-
       const repo = await obsRepoFactory(event.id)
       const result = await repo.find(findSpec,
         (obs: ObservationAttrs | UsersExpandedObservationAttrs) => {
@@ -113,7 +107,7 @@ export function ReadObservation(permissionService: api.ObservationPermissionServ
       return AppResponse.error(denied)
     }
     try {
-      const mapper = req.mapping || ((x: api.ExoObservation) => x as T)
+      const mapper = req.mapping || ((x: api.ExoObservation): T => x as T)
       const repo = await obsRepoFactory(req.context.mageEvent.id)
       const observation = await repo.findById(req.observationId)
       if (!observation) {
@@ -270,7 +264,7 @@ export function AddObservationState(permissionService: api.ObservationPermission
  * Map the given observation to its external view, populating the creator and
  * important flagger users from the user repository.
  */
-async function exoObservationWithUsers(observation: ObservationAttrs, userRepo: UserRepository): Promise<api.ExoObservation> {
+export async function exoObservationWithUsers(observation: ObservationAttrs, userRepo: UserRepository): Promise<api.ExoObservation> {
   const userIds = { creator: observation.userId, importantFlagger: observation.important?.userId }
   const userIdsLookup = Object.values(userIds).filter(x => !!x) as UserId[]
   const usersFound = userIdsLookup.length ? await userRepo.findAllByIds(userIdsLookup) : {}
