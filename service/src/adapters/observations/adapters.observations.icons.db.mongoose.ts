@@ -61,7 +61,7 @@ export class MongooseObservationIconRepository extends BaseMongooseRepository<Ob
 
   async findBestMatch(eventId: MageEventId, formId?: FormId | null, primary?: string | null, variant?: string | number | null): Promise<ObservationIcon | null> {
     const variantNumber = typeof variant === 'number' ? variant :
-      typeof variant === 'string' && variant.trim().length ? Number(variant) : NaN
+      typeof variant === 'string' && variant.trim().length ? Number(variant) : Number.NaN
     const condition: FilterQuery<ObservationIconDocument> = {
       eventId,
       formId: typeof formId === 'number' ? formId : null,
