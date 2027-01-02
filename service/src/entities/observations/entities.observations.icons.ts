@@ -11,6 +11,10 @@ export type ObservationIcon = {
   contentLocator: string
 }
 
+/**
+ * TODO: This seems to belong more in the events context than observations, as the event and
+ * its form definitions determine icon selection.
+ */
 export interface ObservationIconRepository {
   getIcon(
     eventId: MageEventId,
@@ -20,6 +24,24 @@ export interface ObservationIconRepository {
   ): Promise<ObservationIcon | null>
 
   getIcons(eventId: MageEventId): Promise<ObservationIcon[]>
+
+  /**
+   * Find the icon that best matches the given icon specification, falling
+   * back to less specific icons when no icon exists for the exact
+   * specification.  A form ID of `null` or `undefined` matches only the
+   * event's default icon.  Likewise, a primary value of `null` or `undefined`
+   * matches only the form's default icon, and a variant value of `null` or
+   * `undefined` matches only the primary value's default icon.  If the variant
+   * is numeric, match the icon with the greatest numeric variant less than or
+   * equal to the given variant.  This is the matching logic that clients rely
+   * on to resolve icons from an {@link ObservationIconRef}.
+   */
+  findBestMatch(
+    eventId: MageEventId,
+    formId?: FormId | null,
+    primary?: string | null,
+    variant?: string | number | null
+  ): Promise<ObservationIcon | null>
 }
 
 export interface ObservationIconContentStore {

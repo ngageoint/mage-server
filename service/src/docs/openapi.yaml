@@ -1719,8 +1719,11 @@ paths:
         user must have `READ_OBSERVATION_ALL` permission, or have
         `READ_OBSERVATION_EVENT` permission and an ACL entry on the event with
         `read` permission.  The returned archive contains an entry named
-        `<observation_id>/index.html`, as well as related resources for any
-        media attached to the observation.
+        `<observation_id>/index.html`, which displays the observation, as well
+        as an entry `<observation_id>/media/icon.png` for the observation's
+        map icon, and an entry under `<observation_id>/media/` for the stored
+        content of each attachment.  The archive omits entries for missing or
+        unreadable media content.
       responses:
         200:
           description: Success - return the observation zip archive.
@@ -1729,6 +1732,10 @@ paths:
               schema:
                 type: string
                 format: binary
+        403:
+          description: The requesting user does not have permission to read the observation.
+        404:
+          description: The observation does not exist.
   /api/events/{eventId}/observations:
     parameters:
       - $ref: '#/components/parameters/eventIdInPath'

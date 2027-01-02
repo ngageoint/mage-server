@@ -1,4 +1,3 @@
-import { Geometry } from 'geojson'
 import mongoose from 'mongoose'
 import { MageEventAttrs, MageEventId } from '../entities/events/entities.events'
 import { Attachment, FormEntry, ObservationAttrs, ObservationFeatureProperties, ObservationId, ObservationImportantFlag, ObservationState, Thumbnail } from '../entities/observations/entities.observations'
@@ -86,30 +85,3 @@ export type ObservationIdDocument = mongoose.Document
 export const ObservationId: mongoose.Model<ObservationIdDocument>
 
 export function observationModel(event: Partial<MageEventModelInstance> & Pick<MageEventDocument, 'collectionName'>): ObservationModel
-
-export interface ObservationReadOptions {
-  filter?: {
-    geometry?: Geometry
-    startDate?: Date
-    endDate?: Date
-    observationStartDate?: Date
-    observationEndDate?: Date
-    states?: ObservationState['name'][]
-    favorites?: false | { userId?: mongoose.Types.ObjectId }
-    important?: boolean
-    attachments?: boolean
-  }
-  sort: any
-  fields?: any
-  attachments?: boolean
-  lean?: boolean
-  populate?: boolean
-  stream?: false
-}
-export type ObservationReadStreamOptions = Omit<ObservationReadOptions, 'stream'> & {
-  stream: true
-}
-
-export function getObservations(event: MageEventModelInstance, options: ObservationReadOptions, callback: (err: any, results: ObservationDocument[]) => any): void
-export function getObservations(event: MageEventModelInstance, options: ObservationReadStreamOptions): mongoose.QueryCursor<ObservationDocument>
-export function updateObservation(event: MageEventModelInstance, observationId: ObservationId, update: any, callback: (err: any | null, observation: ObservationModelInstance) => any): void

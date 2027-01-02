@@ -19,6 +19,8 @@ import {
   RemoveObservationFavorite,
   ReadAttachmentContentRequest,
   ReadObservation,
+  ReadObservationArchive,
+  ReadObservationArchiveRequest,
   ReadObservations,
   SaveObservation,
   SaveObservationRequest,
@@ -59,6 +61,7 @@ export interface ObservationAppLayer {
   flagObservationImportant: FlagObservationImportant
   unflagObservationImportant: UnflagObservationImportant
   addObservationState: AddObservationState
+  readObservationArchive: ReadObservationArchive
 }
 
 const observationStateNames: ObservationStateName[] = [ ObservationStateName.Active, ObservationStateName.Archived ]
@@ -280,6 +283,26 @@ export function ObservationRoutes(app: ObservationAppLayer, createAppRequest: We
         return res.status(stateAdded ? 201 : 200).json(state)
       }
       next(appRes.error)
+    })
+
+  routes.route('/:observationId.zip')
+    .get(async (req, res, next) => {
+      const appReq: ReadObservationArchiveRequest = createAppRequest(req, { observationId: req.params.observationId })
+      const appRes = await app.readObservationArchive(appReq)
+      if (!appRes.success) {
+        return next(appRes.error)
+      }
+      const { fileName, mediaType, bytes } = appRes.success
+      res.on('close', () => {
+        if (!res.writableFinished) {
+          bytes.destroy()
+        }
+      })
+      bytes.on('error', err => {
+        console.error(`error streaming archive of observation ${appReq.observationId}:`, err)
+        res.destroy(err)
+      })
+      bytes.pipe(res.attachment(fileName).type(mediaType))
     })
 
   routes.route('/:observationId')

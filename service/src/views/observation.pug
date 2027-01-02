@@ -50,41 +50,45 @@ html
                 span #{center.coordinates[0]},&nbsp
                 span= center.coordinates[1]
 
-            if observation.properties.forms.length && formMap[observation.properties.forms[0].formId].primaryField && observation.properties.forms[0][formMap[observation.properties.forms[0].formId].primaryField]
+            - const firstEntry = observation.properties.forms[0]
+            - const firstForm = firstEntry ? formMap[firstEntry.formId] : null
+            if firstForm && firstForm.primaryField && firstEntry[firstForm.primaryField]
               .property.property-primary
-                strong= observation.properties.forms[0][formMap[observation.properties.forms[0].formId].primaryField]
+                strong= firstEntry[firstForm.primaryField]
 
-            if observation.properties.forms.length && formMap[observation.properties.forms[0].formId].variantField && observation.properties.forms[0][formMap[observation.properties.forms[0].formId].variantField]
+            if firstForm && firstForm.variantField && firstEntry[firstForm.variantField]
               .property.property-variant
-                strong= observation.properties.forms[0][formMap[observation.properties.forms[0].formId].variantField]
+                strong= firstEntry[firstForm.variantField]
 
         #map.hide
         .form
           each observationForm in observation.properties.forms
-            .form-title= formMap[observationForm.formId].name
+            - const form = formMap[observationForm.formId]
+            if form
+              .form-title= form.name
 
-            .properties
-              each property, key in observationForm
-                if property && (key !== 'formId' && key !== 'timestamp' && formMap[observationForm.formId].fieldsByName[key] != null)
-                  .property
-                    strong.property-title #{formMap[observationForm.formId].fieldsByName[key].title}:
-                    div= property
+              .properties
+                each property, key in observationForm
+                  if property && (key !== 'formId' && key !== 'timestamp' && form.fieldsByName[key] != null)
+                    .property
+                      strong.property-title #{form.fieldsByName[key].title}:
+                      div= property
 
         .attachments
-          each attachment in observation.attachments
+          each attachment in attachments
             .attachment
               if attachment.contentType.indexOf('image/') === 0 || attachment.name.indexOf('.png') !== -1 || attachment.name.indexOf('.jpg') !== -1 || attachment.name.indexOf('.jpeg') !== -1
-                a(href="media/" + attachment.name, target='_blank')
-                  img.attachment-image(src="media/" + attachment.name)
+                a(href=attachment.mediaPath, target='_blank')
+                  img.attachment-image(src=attachment.mediaPath)
               if attachment.contentType.indexOf('video/') === 0 || attachment.name.indexOf('.mp4') !== -1
-                video(src="media/" + attachment.name, controls, style={'height': '200px'})
-                  a(href="media/" + attachment.name) download video
+                video(src=attachment.mediaPath, controls, style={'height': '200px'})
+                  a(href=attachment.mediaPath) download video
 
   script.
-    var observationEvent = !{JSON.stringify(event)};
-    var formMap = !{JSON.stringify(formMap)};
-    var observation = !{JSON.stringify(observation)};
-    var geometry = !{JSON.stringify(observation.geometry)};
+    var observationEvent = !{scriptJson(event)};
+    var formMap = !{scriptJson(formMap)};
+    var observation = !{scriptJson(observation)};
+    var geometry = !{scriptJson(observation.geometry)};
     function loadMap() {
       var map = L.map('map');
       L.DomUtil.removeClass(L.DomUtil.get('map'), 'hide');
@@ -109,12 +113,14 @@ html
       if (observation.properties.forms.length) {
         var firstForm = observation.properties.forms[0];
         var form = formMap[firstForm.formId];
-        formStyle = form.style;
-        primary = firstForm[form.primaryField];
-        variant = firstForm[form.variantField];
+        if (form) {
+          formStyle = form.style;
+          primary = firstForm[form.primaryField];
+          variant = firstForm[form.variantField];
+        }
       }
 
-      var style = observationEvent.style;
+      var style = observationEvent.style || {};
       if (formStyle) {
         if (primary && formStyle[primary] && variant && formStyle[primary][variant]) {
           style = formStyle[primary][variant];

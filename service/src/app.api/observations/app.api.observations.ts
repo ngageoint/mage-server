@@ -2,7 +2,7 @@ import { EntityNotFoundError, InfrastructureError, InvalidInputError, Permission
 import { AppRequest, AppResponse } from '../app.api.global'
 import { EventRequestContext } from '../events/app.api.events'
 import { Attachment, AttachmentId, Condition, copyObservationAttrs, FindObservationsSort, FindObservationsView, FormEntry, FormFieldEntry, Observation, ObservationAttrs, ObservationFeatureProperties, ObservationFieldFilter, ObservationId, ObservationImportantFlag, ObservationState, ObservationStateName, ObservationStyle, ObservationUserExpanded, styleForObservation, StagedAttachmentContentRef, Thumbnail, thumbnailIndexForTargetDimension } from '../../entities/observations/entities.observations'
-import _ from 'lodash'
+import { Readable } from 'node:stream'
 import { User, UserId } from '../../entities/users/entities.users'
 import { TeamId } from '../../entities/teams/entities.teams'
 import { PageOf, PagingParameters } from '../../entities/entities.global'
@@ -138,6 +138,41 @@ export interface AddObservationStateResult {
  */
 export interface AddObservationState {
   (req: AddObservationStateRequest): Promise<AppResponse<AddObservationStateResult, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
+}
+
+export interface ReadObservationArchiveRequest extends ObservationRequest {
+  observationId: ObservationId
+}
+
+/**
+ * An observation archive is a self-contained, offline package of an observation.
+ * The archive is a zip file with an HTML page, `<observation_id>/index.html`,
+ * that displays the observation, alongside the observation's icon and attachment
+ * content in `<observation_id>/media/`.
+ */
+export interface ExoObservationArchive {
+  /**
+   * The suggested file name of the archive
+   */
+  fileName: string
+  mediaType: 'application/zip'
+  /**
+   * Provide the archive's bytes as a lazy stream.
+   * The client is responsible to consume or destroy the stream.  Destroying
+   * the stream aborts building the archive and releases its resources.
+   */
+  bytes: Readable
+}
+
+/**
+ * Export the observation as a self-contained {@link ExoObservationArchive | archive}.
+ * Reading the archive requires the same permission as
+ * {@link ReadObservation | reading} the observation.  The archive omits media
+ * content that is missing or unreadable, so one broken attachment does not
+ * prevent exporting the rest of the observation.
+ */
+export interface ReadObservationArchive {
+  (req: ReadObservationArchiveRequest): Promise<AppResponse<ExoObservationArchive, PermissionDeniedError | EntityNotFoundError | InfrastructureError>>
 }
 
 export interface StoreAttachmentContent {
